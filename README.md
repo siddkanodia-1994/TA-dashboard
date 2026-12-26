@@ -8,6 +8,8 @@ Search an NSE or BSE stock and get trend state, key levels, targets, Elliott wav
     npm run dev
     npm test
 
+To refresh the chart pattern records, download prices with `research/download.py`, then run `npx tsx research/patterns.ts <data folder>`.
+
 ## Access
 The deployment should stay behind Vercel Authentication. For colleagues outside the Vercel team, set the `APP_PASSWORD` environment variable and then relax Vercel Authentication.
 

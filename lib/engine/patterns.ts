@@ -23,52 +23,67 @@ export function patternSignals(B: Bar[]): Signal[] {
     const vol = V[i] > 1.5 * v20[i - 1];
     const top = max(H, i - 40, i);
     if (vol && C[i] > top && C[i - 1] <= top) {
-      const hits: number[] = []; for (let j = i - 40; j < i; j++) if (H[j] >= top * 0.98) hits.push(j);
-      if (hits.length >= 3 && hits[hits.length - 1] - hits[0] >= 10) {
-        const a = min(L, i - 40, i - 27), b = min(L, i - 27, i - 14), c = min(L, i - 14, i);
-        if (a < b * 0.985 && b < c * 0.985 && (top - a) / top < 0.25) add("Ascending triangle breakout", i, c, 20, top);
-      }
+      const t = triangleShape(H, L, i);
+      if (t) add("Ascending triangle breakout", i, t.lows[2].p, 20, t.top);
     }
-    for (const F of [8, 12, 15]) {
-      const pole = i - F - 15 >= 0 ? C[i - F] / C[i - F - 15] - 1 : 0;
-      if (!(vol && pole > 0.2)) continue;
-      const fh = max(H, i - F, i), fl = min(L, i - F, i), ph = max(H, i - F - 15, i - F + 1);
-      if (fh <= ph * 1.03 && fl > ph * 0.88 && C[i] > fh && C[i - 1] <= fh) { add("Flag / pennant breakout", i, fl, 20, fh); break; }
+    if (vol) {
+      const f = flagShape(H, L, C, i, fh => C[i] > fh && C[i - 1] <= fh);
+      if (f) add("Flag / pennant breakout", i, f.low.p, 20, f.high.p);
     }
     for (const W of [60, 90, 130]) {
       if (!vol) break;
       const cup = cupShape(H, L, i, W);
-      if (cup && C[i] > cup.rim && C[i - 1] <= cup.rim) { add("Cup and handle breakout", i, cup.handleLow, 20, cup.rim); break; }
+      if (cup && C[i] > cup.rim.p && C[i - 1] <= cup.rim.p) { add("Cup and handle breakout", i, cup.handle.p, 20, cup.rim.p); break; }
     }
     if (vol && C[i] > max(H, i >= 250 ? i - 250 : 0, i)) add("52-week high breakout on volume", i, min(L, i - 10, i + 1), 40);
   }
   return out;
 }
-function cupShape(H: number[], L: number[], i: number, W: number): { rim: number; handleLow: number } | null {
+type At = { i: number; p: number };
+const highest = (a: number[], x: number, y: number): At => { let k = x; for (let j = x + 1; j < y; j++) if (a[j] > a[k]) k = j; return { i: k, p: a[k] }; };
+const lowest = (a: number[], x: number, y: number): At => { let k = x; for (let j = x + 1; j < y; j++) if (a[j] < a[k]) k = j; return { i: k, p: a[k] }; };
+// The shape rules below look only at bars before i, so they serve both breakouts on bar i and shapes still forming (i = number of bars).
+/** Flat top touched at least three times with three rising lows, over 40 bars. */
+export function triangleShape(H: number[], L: number[], i: number): { top: number; hits: At[]; lows: At[] } | null {
+  const top = highest(H, i - 40, i).p, hits: At[] = [];
+  for (let j = i - 40; j < i; j++) if (H[j] >= top * 0.98) hits.push({ i: j, p: H[j] });
+  if (!(hits.length >= 3 && hits[hits.length - 1].i - hits[0].i >= 10)) return null;
+  const lows = [lowest(L, i - 40, i - 27), lowest(L, i - 27, i - 14), lowest(L, i - 14, i)], [a, b, c] = lows.map(x => x.p);
+  return a < b * 0.985 && b < c * 0.985 && (top - a) / top < 0.25 ? { top, hits, lows } : null;
+}
+/** A rise of over 20% in 15 bars, then a tight pause of 8, 12 or 15 bars near its high. */
+export function flagShape(H: number[], L: number[], C: number[], i: number, accept: (flagHigh: number) => boolean): { F: number; base: At; pole: At; high: At; low: At } | null {
+  for (const F of [8, 12, 15]) {
+    const s = i - F - 15;
+    if (s < 0 || !(C[i - F] / C[s] - 1 > 0.2)) continue;
+    const high = highest(H, i - F, i), low = lowest(L, i - F, i), pole = highest(H, s, i - F + 1);
+    if (high.p <= pole.p * 1.03 && low.p > pole.p * 0.88 && accept(high.p)) return { F, base: lowest(L, s, pole.i + 1), pole, high, low };
+  }
+  return null;
+}
+/** Rounded base of 12-35% with matching rims, then a 3-12% handle in the last 10 bars. */
+export function cupShape(H: number[], L: number[], i: number, W: number): { left: At; bottom: At; rim: At; handle: At } | null {
   if (i - W < 0) return null;
-  const hh = H.slice(i - W, i - 10), third = hh.slice(0, Math.floor(hh.length / 3));
-  const left = Math.max(...third), a = i - W + third.indexOf(left);
+  const left = highest(H, i - W, i - W + Math.floor((W - 10) / 3)), a = left.i;
   if (i - a < 40) return null;
-  const seg = L.slice(a, i - 10), bot = Math.min(...seg), j = seg.indexOf(bot), depth = 1 - bot / left;
+  const seg = L.slice(a, i - 10), bottom = lowest(L, a, i - 10), bot = bottom.p, j = bottom.i - a, depth = 1 - bot / left.p;
   if (!(depth >= 0.12 && depth <= 0.35 && j / seg.length >= 0.25 && j / seg.length <= 0.75)) return null;
-  const rim = i - 5 > a + j ? Math.max(...H.slice(a + j, i - 5)) : 0;
-  const handleLow = Math.min(...L.slice(i - 10, i));
-  if (!(rim >= left * 0.95 && rim <= left * 1.05 && 1 - handleLow / rim >= 0.03 && 1 - handleLow / rim <= 0.12)) return null;
-  if (seg.filter(x => x < bot + (left - bot) * 0.33).length < seg.length * 0.15) return null;
-  return { rim, handleLow };
+  if (!(i - 5 > bottom.i)) return null;
+  const rim = highest(H, bottom.i, i - 5), handle = lowest(L, i - 10, i);
+  if (!(rim.p >= left.p * 0.95 && rim.p <= left.p * 1.05 && 1 - handle.p / rim.p >= 0.03 && 1 - handle.p / rim.p <= 0.12)) return null;
+  if (seg.filter(x => x < bot + (left.p - bot) * 0.33).length < seg.length * 0.15) return null;
+  return { left, bottom, rim, handle };
 }
 /** Patterns that are built but have not broken out yet. */
 export function forming(B: Bar[]): Forming[] {
   const i = B.length, H = B.map(b => b.h), L = B.map(b => b.l), C = B.map(b => b.c), out: Forming[] = [];
   if (i < 210) return out;
-  const top = Math.max(...H.slice(i - 40));
-  const hits: number[] = []; for (let j = i - 40; j < i; j++) if (H[j] >= top * 0.98) hits.push(j);
-  const a = Math.min(...L.slice(i - 40, i - 27)), b = Math.min(...L.slice(i - 27, i - 14)), c = Math.min(...L.slice(i - 14));
-  if (hits.length >= 3 && hits[hits.length - 1] - hits[0] >= 10 && a < b * 0.985 && b < c * 0.985 && (top - a) / top < 0.25 && C[i - 1] <= top)
-    out.push({ name: "Ascending triangle", level: top, note: "Flat top with rising lows; breakout needs a close above the level on high volume" });
+  const t = triangleShape(H, L, i);
+  if (t && C[i - 1] <= t.top)
+    out.push({ name: "Ascending triangle", level: t.top, note: "Flat top with rising lows; breakout needs a close above the level on high volume" });
   for (const W of [60, 90, 130]) {
     const cup = cupShape(H, L, i, W);
-    if (cup && C[i - 1] <= cup.rim) { out.push({ name: "Cup and handle", level: cup.rim, note: "Handle in progress; breakout needs a close above the rim on high volume" }); break; }
+    if (cup && C[i - 1] <= cup.rim.p) { out.push({ name: "Cup and handle", level: cup.rim.p, note: "Handle in progress; breakout needs a close above the rim on high volume" }); break; }
   }
   return out;
 }

@@ -13,3 +13,4 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,t
 .tabs button[aria-pressed=true]{border-color:var(--acc);color:var(--acc);font-weight:600}
 .warn{border-left:3px solid #c98a00;padding-left:10px}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}.two>.card{margin-top:14px}
+h3{font-size:14px;margin:12px 0 6px}.explain{margin:0 0 12px}.explain>div{padding:6px 0;border-bottom:1px solid var(--line)}.explain dt{font-weight:600}.explain dd{margin:0}
