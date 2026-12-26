@@ -11,7 +11,15 @@ export async function search(q: string): Promise<{ symbol: string; name: string;
     .filter((x: any) => /\.(NS|BO)$/.test(x.symbol))
     .map((x: any) => ({ symbol: x.symbol, name: x.longname || x.shortname || x.symbol, exchange: x.symbol.endsWith(".NS") ? "NSE" : "BSE" }));
 }
+/** The feed has almost no history for some BSE listings, so fall back to the same company on NSE. */
 export async function history(symbol: string): Promise<History> {
+  const own = await fetchHistory(symbol);
+  if (!symbol.endsWith(".BO") || own.bars.length >= 250) return own;
+  const nse = await fetchHistory(symbol.replace(/\.BO$/, ".NS")).catch(() => null);
+  if (!nse || nse.bars.length <= own.bars.length || nse.name !== own.name) return own;
+  return { ...nse, adjustments: [`The feed has too little BSE history for ${symbol}, so NSE prices (${nse.symbol}) are shown.`, ...nse.adjustments] };
+}
+async function fetchHistory(symbol: string): Promise<History> {
   if (!/^[A-Z0-9&\-]{1,20}\.(NS|BO)$/.test(symbol)) throw new Error("Unknown symbol format");
   const u = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=10y&interval=1d`;
   const r = await fetch(u, { headers: UA, cache: "no-store" });
