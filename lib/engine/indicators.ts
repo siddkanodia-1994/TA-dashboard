@@ -1,0 +1,48 @@
+export type Bar = { d: string; o: number; h: number; l: number; c: number; v: number };
+export function sma(a: number[], n: number): number[] {
+  const out = new Array(a.length).fill(NaN); let s = 0;
+  for (let i = 0; i < a.length; i++) { s += a[i]; if (i >= n) s -= a[i - n]; if (i >= n - 1) out[i] = s / n; }
+  return out;
+}
+export function ema(a: number[], n: number): number[] {
+  const k = 2 / (n + 1); const out: number[] = []; let e = a[0];
+  for (const x of a) { e = x * k + e * (1 - k); out.push(e); }
+  return out;
+}
+export function rsi(c: number[], n = 14): number[] {
+  const out = new Array(c.length).fill(NaN); let au = 0, ad = 0;
+  for (let i = 1; i < c.length; i++) {
+    const d = c[i] - c[i - 1], u = Math.max(d, 0), w = Math.max(-d, 0);
+    if (i <= n) { au += u / n; ad += w / n; } else { au = (au * (n - 1) + u) / n; ad = (ad * (n - 1) + w) / n; }
+    if (i >= n) out[i] = ad ? 100 - 100 / (1 + au / ad) : 100;
+  }
+  return out;
+}
+export function trueRange(B: Bar[]): number[] {
+  return B.map((b, i) => i ? Math.max(b.h - b.l, Math.abs(b.h - B[i - 1].c), Math.abs(b.l - B[i - 1].c)) : b.h - b.l);
+}
+export function adx(B: Bar[], n = 14): number {
+  let tr = 0, p = 0, m = 0, a = 0, k = 0; const t = trueRange(B);
+  for (let i = 1; i < B.length; i++) {
+    const up = B[i].h - B[i - 1].h, dn = B[i - 1].l - B[i].l;
+    const pdm = up > dn && up > 0 ? up : 0, mdm = dn > up && dn > 0 ? dn : 0;
+    tr = tr - tr / n + t[i]; p = p - p / n + pdm; m = m - m / n + mdm;
+    if (i >= n && tr) { const dx = p + m ? (100 * Math.abs(p - m)) / (p + m) : 0; k++; a = k <= n ? a + (dx - a) / k : (a * (n - 1) + dx) / n; }
+  }
+  return a;
+}
+export function cmf(B: Bar[], n = 20): number {
+  let mf = 0, v = 0;
+  for (const b of B.slice(-n)) { const r = b.h - b.l; mf += r ? (((b.c - b.l) - (b.h - b.c)) / r) * b.v : 0; v += b.v; }
+  return v ? mf / v : 0;
+}
+export function weekly(B: Bar[]): Bar[] {
+  const W: Bar[] = [];
+  for (const b of B) {
+    const t = new Date(b.d + "T00:00:00Z"); t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7));
+    const k = t.toISOString().slice(0, 10), w = W[W.length - 1];
+    if (w && w.d === k) { w.h = Math.max(w.h, b.h); w.l = Math.min(w.l, b.l); w.c = b.c; w.v += b.v; }
+    else W.push({ ...b, d: k });
+  }
+  return W;
+}

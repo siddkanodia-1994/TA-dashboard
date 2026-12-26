@@ -1,0 +1,109 @@
+import { Bar, sma, ema, rsi, adx, cmf, trueRange, weekly } from "./engine/indicators";
+import { demark } from "./engine/demark";
+import { patternSignals, forming, rsiDivergence, Signal } from "./engine/patterns";
+import { elliott, wave3Signals, pivots } from "./engine/elliott";
+import record from "./record.json";
+import type { History } from "./data";
+
+export const BEARISH = ["Death cross", "Shooting star", "DeMark sell 9", "DeMark sell 13"];
+export function allSignals(B: Bar[]): Signal[] {
+  return [...patternSignals(B), ...wave3Signals(B), ...demark(B).events.filter(e => e.i >= 210)].sort((a, b) => a.i - b.i);
+}
+/** Buy next open, stop at the signal low (risk kept within 3-25%), target 2R, 60 bars, 0.3% cost. */
+export function simulate(B: Bar[], i: number, stop: number): { ret: number; r: number } | null {
+  if (i + 61 >= B.length) return null;
+  const e = B[i + 1].o, s = Math.min(Math.max(stop * 0.995, e * 0.75), e * 0.97), tgt = e + 2 * (e - s);
+  let x = B[i + 60].c;
+  for (let j = i + 1; j < Math.min(B.length, i + 61); j++) {
+    if (B[j].l <= s) { x = j > i + 1 ? Math.min(B[j].o, s) : s; break; }
+    if (B[j].h >= tgt) { x = j > i + 1 ? Math.max(B[j].o, tgt) : tgt; break; }
+  }
+  const ret = x / e - 1 - 0.003;
+  return { ret, r: ret / ((e - s) / e) };
+}
+function frame(B: Bar[], thr: number) {
+  const C = B.map(b => b.c), n = B.length, last = (a: number[]) => a[n - 1];
+  const r = rsi(C), e26 = ema(C, 26);
+  const m = ema(C, 12).map((x, i) => x - e26[i]), sig = ema(m, 9);
+  return {
+    rsi: last(r), macd: last(m), macdSignal: last(sig), adx: adx(B), cmf: cmf(B), atr: last(sma(trueRange(B), 14)),
+    sma20: last(sma(C, 20)), sma50: last(sma(C, 50)), sma200: last(sma(C, 200)),
+    counts: elliott(B, thr), demark: demark(B), divergence: rsiDivergence(B), rsiSeries: r,
+  };
+}
+function swingLevels(B: Bar[]) {
+  const price = B[B.length - 1].c, P = pivots(B, 0.06).slice(-30);
+  const lows = P.filter(p => p.t === "L" && p.p < price * 0.995).map(p => p.p);
+  const highs = P.filter(p => p.t === "H" && p.p > price * 1.005).map(p => p.p);
+  const year = B.slice(-250);
+  const support = lows.length ? lows[lows.length - 1] : Math.min(...year.map(b => b.l));
+  const res = [...highs].sort((a, b) => a - b);
+  return { support, resistance: res.length ? res : [Math.max(...year.map(b => b.h))] };
+}
+export function analyze(h: History) {
+  const B = h.bars;
+  if (B.length < 60) throw new Error("Too little price history to analyse (under 60 days)");
+  const W = weekly(B), d = frame(B, 0.1), w = frame(W, 0.22);
+  const price = B[B.length - 1].c, prev = B[B.length - 2].c;
+  const above = (x: number) => Number.isFinite(x) && price > x;
+  const score = [above(d.sma50), above(d.sma200), above(w.sma20), d.sma50 > d.sma200, d.macd > d.macdSignal].filter(Boolean).length;
+  const state = score >= 4 ? "Uptrend" : score <= 1 ? "Downtrend" : "Mixed / basing";
+  const { support, resistance } = swingLevels(B);
+  const trigger = resistance[0], stop = support * 0.995, risk = price - stop;
+  const further = resistance.filter(x => x > trigger * 1.03);
+  const t1 = further[0] ?? trigger + (trigger - support);
+  const t2 = further.find(x => x > t1 * 1.03) ?? t1 + (trigger - support);
+  const rr = risk > 0 ? (t1 - price) / risk : 0;
+
+  const sigs = allSignals(B);
+  const recent = sigs.filter(s => s.i >= B.length - 15).map(s => {
+    const buy = !BEARISH.includes(s.name);
+    return { name: s.name, date: B[s.i].d, stop: s.stop, bearish: !buy,
+      record: buy ? (record.buy as any)[s.name] ?? null : (record.warn as any)[s.name] ?? null };
+  }).reverse();
+  const own: Record<string, { n: number; wins: number; sum: number }> = {};
+  for (const s of sigs) {
+    if (BEARISH.includes(s.name) || s.stop == null) continue;
+    const res = simulate(B, s.i, s.stop); if (!res) continue;
+    const o = (own[s.name] ??= { n: 0, wins: 0, sum: 0 });
+    o.n++; o.wins += res.ret > 0 ? 1 : 0; o.sum += res.ret;
+  }
+  const history = Object.entries(own).map(([name, o]) => ({ name, n: o.n, win: (100 * o.wins) / o.n, avg: (100 * o.sum) / o.n }))
+    .sort((a, b) => b.n - a.n);
+  const turnover = B.slice(-20).reduce((s, b) => s + b.c * b.v, 0) / Math.min(20, B.length);
+
+  const main = d.counts[0] ?? null, alt = d.counts[1] ?? null;
+  const f = (x: number) => "₹" + x.toFixed(x < 100 ? 2 : 0);
+  const outlook = [
+    `${state}. Price ${f(price)} is ${above(d.sma200) ? "above" : "below"} the 200-day average, daily RSI is ${d.rsi.toFixed(0)} and weekly RSI is ${Number.isFinite(w.rsi) ? w.rsi.toFixed(0) : "n/a"}.`,
+    `Main scenario: a close above ${f(trigger)} opens ${f(t1)}, then ${f(t2)}.`,
+    `Other scenario: a close below ${f(support)} cancels this view.`,
+    main ? `Daily Elliott reading: ${main.title.toLowerCase()}. ${main.note}` : "No Elliott count passes the rules on the daily chart right now.",
+  ];
+  const warnings = [...h.adjustments];
+  if (turnover < 2e7) warnings.push("Thinly traded (under ₹2 crore a day): signals are less reliable and exits can be hard.");
+  if (B.length < 250) warnings.push("Less than one year of history: long averages and track record are incomplete.");
+
+  const chart = (bars: Bar[], x: ReturnType<typeof frame>, keep: number) => {
+    const from = Math.max(0, bars.length - keep), C = bars.map(b => b.c);
+    const line = (a: number[]) => a.slice(from).map((v, k) => ({ time: bars[from + k].d, value: v })).filter(p => Number.isFinite(p.value));
+    return {
+      bars: bars.slice(from).map(b => ({ time: b.d, open: b.o, high: b.h, low: b.l, close: b.c })),
+      sma20: line(sma(C, 20)), sma50: line(sma(C, 50)), sma200: line(sma(C, 200)), rsi: line(x.rsiSeries),
+      demark: x.demark.marks.filter(m => m.i >= from).map(m => ({ time: bars[m.i].d, n: m.n, side: m.side, kind: m.kind })),
+      waves: (x.counts[0]?.points ?? []).filter(p => p.i >= from).map(p => ({ time: bars[p.i].d, value: p.p, label: p.label })),
+    };
+  };
+  const strip = (x: ReturnType<typeof frame>) => ({
+    rsi: x.rsi, macd: x.macd, macdSignal: x.macdSignal, adx: x.adx, cmf: x.cmf, atr: x.atr,
+    sma20: x.sma20, sma50: x.sma50, sma200: x.sma200, divergence: x.divergence, counts: x.counts,
+    demark: { buySetup: x.demark.buySetup, sellSetup: x.demark.sellSetup, countdown: x.demark.countdown, support: x.demark.tdstSupport, resistance: x.demark.tdstResistance },
+  });
+  return {
+    symbol: h.symbol, name: h.name, asOf: h.asOf, lastBar: B[B.length - 1].d, price, change: (price / prev - 1) * 100,
+    state, trigger, support, targets: [t1, t2], rr, outlook, warnings, mainCount: main, altCount: alt,
+    daily: strip(d), weekly: strip(w), forming: forming(B), recent, history,
+    charts: { daily: chart(B, d, 500), weekly: chart(W, w, 260) },
+  };
+}
+export type Analysis = ReturnType<typeof analyze>;

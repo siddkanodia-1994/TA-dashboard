@@ -1,0 +1,47 @@
+"use client";
+import { useEffect, useRef } from "react";
+import { createChart, createSeriesMarkers, CandlestickSeries, LineSeries, LineStyle } from "lightweight-charts";
+import type { Analysis } from "@/lib/analyze";
+
+type Props = { data: Analysis["charts"]["daily"]; view: "waves" | "demark"; levels: { price: number; label: string; color: string }[] };
+export default function Chart({ data, view, levels }: Props) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!ref.current) return;
+    const chart = createChart(ref.current, {
+      autoSize: true, layout: { background: { color: "#ffffff" }, textColor: "#66686d", panes: { separatorColor: "#e3e3df" } },
+      grid: { vertLines: { color: "#f0f0ec" }, horzLines: { color: "#f0f0ec" } }, rightPriceScale: { borderVisible: false }, timeScale: { borderVisible: false },
+    });
+    const candles = chart.addSeries(CandlestickSeries, { upColor: "#3a9d68", downColor: "#c9554d", borderVisible: false, wickUpColor: "#3a9d68", wickDownColor: "#c9554d" });
+    candles.setData(data.bars as any);
+    const line = (d: any[], color: string, width: 1 | 2 = 1, pane = 0) => {
+      const s = chart.addSeries(LineSeries, { color, lineWidth: width, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }, pane);
+      s.setData(d); return s;
+    };
+    line(data.sma20, "#9aa0a6"); line(data.sma50, "#2456c7"); line(data.sma200, "#8a4fbf");
+    if (view === "waves" && data.waves.length) {
+      const w = line(data.waves.map(p => ({ time: p.time, value: p.value })), "#d98200", 2);
+      createSeriesMarkers(w, data.waves.map((p, k) => {
+        const prev = data.waves[k - 1]?.value ?? data.waves[k + 1]?.value;
+        const high = p.value > (prev ?? p.value);
+        return { time: p.time, position: high ? "aboveBar" : "belowBar", color: "#d98200", shape: "circle", text: p.label, size: 0.5 } as any;
+      }));
+    }
+    if (view === "demark") {
+      createSeriesMarkers(candles, data.demark
+        .filter(m => m.kind === "setup" || m.n === 13 || m.n >= 8)
+        .sort((a, b) => a.time.localeCompare(b.time))
+        .map(m => ({ time: m.time, position: m.side === "sell" ? "aboveBar" : "belowBar", shape: "circle", size: m.n === 9 || m.n === 13 ? 1 : 0, color: m.kind === "countdown" ? "#2456c7" : m.side === "sell" ? "#b3261e" : "#137a43", text: String(m.n) }) as any));
+    }
+    levels.forEach(l => candles.createPriceLine({ price: l.price, color: l.color, lineStyle: LineStyle.Dashed, lineWidth: 1, title: l.label }));
+    line(data.rsi, "#444", 1, 1);
+    const r = chart.addSeries(LineSeries, { color: "transparent", priceLineVisible: false, lastValueVisible: false }, 1);
+    r.setData(data.rsi);
+    [30, 70].forEach(v => r.createPriceLine({ price: v, color: "#bbb", lineStyle: LineStyle.Dotted, lineWidth: 1 }));
+    chart.panes()[0].setStretchFactor(4); chart.panes()[1]?.setStretchFactor(1);
+    const n = data.bars.length;
+    chart.timeScale().setVisibleLogicalRange({ from: n - 160, to: n + 5 });
+    return () => chart.remove();
+  }, [data, view, levels]);
+  return <div ref={ref} style={{ height: 520 }} />;
+}

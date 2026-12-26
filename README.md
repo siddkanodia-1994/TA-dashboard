@@ -1,0 +1,15 @@
+# TA Dashboard
+
+Search an NSE or BSE stock and get trend state, key levels, targets, Elliott wave counts, DeMark, chart patterns and the measured record of each signal. Not investment advice.
+
+## Run
+
+    npm install
+    npm run dev
+    npm test
+
+## Access
+The deployment should stay behind Vercel Authentication. For colleagues outside the Vercel team, set the `APP_PASSWORD` environment variable and then relax Vercel Authentication.
+
+## Data
+Yahoo Finance (unofficial, delayed; private prototype only). `lib/data.ts` is the only file to replace for a licensed or broker feed. Public display of exchange data needs a licence, and publishing recommendations may need SEBI research analyst registration.
