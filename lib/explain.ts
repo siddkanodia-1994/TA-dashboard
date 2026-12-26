@@ -35,6 +35,8 @@ export function explainPattern(p: Found, B: Bar[], tf: Frame): Section[] {
   const beyond = up ? "above" : "below", against = up ? "below" : "above", confirmed = p.stage === "confirmed", s = span(tf);
   const sloped = Math.abs(p.line.slope) > 0 ? ` The line is sloped, so the level moves a little each ${s}.` : "";
   const r = patternRecord[p.name], edge = r ? r.hit1 - r.randomHit1 : 0;
+  // A gap smaller than two standard errors, or 4 points, is treated as noise.
+  const noise = r ? Math.max(4, 200 * Math.sqrt((r.hit1 / 100) * (1 - r.hit1 / 100) / r.n)) : 0;
   return [
     { title: "What it means", text: MEANING[p.name] },
     { title: "Why it qualifies here", text: `Since ${day(B[p.start].d)}, ${p.facts.join(", and ")}.` },
@@ -47,7 +49,7 @@ export function explainPattern(p: Found, B: Bar[], tf: Frame): Section[] {
     { title: confirmed ? "Targets" : "Targets if it breaks out", text: `Target 1 is ${f(p.targets[0])} (${away(p.targets[0])}) and target 2 is ${f(p.targets[1])} (${away(p.targets[1])}). ${p.name === "Flag / pennant" ? "The pole" : "The pattern"} is ${f(p.height)} tall. Target 2 is that full height measured from the breakout and target 1 is 62% of it.` },
     { title: "What cancels it", text: `A move ${against} ${f(p.stop)} (${away(p.stop)}).` },
     { title: "Past record", text: (tf === "weekly" ? WEEKLY_UNTESTED + " " : "") + (!r ? "Not tested." :
-      `In ${r.n.toLocaleString("en-IN")} past cases, ${r.hit1}% reached target 1 and ${r.hit2}% reached target 2 within 60 trading days, before the stop. Random days with the same distances managed ${r.randomHit1}% and ${r.randomHit2}%, so this pattern has done ${edge >= 4 ? "somewhat better than" : edge <= -4 ? "worse than" : "about the same as"} chance.`) },
+      `In ${r.n.toLocaleString("en-IN")} past cases, ${r.hit1}% reached target 1 and ${r.hit2}% reached target 2 within 60 trading days, before the stop. Random days with the same distances managed ${r.randomHit1}% and ${r.randomHit2}%, so this pattern has done ${edge > noise ? "somewhat better than" : edge < -noise ? "worse than" : "about the same as"} chance.`) },
   ];
 }
 function buyText(name: string, label: string) {
