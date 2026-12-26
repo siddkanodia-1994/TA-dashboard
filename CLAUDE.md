@@ -2,7 +2,8 @@
 
 ## Decisions (27 Dec 2026)
 - Users: owner and colleagues only. Swing horizon (weeks). Coverage: all NSE and BSE.
-- Wanted: refresh every 15 minutes, a broker feed, email alerts.
+- Wanted: refresh every 15 minutes and a broker feed. Email alerts were dropped (27 Dec).
+- Database: add one on a free plan, Neon or Supabase. Not started.
 - Signals are deterministic code. Any AI-written text must use computed values only.
 
 ## Layout
@@ -10,8 +11,19 @@
 - lib/record.json: universe backtest (477 current Nifty 500 names, survivorship biased). The TypeScript signals matched the Python backtest on 12 stocks (1,713 signals, no mismatch).
 - Keep the no-look-ahead test passing. If a signal rule changes, rerun the backtest before showing its record.
 
+## State (27 Dec 2026)
+- Version 1 is deployed on Vercel (project `ta-dashboard`); pushes to `main` deploy to production.
+- Prices come from Yahoo. BSE listings with under 250 days fall back to the NSE listing of the same company.
+- `npm test` (8 tests) and `npm run build` pass. No database or environment variables are required yet.
+- The owner wants colleagues-only access. First confirm that `APP_PASSWORD` is set in Vercel and that this repository is private.
+
 ## Next
-1. Broker feed adapter in lib/data.ts. Check the broker's terms first: Kite restricts showing its data to others, and its token needs a daily login.
-2. Watchlist, email alerts and a log of every call (needs a database, e.g. Supabase, and an email service).
+1. Free database. Suggested: Neon, via the Vercel Marketplace. Its free plan does not pause idle projects as Supabase's does, and the owner's Supabase account already holds two projects. Recheck current limits, and ask the owner before creating anything.
+2. Store a log of every call (date, stock, levels, signal) and score it later; then a watchlist. Keep database credentials in Vercel environment variables, never in the repository.
 3. Screener across the universe on a schedule.
-4. Make research/ scripts write lib/record.json directly.
+4. Broker feed adapter in lib/data.ts. Check the broker's terms first: Kite restricts showing its data to others, and its token needs a daily login.
+5. Make research/ scripts write lib/record.json directly.
+
+## Background
+- Plan, backtest and risk audit: "Technical analysis dashboard: plan, backtest and questions" (the owner's Claude doc).
+- Public launch would need a licensed data feed and possibly SEBI research analyst registration.
