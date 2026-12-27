@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { adx, adxSeries, cmf, cmfSeries, bollinger, weekly, monthly, supertrend, ichimoku } from "../lib/engine/indicators";
+import { emaLine, adx, adxSeries, cmf, cmfSeries, bollinger, weekly, monthly, supertrend, ichimoku } from "../lib/engine/indicators";
 import { indicatorPanel, rankOf, strength, weekFinished, sessionOpen } from "../lib/panel";
 import { Bar, rsi, sma, atrSeries } from "../lib/engine/indicators";
 import { Pivot, pivots, elliott, wave12, splitsInto } from "../lib/engine/elliott";
@@ -504,4 +504,10 @@ test("wave 3 list: market cap follows the price, and only stocks that traded on 
   assert.equal(read(c, B.slice(0, 50)), null);
   const list = collect([got, { last: got.last, row: null }, { last: "2031-01-01", row: { ...got.row!, symbol: "B.NS" } }]);
   assert.deepEqual([list.asOf, list.scanned, list.rows.map(r => r.symbol)], [got.last, 2, ["A.NS"]]);
+});
+
+test("a drawn EMA starts at the simple average and needs enough history", () => {
+  const line = emaLine([2, 4, 6, 10, 10], 3);
+  assert.ok(line.slice(0, 2).every(Number.isNaN)); assert.deepEqual(line.slice(2), [4, 7, 8.5]);
+  assert.ok(emaLine([1, 2], 3).every(Number.isNaN));
 });

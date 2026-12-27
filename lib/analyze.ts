@@ -83,7 +83,7 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
 
   const main = d.counts[0] ?? null, alt = d.counts[1] ?? null, big = w.counts[0] ?? null;
   const waveConflict = main && big && main.bias !== big.bias ? `The daily count points ${main.bias} but the weekly count points ${big.bias}, so treat both with caution.` : null;
-  const trend = `${Number.isFinite(d.sma200) ? `${above(d.sma200) ? "Above" : "Below"} the 200-day average. ` : ""}RSI is ${d.rsi.toFixed(0)} daily${Number.isFinite(w.rsi) ? ` and ${w.rsi.toFixed(0)} weekly` : ""}.`;
+  const trend = `${Number.isFinite(d.sma200) ? `${above(d.sma200) ? "Above" : "Below"} the 200-day simple average. ` : ""}RSI is ${d.rsi.toFixed(0)} daily${Number.isFinite(w.rsi) ? ` and ${w.rsi.toFixed(0)} weekly` : ""}.`;
   const plans = { daily: cardPlan(B, "daily", trend)!, weekly: cardPlan(W, "weekly", trend), monthly: cardPlan(monthly(B), "monthly", trend) };
   const elliott: string[] = [];
   const warnings = [...h.adjustments];

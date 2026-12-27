@@ -6,6 +6,8 @@ import { day, rupees } from "@/lib/explain";
 
 export type CardFrame = keyof Analysis["plans"];
 export type Level = { name: string; price: number; color: string };
+/** One value per bar, or NaN where the average has too little history. */
+export type Average = { color: string; values: number[] };
 const TAG_GAP = 22;
 /** Pixels per candle. A period whose candles would get less than `least` opens on its latest ones at `wide` and scrolls back:
  *  on a computer about a year of days, two years of weeks or four years of months. */
@@ -18,7 +20,7 @@ const utc = (d: string, o: Intl.DateTimeFormatOptions) => new Date(d).toLocaleDa
 const step = (range: number) => { const p = 10 ** Math.floor(Math.log10(range / 4)); return p * [1, 2, 5, 10].find(k => k * p >= range / 4)!; };
 
 /** Prices with the summary card's levels. `levels` runs from the highest to the lowest. */
-export default function LevelsChart({ bars: all, tf, levels }: { bars: Bar[]; tf: CardFrame; levels: Level[] }) {
+export default function LevelsChart({ bars: all, tf, levels, bigger, averages }: { bars: Bar[]; tf: CardFrame; levels: Level[]; bigger: { label: string; price: number; color: string }[]; averages: Average[] }) {
   const box = useRef<HTMLDivElement>(null), [{ w, h }, setSize] = useState({ w: 0, h: 0 }), [at, setAt] = useState<number | null>(null);
   const scroller = useRef<HTMLDivElement>(null), drag = useRef<{ x: number; left: number } | null>(null), [scrolled, setScrolled] = useState(0);
   useLayoutEffect(() => {
@@ -33,8 +35,9 @@ export default function LevelsChart({ bars: all, tf, levels }: { bars: Bar[]; tf
   // A new timeframe, period or width starts at the latest bar.
   useLayoutEffect(() => { setScrolled(0); setAt(null); if (scroller.current) scroller.current.scrollLeft = scroller.current.scrollWidth; }, [all, w]);
   // The price scale lets go of the levels over the first sixth of a screen, so that old, much lower prices stay readable.
-  const low = Math.min(...bars.map(b => b.l)), high = Math.max(...bars.map(b => b.h)), hold = Math.max(0, 1 - (6 * back) / view);
-  const lo = low - hold * Math.max(0, low - Math.min(...levels.map(l => l.price))), hi = high + hold * Math.max(0, Math.max(...levels.map(l => l.price)) - high), range = hi - lo || 1;
+  const lines = averages.map(a => ({ ...a, values: a.values.slice(hidden - back, all.length - back) })), drawn = lines.flatMap(a => a.values.filter(Number.isFinite)), marks = [...levels, ...bigger].map(l => l.price);
+  const low = Math.min(...bars.map(b => b.l), ...drawn), high = Math.max(...bars.map(b => b.h), ...drawn), hold = Math.max(0, 1 - (6 * back) / view);
+  const lo = low - hold * Math.max(0, low - Math.min(...marks)), hi = high + hold * Math.max(0, Math.max(...marks) - high), range = hi - lo || 1;
   const x = (i: number) => (i + 0.5) * slot, y = (p: number) => 12 + ((hi - p) / range) * (floor - 24), inside = (p: number) => p >= lo - range / 1e6 && p <= hi + range / 1e6;
   const gap = step(range), grid: number[] = []; for (let g = Math.ceil(lo / gap) * gap; g <= hi; g += gap) grid.push(g);
   // Date labels at a regular step of months, the smallest that leaves each one room. January shows the year.
@@ -48,6 +51,9 @@ export default function LevelsChart({ bars: all, tf, levels }: { bars: Bar[]; tf
   const tags = levels.map(l => Math.min(Math.max(y(l.price), 12), floor - 2));
   for (let k = 1; k < tags.length; k++) tags[k] = Math.max(tags[k], tags[k - 1] + TAG_GAP);
   for (let k = tags.length - 1; k >= 0; k--) tags[k] = Math.min(tags[k], k === tags.length - 1 ? floor - 2 : tags[k + 1] - TAG_GAP);
+  // Names of the bigger levels sit on their lines at the left, and move down when two would touch.
+  const names = bigger.filter(b => inside(b.price)).sort((a, b) => b.price - a.price).map(b => ({ ...b, at: y(b.price) - 4 }));
+  names.forEach((b, k) => { if (b.at < 10) b.at = y(b.price) + 13; if (k && b.at - names[k - 1].at < 14) b.at = Math.max(y(b.price) + 13, names[k - 1].at + 14); });
   const n = (v: number) => rupees(v).slice(1), seen = at == null ? null : bars[at] ?? null;
   return (
     <div ref={box} className="plot">
@@ -58,10 +64,15 @@ export default function LevelsChart({ bars: all, tf, levels }: { bars: Bar[]; tf
           const top = y(Math.max(b.o, b.c)), color = b.c >= b.o ? "#3a9d68" : "#c9554d";
           return <g key={b.d}><line x1={x(i)} x2={x(i)} y1={y(b.h)} y2={y(b.l)} stroke={color} /><rect x={x(i) - body / 2} width={body} y={top} height={Math.max(1, y(Math.min(b.o, b.c)) - top)} fill={color} /></g>;
         })}
+        {lines.map(a => <polyline key={a.color} points={a.values.flatMap((v, i) => (Number.isFinite(v) ? [`${x(i)},${y(v)}`] : [])).join(" ")} fill="none" stroke={a.color} strokeWidth={1.5} strokeLinejoin="round" />)}
         {levels.map((l, k) => <g key={l.name} opacity={inside(l.price) ? 1 : 0.45}>
           {l.name !== "Price now" && inside(l.price) && <line x1={0} x2={right} y1={y(l.price)} y2={y(l.price)} stroke={l.color} opacity={0.8} />}
           <rect x={right} y={tags[k] - 10} width={TAG} height={20} rx={4} fill={l.color} />
           <text x={right + TAG / 2} y={tags[k] + 4} textAnchor="middle" fontSize={12} fontWeight={600} fill="#fff">{rupees(l.price)}</text>
+        </g>)}
+        {names.map(b => <g key={b.label}>
+          {!levels.some(l => l.price === b.price) && <line x1={0} x2={right} y1={y(b.price)} y2={y(b.price)} stroke={b.color} strokeDasharray="6 4" opacity={0.7} />}
+          <text x={2} y={b.at} fontSize={11} fill={b.color} stroke="#fff" strokeWidth={3} paintOrder="stroke">{b.label} {rupees(b.price)}</text>
         </g>)}
         {seen && <line x1={x(at!)} x2={x(at!)} y1={0} y2={floor} stroke="#9aa0a6" strokeDasharray="2 3" />}
         {seen && <circle cx={x(at!)} cy={y(seen.c)} r={4} fill="#17181a" stroke="#fff" strokeWidth={2} />}
