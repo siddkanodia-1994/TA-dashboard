@@ -65,9 +65,10 @@ export default function Page() {
   ] : big ? [
     ...(big.levels.first != null ? [{ price: big.levels.first, label: "first confirmation", color: "#137a43" }] : []),
     ...(big.levels.confirm != null ? [{ price: big.levels.confirm, label: "wave (1) end", color: "#2456c7" }] : []),
+    ...(big.levels.hurdle != null ? [{ price: big.levels.hurdle, label: "next hurdle", color: "#6b4fa0" }] : []),
     ...(big.levels.warning != null ? [{ price: big.levels.warning, label: "warning", color: "#d98200" }] : []),
     { price: big.levels.invalid, label: "count fails", color: "#b3261e" },
-    ...big.levels.targets.slice(0, 1).map(t => ({ price: t, label: "target", color: "#137a43" })),
+    ...big.levels.targets.slice(0, big.stage === "wave 3" ? 2 : 1).map((t, k) => ({ price: t, label: k ? "target 2" : "target", color: "#137a43" })),
   ] : view === "waves" && count ? [
     { price: count.trigger, label: "confirms", color: count.bias === "up" ? "#137a43" : "#b3261e" }, { price: count.invalidation, label: "cancels", color: "#8a5a00" },
     ...count.targets.map((t, k) => ({ price: t, label: `target ${k + 1}`, color: "#2456c7" })),

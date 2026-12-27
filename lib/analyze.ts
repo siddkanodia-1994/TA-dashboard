@@ -107,9 +107,10 @@ export function analyze(h: History, index: Close[] | null = null) {
     const ahead = (b.stage === "wave 2" || b.stage === "wave 3 possible") && b.two && usable.length ? { from: at(b.two), to: usable[0] } : null;
     return {
       ...explainBig(b, bars, tf), dir: b.dir, stage: b.stage, bars: bars.length - b.start.i, ahead,
-      prior: b.prior.points.length ? leg(b.start, b.prior.points, "Start") : leg(b.start, [{ ...b.origin, label: "" }], "Start"), main: main.map(at),
+      prior: b.trend ? [] : b.prior.points.length ? leg(b.start, b.prior.points, "Start") : leg(b.start, [{ ...b.origin, label: "" }], "Start"), main: main.map(at),
+      priorInner: b.prior.inner ? leg(b.prior.points[1], [...b.prior.inner, { ...b.prior.points[2], label: "" }]) : [],
       insideOne: b.insideOne.points.length ? leg(b.origin, b.insideOne.points) : [], insideTwo: b.one && b.insideTwo.points.length ? leg(b.one, b.insideTwo.points) : [],
-      levels: { first: b.first, confirm: b.confirm, warning: b.stage === "wave 3" ? null : b.warning, invalid: b.invalid, targets: usable.filter(t => (t - b.best) * (b.dir === "up" ? 1 : -1) > 0) },
+      levels: { first: b.first, hurdle: b.hurdle === b.first ? null : b.hurdle, confirm: b.confirm, warning: b.warning, invalid: b.invalid, targets: usable.filter(t => (t - b.best) * (b.dir === "up" ? 1 : -1) > 0) },
     };
   };
   const bigDaily = bigView(B, "daily");

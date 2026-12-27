@@ -28,7 +28,7 @@
    "win": 46,
    "avg": 2.1,
    "r": 0.17,
-   "excess60": 0.0
+   "excess60": 0
   },
   "Golden cross 50/200": {
    "n": 2515,
@@ -40,7 +40,7 @@
   "Ascending triangle breakout": {
    "n": 1452,
    "win": 46,
-   "avg": 2.0,
+   "avg": 2,
    "r": 0.15,
    "excess60": -0.6
   },
@@ -615,78 +615,78 @@
   "big": {
    "daily": {
     "deep|down": {
-     "n": 2451,
-     "decided": 2100,
+     "n": 1701,
+     "decided": 1460,
      "reached": 32,
-     "chance": 42
+     "chance": 41
     },
     "deep|up": {
-     "n": 1450,
-     "decided": 1287,
-     "reached": 43,
-     "chance": 38
+     "n": 1103,
+     "decided": 975,
+     "reached": 41,
+     "chance": 36
     },
     "wave 2|down": {
-     "n": 6288,
-     "decided": 4839,
+     "n": 5391,
+     "decided": 3795,
      "reached": 62,
      "chance": 67
     },
     "wave 2|up": {
-     "n": 3472,
-     "decided": 3059,
-     "reached": 76,
-     "chance": 65
+     "n": 4860,
+     "decided": 3451,
+     "reached": 81,
+     "chance": 68
     },
     "wave 3 possible|down": {
-     "n": 3047,
-     "decided": 2094,
-     "reached": 69,
-     "chance": 72
+     "n": 2855,
+     "decided": 1709,
+     "reached": 67,
+     "chance": 71
     },
     "wave 3 possible|up": {
-     "n": 1732,
-     "decided": 1432,
-     "reached": 80,
-     "chance": 68
+     "n": 4470,
+     "decided": 2182,
+     "reached": 87,
+     "chance": 69
     }
    },
    "weekly": {
     "deep|down": {
-     "n": 1529,
-     "decided": 1296,
-     "reached": 20,
+     "n": 811,
+     "decided": 692,
+     "reached": 18,
      "chance": 36
     },
     "deep|up": {
-     "n": 907,
-     "decided": 663,
-     "reached": 51,
+     "n": 842,
+     "decided": 637,
+     "reached": 55,
      "chance": 39
     },
     "wave 2|down": {
-     "n": 4917,
-     "decided": 3838,
-     "reached": 51,
+     "n": 3547,
+     "decided": 2708,
+     "reached": 53,
      "chance": 66
     },
     "wave 2|up": {
-     "n": 2671,
-     "decided": 2298,
-     "reached": 85,
-     "chance": 67
+     "n": 4550,
+     "decided": 3297,
+     "reached": 88,
+     "chance": 69
     },
     "wave 3 possible|down": {
-     "n": 1056,
-     "decided": 801,
-     "reached": 66,
-     "chance": 73
+     "n": 1024,
+     "decided": 657,
+     "reached": 64,
+     "chance": 70
     },
     "wave 3 possible|up": {
-     "n": 1236,
-     "decided": 1020,
-     "reached": 93,
-     "chance": 68
+     "n": 3272,
+     "decided": 1928,
+     "reached": 94,
+     "chance": 70
     }
    }
   }

@@ -33,7 +33,7 @@ export default function Chart({ data, view, pattern, divergence, trendline, wave
         const marks = shown.map((p, k) => ({ p, high: p.value > (shown[k - 1] ?? shown[k + 1]).value })).filter(m => m.p.label);
         createSeriesMarkers(w, marks.map(({ p, high }) => ({ time: p.time, position: high ? "aboveBar" : "belowBar", color, shape: "circle", size: 0.4, text: `${p.label} ${p.value.toFixed(p.value < 100 ? 1 : 0)}` }) as any));
       };
-      draw(big.prior, "#b3513c", 2);
+      draw(big.prior, "#b3513c", 2); draw(big.priorInner, "#b3513c", 1, LineStyle.Dotted);
       // The end of each inner leg is already labelled by the main line.
       const inner = (l: typeof big.main) => l.map((p, k) => (k === l.length - 1 ? { ...p, label: "" } : p));
       draw(inner(big.insideOne), "#7f9cc9", 1, LineStyle.Dotted); draw(inner(big.insideTwo), "#d98200", 1, LineStyle.Dashed);
@@ -94,7 +94,9 @@ export default function Chart({ data, view, pattern, divergence, trendline, wave
     }
     chart.panes()[0].setStretchFactor(study ? 3 : 4); chart.panes()[1]?.setStretchFactor(study ? 2 : 1);
     const n = data.bars.length;
-    chart.timeScale().setVisibleLogicalRange({ from: n - Math.max(160, view === "patterns" && pattern ? pattern.bars + 20 : 0, drawn ? drawn.bars + 20 : 0, view === "waves" ? Math.min(waveBars + 15, n) : 0), to: n + ((view === "patterns" && pattern) || (view === "waves" && waveBars > 0) || (drawn && levels.length) ? big?.ahead && view === "waves" ? 42 : 25 : 5) });
+    // Level names sit on the right edge, so a long count needs empty space there or they cover its latest waves.
+    const room = view === "waves" && big ? Math.max(big.ahead ? 42 : 25, Math.round(waveBars * Math.min(0.5, 170 / (ref.current!.clientWidth - 70)))) : 25;
+    chart.timeScale().setVisibleLogicalRange({ from: n - Math.max(160, view === "patterns" && pattern ? pattern.bars + 20 : 0, drawn ? drawn.bars + 20 : 0, view === "waves" ? Math.min(waveBars + 15, n) : 0), to: n + ((view === "patterns" && pattern) || (view === "waves" && waveBars > 0) || (drawn && levels.length) ? room : 5) });
     return () => chart.remove();
   }, [data, view, pattern, divergence, trendline, waveBars, big, levels]);
   return <div ref={ref} style={{ height: view === "rsi" ? 600 : 520 }} />;
