@@ -57,7 +57,12 @@ export default function Page() {
   const study = data?.views[tf].rsi ?? null, divergence = study?.list.find(d => d.key === chosenRsi) ?? study?.list[0] ?? null;
   const count = data?.views[tf].waves[0] ?? null;
   const big = view === "waves" && degree === "big" ? data?.views[tf].big ?? null : null;
-  const levels = useMemo(() => !data ? [] : view === "patterns" && pattern ? [
+  const plan = data?.views[tf].plan ?? null;
+  const levels = useMemo(() => !data ? [] : view === "demark" && plan ? [
+    { price: plan.target, label: `${plan.side === "buy" ? "target" : "target (support)"} ${pct(plan.away.target)}`, color: "#2456c7" },
+    { price: plan.trigger, label: plan.fired ? "trigger (passed)" : `trigger: close ${plan.side === "buy" ? "above" : "below"}`, color: plan.side === "buy" ? "#137a43" : "#b3261e" },
+    { price: plan.stop, label: `${plan.side === "buy" ? "support" : "resistance"} ${pct(plan.away.stop)}`, color: plan.side === "buy" ? "#b3261e" : "#8a5a00" },
+  ] : view === "patterns" && pattern ? [
     { price: pattern.level, label: pattern.side === "up" ? "breakout" : "breakdown", color: pattern.side === "up" ? "#137a43" : "#b3261e" }, { price: pattern.stop, label: "stop", color: "#8a5a00" },
     ...pattern.targets.map((t, k) => ({ price: t, label: `target ${k + 1} (${k === 0 && pattern.hit1 ? "reached" : pct(pattern.upside[k])})`, color: "#2456c7" })),
   ] : view === "rsi" && divergence ? !divergence.live ? [] : [
@@ -76,7 +81,7 @@ export default function Page() {
   ] : [
     { price: data.trigger, label: "trigger", color: "#137a43" }, { price: data.support, label: "support", color: "#b3261e" },
     { price: data.targets[0], label: "target 1", color: "#2456c7" },
-  ], [data, view, pattern, divergence, count, big]);
+  ], [data, view, plan, pattern, divergence, count, big]);
   const x = data?.[tf];
 
   return (
@@ -115,8 +120,12 @@ export default function Page() {
             {(["daily", "weekly"] as const).map(v => <button key={v} aria-pressed={tf === v} onClick={() => setTf(v)}>{v === "daily" ? "Daily" : "Weekly"}</button>)}
             {VIEWS.map(([v, label]) => <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>{label}</button>)}
           </div>
-          <Chart data={data.charts[tf]} view={view} pattern={pattern} divergence={divergence} trendline={data.views[tf].rsi.trendline} waveBars={big ? big.bars : count?.bars ?? 0} big={big} levels={levels} />
-          <div className="mute">Grey 20, blue 50, purple 200 period average. Lower panel: RSI (14). {view === "patterns" && pattern ? "Levels belong to the pattern drawn." : view === "rsi" && divergence ? `${divergence.live ? "Levels belong to the divergence drawn." : "This divergence has ended, so its levels are not drawn."}${study?.trendline.length ? " Dashed blue line: RSI trendline." : ""}` : big ? `Red: the move before. Blue: the main count. Dotted and dashed: smaller waves inside it.${big.ahead ? " Dashed green is a scenario, and its timing is not a forecast." : ""}` : view === "waves" && count ? `Levels belong to the ${data.views[tf].waves.length > 1 ? "preferred " : ""}count drawn.` : "Levels are from the daily chart."}</div>
+          {view === "demark" && <div className="plan">
+            <div><b>{plan ? plan.heading : "No 9 or 13 is in play"}</b> <span className="mute">{plan ? plan.status : `${data.views[tf].noPlan} The general levels from the daily chart are drawn instead.`}</span></div>
+            <div className="levels">{[...levels].sort((a, b) => b.price - a.price).map(l => <div key={l.label} style={{ borderLeft: `3px solid ${l.color}`, paddingLeft: 10 }}>{l.label[0].toUpperCase() + l.label.slice(1)}<b style={{ color: l.color }}>₹{f(l.price)}</b></div>)}</div>
+          </div>}
+          <Chart data={data.charts[tf]} view={view} plan={plan} pattern={pattern} divergence={divergence} trendline={data.views[tf].rsi.trendline} waveBars={big ? big.bars : count?.bars ?? 0} big={big} levels={levels} />
+          <div className="mute">Grey 20, blue 50, purple 200 period average. Lower panel: RSI (14). {view === "demark" ? `Green under the bars: buy count, 1 to 9. Red above the bars: sell count. A filled circle is a completed 9. Blue: the countdown from 8 on, with its 13 in a circle and + where a 13 was put off.${plan ? " Levels belong to the signal named above the chart." : ""}` : view === "patterns" && pattern ? "Levels belong to the pattern drawn." : view === "rsi" && divergence ? `${divergence.live ? "Levels belong to the divergence drawn." : "This divergence has ended, so its levels are not drawn."}${study?.trendline.length ? " Dashed blue line: RSI trendline." : ""}` : big ? `Red: the move before. Blue: the main count. Dotted and dashed: smaller waves inside it.${big.ahead ? " Dashed green is a scenario, and its timing is not a forecast." : ""}` : view === "waves" && count ? `Levels belong to the ${data.views[tf].waves.length > 1 ? "preferred " : ""}count drawn.` : "Levels are from the daily chart."}</div>
         </section>
         <div className="two">
           <section className="card">

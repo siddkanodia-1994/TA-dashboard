@@ -9,7 +9,7 @@ import { flatKind, triangleKind, diagonalKind, truncated, tripleThree, extended 
 import { dailyReading, nestDaily } from "../lib/engine/nesting";
 import { bigPicture } from "../lib/engine/bigpicture";
 import { setups, pickRows, read, collect, targetMove, FRESH } from "../lib/wave3";
-import { demark, lastThirteen } from "../lib/engine/demark";
+import { demark, demarkPlan, followPlan, lastThirteen } from "../lib/engine/demark";
 import { adjust } from "../lib/data";
 import { scan, follow, chartPatterns, DAILY, WEEKLY, STRONG } from "../lib/engine/shapes";
 import { divergences, rsiEvents } from "../lib/engine/rsi";
@@ -135,6 +135,26 @@ test("DeMark 9s are perfected by count 8 or later, and a 13 carries a risk level
     for (let n = 300; n <= w.length; n += 50) { const B = w.slice(0, n), t = lastThirteen(demark(B), B); if (t?.broken != null) { broken++; assert.ok(t.side === "buy" ? B[t.broken].c < t.risk : B[t.broken].c > t.risk); } }
   }
   assert.ok(later && never && plus && broken, `${later} ${never} ${plus} ${broken}`);
+});
+test("DeMark levels: trigger is a price flip, a finished close decides it, and only a signal in play is drawn", () => {
+  const seen: Record<string, number> = {};
+  for (const w of walks) for (let n = 250; n <= w.length; n += 25) {
+    const B = w.slice(0, n), d = demark(B);
+    for (const e of d.events.slice(-3)) {
+      const p = followPlan(e, B), up = p.side === "buy"; seen[p.state] = (seen[p.state] ?? 0) + 1;
+      assert.ok(up ? p.stop < B[e.i].l && p.target > p.stop : p.stop > B[e.i].h && p.target < p.stop);
+      if (p.fired != null) { assert.equal(p.trigger, B[p.fired - 4].c); assert.ok(up ? B[p.fired].c > p.trigger : B[p.fired].c < p.trigger); }
+      // The same signal read with its last bar unfinished cannot have triggered on that bar.
+      assert.notEqual(followPlan(e, B, n - 1).fired, n - 1);
+    }
+    const p = demarkPlan(d, B); if (!p) continue;
+    seen.drawn = (seen.drawn ?? 0) + 1;
+    assert.ok(p.state === "waiting" || p.state === "triggered");
+    if (p.state === "waiting") assert.equal(p.trigger, B[n - 4].c);
+    assert.ok(p.side === "buy" ? B[n - 1].c >= p.stop && p.target > p.trigger : B[n - 1].c <= p.stop && p.target < p.trigger);
+    assert.ok(!d.events.some(e => e.i > p.i && !e.name.includes(p.side)), "an opposite signal came later");
+  }
+  for (const k of ["waiting", "triggered", "reached", "failed", "drawn"]) assert.ok(seen[k], `${k} never tested`);
 });
 test("a recent 13 stays on the Indicators tab", () => {
   const w = walks.find(x => demark(x).events.some(e => e.name.endsWith("13") && e.i > 300))!, e = demark(w).events.find(e => e.name.endsWith("13") && e.i > 300)!, B = w.slice(0, e.i + 1);

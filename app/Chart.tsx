@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { createChart, createSeriesMarkers, CandlestickSeries, LineSeries, LineStyle } from "lightweight-charts";
-import type { Analysis, BigChart, PatternView, RsiView } from "@/lib/analyze";
+import { DemarkMarks } from "./demark-marks";
+import type { Analysis, BigChart, DemarkLevels, PatternView, RsiView } from "@/lib/analyze";
 
 export type View = "waves" | "demark" | "patterns" | "rsi";
-type Props = { data: Analysis["charts"]["daily"]; view: View; pattern: PatternView | null; divergence: RsiView["list"][number] | null; trendline: RsiView["trendline"]; /** Bars covered by the Elliott count, or 0. */ waveBars: number; /** The bigger count, when it is the one shown. */ big: BigChart; levels: { price: number; label: string; color: string }[] };
-export default function Chart({ data, view, pattern, divergence, trendline, waveBars, big, levels }: Props) {
+type Props = { data: Analysis["charts"]["daily"]; view: View; /** The DeMark signal whose levels are drawn. */ plan: DemarkLevels; pattern: PatternView | null; divergence: RsiView["list"][number] | null; trendline: RsiView["trendline"]; /** Bars covered by the Elliott count, or 0. */ waveBars: number; /** The bigger count, when it is the one shown. */ big: BigChart; levels: { price: number; label: string; color: string }[] };
+export default function Chart({ data, view, plan, pattern, divergence, trendline, waveBars, big, levels }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!ref.current) return;
@@ -19,7 +20,10 @@ export default function Chart({ data, view, pattern, divergence, trendline, wave
       const s = chart.addSeries(LineSeries, { color, lineWidth: width, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }, pane);
       s.setData(d); return s;
     };
-    line(data.sma20, "#9aa0a6"); line(data.sma50, "#2456c7"); line(data.sma200, "#8a4fbf");
+    const averages = [line(data.sma20, "#9aa0a6"), line(data.sma50, "#2456c7"), line(data.sma200, "#8a4fbf")];
+    // A distant average would squeeze the bars and their counts, so it does not set the scale here.
+    if (view === "demark") averages.forEach(s => s.applyOptions({ autoscaleInfoProvider: () => null }));
+    const wide = ref.current.clientWidth - 70, narrow = wide <= 500;
     // Keep a drawing's own levels in view.
     const keep = (v: number[]) => candles.applyOptions({ autoscaleInfoProvider: (base: () => any) => {
       const a = base();
@@ -57,10 +61,8 @@ export default function Chart({ data, view, pattern, divergence, trendline, wave
       }));
     }
     if (view === "demark") {
-      createSeriesMarkers(candles, data.demark
-        .filter(m => m.kind === "setup" || m.n === 13 || m.n >= 8)
-        .sort((a, b) => a.time.localeCompare(b.time))
-        .map(m => ({ time: m.time, position: m.side === "sell" ? "aboveBar" : "belowBar", shape: "circle", size: !m.plus && (m.n === 9 || m.n === 13) ? 1 : 0, color: m.kind === "countdown" ? "#2456c7" : m.side === "sell" ? "#b3261e" : "#137a43", text: m.plus ? "+" : String(m.n) }) as any));
+      candles.attachPrimitive(new DemarkMarks(data.demark, data.bars, plan?.fired ? { time: plan.fired, side: plan.side } : null));
+      keep(levels.map(l => l.price));
     }
     const study = view === "rsi", drawn = study ? divergence : null, tone = drawn?.side === "up" ? "#137a43" : "#b3261e";
     if (drawn) {
@@ -80,7 +82,7 @@ export default function Chart({ data, view, pattern, divergence, trendline, wave
       keep([pattern.level, pattern.stop, ...pattern.targets]);
       createSeriesMarkers(candles, marks.filter(m => m.time >= from).sort((a, b) => a.time.localeCompare(b.time)));
     }
-    levels.forEach(l => candles.createPriceLine({ price: l.price, color: l.color, lineStyle: LineStyle.Dashed, lineWidth: 1, title: l.label }));
+    levels.forEach(l => candles.createPriceLine({ price: l.price, color: l.color, lineStyle: LineStyle.Dashed, lineWidth: view === "demark" ? 2 : 1, title: view === "demark" && narrow ? l.label.split(/[:(+-]/)[0].trim() : l.label }));
     line(data.rsi, "#444", 1, 1);
     const r = chart.addSeries(LineSeries, { color: "transparent", priceLineVisible: false, lastValueVisible: false }, 1);
     r.setData(data.rsi);
@@ -97,8 +99,12 @@ export default function Chart({ data, view, pattern, divergence, trendline, wave
     const n = data.bars.length;
     // Level names sit on the right edge, so a long count needs empty space there or they cover its latest waves.
     const room = view === "waves" && big ? Math.max(big.ahead ? 42 : 25, Math.round(waveBars * Math.min(0.5, 170 / (ref.current!.clientWidth - 70)))) : 25;
-    chart.timeScale().setVisibleLogicalRange({ from: n - Math.max(160, view === "patterns" && pattern ? pattern.bars + 20 : 0, drawn ? drawn.bars + 20 : 0, view === "waves" ? Math.min(waveBars + 15, n) : 0), to: n + ((view === "patterns" && pattern) || (view === "waves" && waveBars > 0) || (drawn && levels.length) ? room : 5) });
+    if (view === "demark") {
+      // Fewer, wider bars than the other views, so each number has its own space, plus empty bars under the level names.
+      const px = narrow ? 6 : 10, gap = Math.round(Math.min(170, wide * 0.4) / px);
+      chart.timeScale().setVisibleLogicalRange({ from: n - Math.max(Math.round(wide / px) - gap, plan && !narrow ? plan.bars + 12 : 0), to: n + gap });
+    } else chart.timeScale().setVisibleLogicalRange({ from: n - Math.max(160, view === "patterns" && pattern ? pattern.bars + 20 : 0, drawn ? drawn.bars + 20 : 0, view === "waves" ? Math.min(waveBars + 15, n) : 0), to: n + ((view === "patterns" && pattern) || (view === "waves" && waveBars > 0) || (drawn && levels.length) ? room : 5) });
     return () => chart.remove();
-  }, [data, view, pattern, divergence, trendline, waveBars, big, levels]);
+  }, [data, view, plan, pattern, divergence, trendline, waveBars, big, levels]);
   return <div ref={ref} style={{ height: view === "rsi" ? 600 : 520 }} />;
 }

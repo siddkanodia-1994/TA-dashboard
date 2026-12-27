@@ -1245,44 +1245,92 @@
    "DeMark buy 13": {
     "n": 3640,
     "excess": -0.2,
-    "se": 0.38
+    "se": 0.38,
+    "levels": {
+     "n": 3045,
+     "fired": 84,
+     "hit": 30,
+     "random": 33
+    }
    },
    "DeMark buy 9": {
     "n": 12113,
     "excess": -0.4,
-    "se": 0.21
+    "se": 0.21,
+    "levels": {
+     "n": 9549,
+     "fired": 79,
+     "hit": 51,
+     "random": 53
+    }
    },
    "DeMark sell 13": {
     "n": 3935,
     "excess": 0.6,
-    "se": 0.42
+    "se": 0.42,
+    "levels": {
+     "n": 3196,
+     "fired": 81,
+     "hit": 17,
+     "random": 19
+    }
    },
    "DeMark sell 9": {
     "n": 12550,
     "excess": 0.4,
-    "se": 0.21
+    "se": 0.21,
+    "levels": {
+     "n": 10224,
+     "fired": 81,
+     "hit": 42,
+     "random": 42
+    }
    }
   },
   "weekly": {
    "DeMark buy 13": {
     "n": 594,
     "excess": -1.4,
-    "se": 1.22
+    "se": 1.22,
+    "levels": {
+     "n": 501,
+     "fired": 85,
+     "hit": 16,
+     "random": 24
+    }
    },
    "DeMark buy 9": {
     "n": 2231,
     "excess": -0.5,
-    "se": 0.82
+    "se": 0.82,
+    "levels": {
+     "n": 1907,
+     "fired": 86,
+     "hit": 43,
+     "random": 47
+    }
    },
    "DeMark sell 13": {
     "n": 996,
     "excess": 1.5,
-    "se": 0.93
+    "se": 0.93,
+    "levels": {
+     "n": 733,
+     "fired": 74,
+     "hit": 9,
+     "random": 8
+    }
    },
    "DeMark sell 9": {
     "n": 2874,
     "excess": 1.5,
-    "se": 0.5
+    "se": 0.5,
+    "levels": {
+     "n": 2142,
+     "fired": 76,
+     "hit": 28,
+     "random": 30
+    }
    }
   }
  },
