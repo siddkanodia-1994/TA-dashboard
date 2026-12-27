@@ -6,7 +6,7 @@ import { isProvisional, saveCall } from "../lib/calls";
 const at = (ist: string) => new Date(`2026-12-24T${ist}:00+05:30`);
 const call = {
   symbol: "TEST.NS", name: "Test", lastBar: "2026-12-24", asOf: "2026-12-24T09:00:00.000Z", price: 100, state: "Uptrend",
-  trigger: 105, support: 95, targets: [115, 125], rr: 2,
+  plans: { daily: { trigger: 105, support: 95, targets: [115, 125], rr: 2 } },
   recent: [
     { name: "Hammer", date: "2026-12-24", close: 100, stop: 96, bearish: false },
     { name: "Death cross", date: "2026-12-22", close: 98, stop: null, bearish: true },
