@@ -5,7 +5,8 @@ import { readWaves, wave3Signals, pivots, DAILY_SWING, DAILY_FINE, WEEKLY_SWING,
 import { dailyReading, Nested } from "./engine/nesting";
 import { BIG_WINDOW, Big } from "./engine/bigpicture";
 import { chartPatterns, DAILY, WEEKLY, STRONG } from "./engine/shapes";
-import { explainPattern, explainDemark, explainWaves, explainBig, Frame } from "./explain";
+import { explainPattern, explainDemark, explainWaves, explainBig, levelRecord, Frame } from "./explain";
+import { cardLevels, LEVEL_SWING } from "./engine/levels";
 import { rsiStudy } from "./rsi-study";
 import record from "./record.json";
 import type { Close, History } from "./data";
@@ -37,15 +38,6 @@ function frame(B: Bar[], sizes: number[]) {
     counts: readWaves(B, sizes), demark: demark(B), divergence: rsiDivergence(B), rsiSeries: r,
   };
 }
-function swingLevels(B: Bar[]) {
-  const price = B[B.length - 1].c, P = pivots(B, 0.06).slice(-30);
-  const lows = P.filter(p => p.t === "L" && p.p < price * 0.995).map(p => p.p);
-  const highs = P.filter(p => p.t === "H" && p.p > price * 1.005).map(p => p.p);
-  const year = B.slice(-250);
-  const support = lows.length ? lows[lows.length - 1] : Math.min(...year.map(b => b.l));
-  const res = [...highs].sort((a, b) => a - b);
-  return { support, resistance: res.length ? res : [Math.max(...year.map(b => b.h))] };
-}
 export function analyze(h: History, index: Close[] | null = null, now = Date.now()) {
   const B = h.bars;
   if (B.length < 60) throw new Error("Too little price history to analyse (under 60 days)");
@@ -56,11 +48,7 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
   const above = (x: number) => Number.isFinite(x) && price > x;
   const score = [above(d.sma50), above(d.sma200), above(w.sma20), d.sma50 > d.sma200, d.macd > d.macdSignal].filter(Boolean).length;
   const state = score >= 4 ? "Uptrend" : score <= 1 ? "Downtrend" : "Mixed / basing";
-  const { support, resistance } = swingLevels(B);
-  const trigger = resistance[0], stop = support * 0.995;
-  const further = resistance.filter(x => x > trigger * 1.03);
-  const t1 = further[0] ?? trigger + (trigger - support);
-  const t2 = further.find(x => x > t1 * 1.03) ?? t1 + (trigger - support);
+  const { support, near, trigger, targets: [t1, t2], stop } = cardLevels(B, pivots(B, LEVEL_SWING), d.atr);
   // Measured from the confirmation level, where the plan starts. From today's price the ratio balloons when the stop is just below it.
   const [rr, rr2] = [t1, t2].map(t => (t - trigger) / (trigger - stop));
 
@@ -87,7 +75,8 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
   const outlook = [
     `${state}. Price ${f(price)} is ${above(d.sma200) ? "above" : "below"} the 200-day average, daily RSI is ${d.rsi.toFixed(0)} and weekly RSI is ${Number.isFinite(w.rsi) ? w.rsi.toFixed(0) : "n/a"}.`,
     `Main scenario: a close above ${f(trigger)} opens ${f(t1)}, then ${f(t2)}.`,
-    `Other scenario: a close below ${f(support)} cancels this view.`,
+    `Other scenario: a close below ${f(support)} cancels this view.${near ? ` The nearer low at ${f(near)} is within one normal day's movement (${f(d.atr)}), so a dip below it alone does not.` : ""}`,
+    levelRecord,
   ];
   const warnings = [...h.adjustments];
   if (turnover < 2e7) warnings.push("Thinly traded (under ₹2 crore a day): signals are less reliable and exits can be hard.");
