@@ -88,7 +88,7 @@ export default function Chart({ data, view, plan, pattern, zones, divergence, tr
       keep([pattern.level, pattern.stop, ...pattern.targets]);
       createSeriesMarkers(candles, marks.filter(m => m.time >= from).sort((a, b) => a.time.localeCompare(b.time)));
     }
-    levels.forEach(l => candles.createPriceLine({ price: l.price, color: l.color, lineStyle: LineStyle.Dashed, lineWidth: view === "demark" ? 2 : 1, title: view === "demark" && narrow ? l.label.split(/[:(+-]/)[0].trim() : l.label }));
+    levels.forEach(l => candles.createPriceLine({ price: l.price, color: l.color, lineStyle: LineStyle.Dashed, lineWidth: view === "demark" ? 2 : 1, title: (view === "demark" || view === "patterns") && narrow ? l.label.split(/[:(+-]/)[0].trim() : l.label }));
     line(data.rsi, "#444", 1, 1);
     const r = chart.addSeries(LineSeries, { color: "transparent", priceLineVisible: false, lastValueVisible: false }, 1);
     r.setData(data.rsi);
@@ -116,10 +116,10 @@ export default function Chart({ data, view, plan, pattern, zones, divergence, tr
       chart.timeScale().setVisibleLogicalRange({ from: n - shown, to: n + gap });
     } else {
       if (view === "patterns") chart.applyOptions({ handleScale: { mouseWheel: false } });
-      const shown = Math.max(160, view === "patterns" ? Math.max(pattern ? pattern.bars + 20 : 0, zones.length ? 250 : 0) : 0, drawn ? drawn.bars + 20 : 0, view === "waves" ? Math.min(waveBars + 15, n) : 0);
+      const phone = view === "patterns" && narrow, shown = Math.max(phone ? 80 : 160, view === "patterns" ? Math.max(pattern ? pattern.bars + 20 : 0, zones.length && !phone ? 250 : 0) : 0, drawn ? drawn.bars + 20 : 0, view === "waves" ? Math.min(waveBars + 15, n) : 0);
       // Zone names need their own space beside the level names.
-      const names = view === "patterns" && zones.length ? Math.min((narrow ? 30 : 90) + (pattern ? 125 : 0), wide * 0.45) : 0, after = Math.round((shown * names) / (wide - names));
-      chart.timeScale().setVisibleLogicalRange({ from: n - shown, to: n + Math.max(after, (view === "patterns" && pattern) || (view === "waves" && waveBars > 0) || (drawn && levels.length) ? room : 5) });
+      const names = view === "patterns" && zones.length ? Math.min((narrow ? 30 : 90) + (pattern ? (narrow ? 60 : 125) : 0), wide * 0.45) : 0, after = Math.round((shown * names) / (wide - names));
+      chart.timeScale().setVisibleLogicalRange({ from: n - shown, to: n + Math.max(after, (view === "patterns" && pattern) || (view === "waves" && waveBars > 0) || (drawn && levels.length) ? (phone ? 0 : room) : 5) });
     }
     return () => chart.remove();
   }, [data, view, plan, pattern, zones, divergence, trendline, waveBars, big, levels]);
