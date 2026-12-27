@@ -124,7 +124,7 @@ for f in glob.glob('data/*.json'):
     try: B=load(f)
     except Exception: continue
     if len(B)>300: data[s]=B
-nifty=data.pop('^NSEI')
+data.pop('^NSEI',None)
 # equal-weight universe forward returns by entry date
 base={20:collections.defaultdict(list),60:collections.defaultdict(list)}
 arr={}
@@ -137,7 +137,6 @@ for s,B in data.items():
             if arr[s][6][i+h]-arr[s][6][max(i-30,0)]==0:
                 base[h][D[i]].append(C[i+h]/O[i+1]-1)
 base={h:{d:(np.mean(v),np.median(v),np.mean(np.array(v)>0)) for d,v in m.items()} for h,m in base.items()}
-nd={b[0]:k for k,b in enumerate(nifty)}
 res=collections.defaultdict(list)
 rng=np.random.default_rng(7)
 for s,(D,O,H,L,C,V,bad) in arr.items():
@@ -185,6 +184,6 @@ if path.exists():
         if '(bearish)' in k: warn[k.replace(' (bearish)','')]=dict(n=len(v),excess60=ex(v)); continue
         P,R=np.array([x['sim'] for x in v]).T
         buy['Random day (benchmark)' if k.startswith('RANDOM') else k]=dict(n=len(v),win=round(float((P>0).mean())*100),avg=round(float(P.mean())*100,1),r=round(float(R.mean()),2),excess60=ex(v))
-    rec['universe']=f'{len(arr)} current Nifty 500 stocks, signals from late 2017'
+    rec['universe']=f'{len(arr):,} NSE and BSE stocks worth over about ₹350 crore today, signals from late 2017'
     rec['buy']=dict(sorted(buy.items(),key=lambda x:-x[1]['r'])); rec['warn']=dict(sorted(warn.items()))
     path.write_text(json.dumps(rec,indent=1,ensure_ascii=False)+'\n')

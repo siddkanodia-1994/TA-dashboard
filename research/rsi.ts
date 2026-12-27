@@ -1,5 +1,5 @@
 // Backtests the RSI study with the dashboard's own code and writes it to "rsi" in lib/record.json, for daily (60 days) and weekly (26 weeks) charts.
-// Usage: npx tsx research/rsi.ts <folder of Yahoo files from download.py>
+// Usage: npx tsx research/rsi.ts <folder of Yahoo files from universe.py>
 import { rsi } from "../lib/engine/indicators";
 import { divergences, rsiEvents, HOLD, WAIT } from "../lib/engine/rsi";
 import { follow } from "../lib/engine/shapes";

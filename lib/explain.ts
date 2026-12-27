@@ -22,7 +22,7 @@ const patternRecord = { daily: record.patterns.records, weekly: record.patterns.
 export const FOLLOWED: Record<Frame, string> = { daily: "60 trading days", weekly: "26 weeks" };
 const { confirmed: cr, support: sr } = record.levels;
 /** How the summary card's levels did in the past, for the card itself. */
-export const levelRecord = `Past record (${record.levels.stocks} stocks): after a close above confirmation, target 1 came before the stop ${cr.hit1}% of the time, against ${cr.randomHit1}% from random days. After a close below support, price was back above it within 10 days ${sr.back10}% of the time. Use these as reference levels, not as an edge.`;
+export const levelRecord = `Past record (${record.levels.stocks.toLocaleString("en-IN")} stocks): after a close above confirmation, target 1 came before the stop ${cr.hit1}% of the time, against ${cr.randomHit1}% from random days. After a close below support, price was back above it within 10 days ${sr.back10}% of the time. Use these as reference levels, not as an edge.`;
 /** Fewer tested cases than this get a warning beside the record. */
 export const FEW = 100;
 
@@ -148,7 +148,7 @@ function waveRecord(c: Count, tf: Frame, done: boolean): string {
 function recordText(r: WaveRecord | undefined, side: "up" | "down", good: string, bad: string): string {
   if (!r || r.decided < 100) return "Too few past cases to judge.";
   const noise = Math.max(5, 200 * Math.sqrt((r.reached / 100) * (1 - r.reached / 100) / r.decided)), gap = r.reached - r.chance;
-  return `In ${r.decided.toLocaleString("en-IN")} past cases that were settled, price reached ${good} before ${bad} ${r.reached}% of the time. Chance alone would give about ${r.chance}%, so this reading has done ${gap > noise ? `somewhat better than chance${side === "up" ? ", helped by a rising market and by testing only today's index members" : ""}` : gap < -noise ? "worse than chance" : "about the same as chance"}.`;
+  return `In ${r.decided.toLocaleString("en-IN")} past cases that were settled, price reached ${good} before ${bad} ${r.reached}% of the time. Chance alone would give about ${r.chance}%, so this reading has done ${gap > noise ? `somewhat better than chance${side === "up" ? ", helped by a rising market and by testing only companies that are worth over about ₹350 crore today" : ""}` : gap < -noise ? "worse than chance" : "about the same as chance"}.`;
 }
 export function explainWaves(counts: Count[], B: Bar[], tf: Frame): CountView[] {
   const price = B[B.length - 1].c;
