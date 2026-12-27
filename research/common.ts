@@ -49,7 +49,7 @@ export function study(all: Bar[][], tf: Tf) {
     excess(c: [number, number][]) {
       const x = c.map(([k, i]) => { const d = day[bars[k][i].d]; return 100 * (move(k, i) - d[0] / d[1]); }), m = mean(x), by: Record<string, number> = {};
       c.forEach(([k, i], z) => { const d = bars[k][i].d, q = d.slice(0, 4) + Math.floor((+d.slice(5, 7) - 1) / 3); by[q] = (by[q] ?? 0) + x[z] - m; });
-      return { [`excess${H}`]: round(m, 1), se: round(Math.sqrt(Object.values(by).reduce((s, v) => s + v * v, 0)) / x.length, 2) };
+      return { excess: round(m, 1), se: round(Math.sqrt(Object.values(by).reduce((s, v) => s + v * v, 0)) / x.length, 2) };
     },
   };
 }

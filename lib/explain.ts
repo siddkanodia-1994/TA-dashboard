@@ -1,6 +1,6 @@
 import type { Bar } from "./engine/indicators";
 import { sma } from "./engine/indicators";
-import type { DeMark } from "./engine/demark";
+import { type DeMark, lastThirteen, REACT } from "./engine/demark";
 import { type Count, DAILY_FINE, WEEKLY_FINE } from "./engine/elliott";
 import type { Big, Legs } from "./engine/bigpicture";
 import { extended } from "./engine/forms";
@@ -15,10 +15,8 @@ export const signed = (x: number, d = 1) => `${x > 0 ? "+" : ""}${x.toFixed(d)}%
 export const day = (d: string) => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 export const span = (tf: Frame) => (tf === "daily" ? "day" : "week");
 const buyRecord = record.buy as Record<string, { n: number; win: number; avg: number } | undefined>;
-const warnRecord = record.warn as Record<string, { n: number; excess60: number } | undefined>;
 type PatternRecord = { n: number; hit1: number; hit2: number; randomHit1: number; randomHit2: number };
 const patternRecord = { daily: record.patterns.records, weekly: record.patterns.weekly } as Record<Frame, Record<string, PatternRecord | undefined>>;
-export const WEEKLY_UNTESTED = "Not tested on weekly charts. The records below come from daily charts only.";
 /** How long the backtests followed a signal on each timeframe. */
 export const FOLLOWED: Record<Frame, string> = { daily: "60 trading days", weekly: "26 weeks" };
 /** Fewer tested cases than this get a warning beside the record. */
@@ -77,15 +75,33 @@ export function explainDemark(d: DeMark, B: Bar[], tf: Frame, done = B.length): 
   const c = d.countdown;
   out.push({ title: "Countdown now (count to 13)", text: !c ? "No countdown is running. One starts when a setup reaches 9." :
     `${c.side === "buy" ? "Buy" : "Sell"} countdown at ${c.n} of 13. The next count needs a close at or ${c.side === "buy" ? `below ${f(B[n - 2].l)}, the low` : `above ${f(B[n - 2].h)}, the high`} two ${s}s before it.${c.n === 12 ? ` The 13 also needs a ${c.side === "buy" ? "low at or below" : "high at or above"} ${f(c.c8)}, the close of count 8.` : ""} It is cancelled if a whole ${s} trades ${c.side === "buy" ? "above" : "below"} ${f(c.tdst)} or a ${c.side === "buy" ? "sell" : "buy"} setup completes. A new ${c.side} setup restarts it only if it reaches 22 ${s}s, or if its price range is one to two times that of the ${c.side} setup before it.` });
-  const last = d.events[d.events.length - 1];
-  if (last) out.push({ title: "Last completed signal", text: `${last.name} on ${tf === "daily" ? "" : "the week of "}${day(B[last.i].d)}${last.i >= done ? ` (not final until the ${s} ends)` : ""} at ${f(B[last.i].c)}. Price has moved ${signed((price / B[last.i].c - 1) * 100)} since.` });
+  const waiting = c && d.marks.some(m => m.plus && m.i >= n - 40 && m.side === c.side);
+  if (c?.n === 12 && waiting) out[out.length - 1].text += " A + on the chart marks a bar that met the first condition but not the second, so the 13 was put off.";
+  const on = (i: number) => `${tf === "daily" ? "" : "the week of "}${day(B[i].d)}${i >= done ? ` (not final until the ${s} ends)` : ""}`, moved = (i: number) => signed((price / B[i].c - 1) * 100);
+  const nine = d.events.findLast(e => e.name.endsWith("9"));
+  if (nine) {
+    const buy = nine.name.includes("buy");
+    out.push({ title: "Last completed 9", text: `${nine.name} on ${on(nine.i)} at ${f(B[nine.i].c)}. Price has moved ${moved(nine.i)} since. ${nine.perfected != null
+      ? `It is perfected${nine.perfected > nine.i ? `, since ${on(nine.perfected)}` : ""}: price went at least as ${buy ? "low as the lows" : "high as the highs"} of counts 6 and 7.` : `It is not perfected yet: price has still to reach the ${buy ? "lows" : "highs"} of counts 6 and 7, so a retest is common before a turn.`}` });
+  }
+  const t = lastThirteen(d, B);
+  if (t && t.age <= 60) {
+    const buy = t.side === "buy";
+    out.push({ title: "Last completed 13", text: `DeMark ${t.side} 13 on ${on(t.i)} at ${f(B[t.i].c)}. Price has moved ${moved(t.i)} since. Its risk level is ${f(t.risk)}, one bar's range ${buy ? "below the lowest" : "above the highest"} point of the move. ${t.broken != null
+      ? `Price closed ${buy ? "below" : "above"} it on ${on(t.broken)}, so the signal has failed.` : t.age > REACT ? `Price has not closed beyond it, but the turn is expected within ${REACT} ${s}s and ${t.age} have passed.` : `The signal stands while closes stay ${buy ? "above" : "below"} it. A turn is expected within ${REACT} ${s}s, and ${t.age} ${t.age === 1 ? "has" : "have"} passed.`}` });
+  }
   const lv: string[] = [];
   if (d.tdstResistance != null) lv.push(`Resistance from the last buy setup is ${f(d.tdstResistance)}, and price is ${price > d.tdstResistance ? "above it, so that decline has been fully reversed" : "still below it"}.`);
   if (d.tdstSupport != null) lv.push(`Support from the last sell setup is ${f(d.tdstSupport)}, and price is ${price < d.tdstSupport ? "below it, so that rise has been fully reversed" : "still above it"}.`);
   if (lv.length) out.push({ title: "Key levels", text: lv.join(" ") });
-  const w = warnRecord["DeMark sell 9"];
-  out.push({ title: "Past record", text: `${tf === "weekly" ? WEEKLY_UNTESTED + " " : ""}${buyText("DeMark buy 9", "Buy 9")} ${buyText("DeMark buy 13", "Buy 13")} ${w ? `Sell 9: after ${w.n.toLocaleString("en-IN")} cases the stock did ${signed(w.excess60)} against the average stock over 60 days, so it has ${w.excess60 < -0.5 ? "" : "not "}been a useful warning.` : ""} Sell 13: not tested. Use the counts as context, not as a reason to trade alone.` });
-  return out;
+  const rec = record.demark[tf] as Record<string, { n: number; excess: number; se: number } | undefined>;
+  const line = (name: string) => {
+    const r = rec[name]; if (!r) return "";
+    const good = name.includes("buy") ? r.excess > 0 : r.excess < 0, clear = Math.abs(r.excess) > Math.max(1, 2 * r.se);
+    return ` ${name.replace("DeMark b", "B").replace("DeMark s", "S")}: ${signed(r.excess)} (${r.n.toLocaleString("en-IN")} cases, ${!clear ? "no clear edge" : good ? "some edge" : "it has pointed the wrong way"}).`;
+  };
+  out.push({ title: "Past record", text: `Move over the next ${FOLLOWED[tf]} on ${tf} charts, compared with the average stock.${["DeMark buy 9", "DeMark buy 13", "DeMark sell 9", "DeMark sell 13"].map(line).join("")}${tf === "daily" ? ` Traded with a stop and a target, ${buyText("DeMark buy 9", "buy 9")} ${buyText("DeMark buy 13", "Buy 13")}` : ""} Use the counts as context, not as a reason to trade alone.` });
+  return out.map(x => ({ ...x, text: x.text.replaceAll(" on the week of", " in the week of") }));
 }
 export type CountView = { heading: string; bias: "up" | "down"; trigger: number; invalidation: number; targets: number[]; /** Bars from the start of the count to today. */ bars: number; sections: Section[] };
 type WaveRecord = { n: number; decided: number; reached: number; chance: number };

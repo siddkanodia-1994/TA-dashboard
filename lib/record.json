@@ -106,7 +106,7 @@
     "stopped": 46,
     "randomHit1": 54,
     "randomHit2": 37,
-    "excess60": -0.8,
+    "excess": -0.8,
     "se": 0.57,
     "win": 45,
     "avg": 1.8,
@@ -120,7 +120,7 @@
     "stopped": 73,
     "randomHit1": 23,
     "randomHit2": 8,
-    "excess60": 0.5,
+    "excess": 0.5,
     "se": 0.97
    },
    "Broadening pattern": {
@@ -131,7 +131,7 @@
     "stopped": 15,
     "randomHit1": 62,
     "randomHit2": 41,
-    "excess60": 1.1,
+    "excess": 1.1,
     "se": 1.07,
     "win": 57,
     "avg": 5,
@@ -145,7 +145,7 @@
     "stopped": 18,
     "randomHit1": 35,
     "randomHit2": 13,
-    "excess60": -2.9,
+    "excess": -2.9,
     "se": 0.95
    },
    "Cup and handle": {
@@ -156,7 +156,7 @@
     "stopped": 51,
     "randomHit1": 48,
     "randomHit2": 31,
-    "excess60": -0.7,
+    "excess": -0.7,
     "se": 0.46,
     "win": 43,
     "avg": 1.2,
@@ -170,7 +170,7 @@
     "stopped": 57,
     "randomHit1": 40,
     "randomHit2": 23,
-    "excess60": -1.6,
+    "excess": -1.6,
     "se": 0.74
    },
    "Double bottom": {
@@ -181,7 +181,7 @@
     "stopped": 30,
     "randomHit1": 74,
     "randomHit2": 59,
-    "excess60": -1.1,
+    "excess": -1.1,
     "se": 0.5,
     "win": 46,
     "avg": 1.5,
@@ -195,7 +195,7 @@
     "stopped": 37,
     "randomHit1": 60,
     "randomHit2": 40,
-    "excess60": -0.9,
+    "excess": -0.9,
     "se": 0.4
    },
    "Falling wedge": {
@@ -206,7 +206,7 @@
     "stopped": 60,
     "randomHit1": 47,
     "randomHit2": 33,
-    "excess60": -1.2,
+    "excess": -1.2,
     "se": 0.62,
     "win": 38,
     "avg": 0.4,
@@ -220,7 +220,7 @@
     "stopped": 51,
     "randomHit1": 47,
     "randomHit2": 31,
-    "excess60": 1,
+    "excess": 1,
     "se": 1.14,
     "win": 45,
     "avg": 2.8,
@@ -234,7 +234,7 @@
     "stopped": 56,
     "randomHit1": 43,
     "randomHit2": 25,
-    "excess60": -1.3,
+    "excess": -1.3,
     "se": 0.51
    },
    "Inverse head and shoulders": {
@@ -245,7 +245,7 @@
     "stopped": 46,
     "randomHit1": 57,
     "randomHit2": 42,
-    "excess60": -0.8,
+    "excess": -0.8,
     "se": 0.78,
     "win": 45,
     "avg": 1.8,
@@ -259,7 +259,7 @@
     "stopped": 34,
     "randomHit1": 76,
     "randomHit2": 64,
-    "excess60": -0.9,
+    "excess": -0.9,
     "se": 0.76,
     "win": 43,
     "avg": 1.3,
@@ -273,7 +273,7 @@
     "stopped": 37,
     "randomHit1": 63,
     "randomHit2": 46,
-    "excess60": -0.5,
+    "excess": -0.5,
     "se": 0.64
    },
    "Rising wedge": {
@@ -284,7 +284,7 @@
     "stopped": 66,
     "randomHit1": 42,
     "randomHit2": 25,
-    "excess60": -1,
+    "excess": -1,
     "se": 0.56
    },
    "Rounding bottom": {
@@ -295,7 +295,7 @@
     "stopped": 27,
     "randomHit1": 53,
     "randomHit2": 34,
-    "excess60": -1.9,
+    "excess": -1.9,
     "se": 1.36,
     "win": 49,
     "avg": 3.4,
@@ -309,7 +309,7 @@
     "stopped": 58,
     "randomHit1": 39,
     "randomHit2": 25,
-    "excess60": -0.2,
+    "excess": -0.2,
     "se": 0.52,
     "win": 43,
     "avg": 1.4,
@@ -323,7 +323,7 @@
     "stopped": 69,
     "randomHit1": 29,
     "randomHit2": 12,
-    "excess60": 0.5,
+    "excess": 0.5,
     "se": 0.67
    },
    "Triple bottom": {
@@ -334,7 +334,7 @@
     "stopped": 30,
     "randomHit1": 72,
     "randomHit2": 56,
-    "excess60": -1.5,
+    "excess": -1.5,
     "se": 0.66,
     "win": 48,
     "avg": 1,
@@ -348,7 +348,7 @@
     "stopped": 37,
     "randomHit1": 58,
     "randomHit2": 37,
-    "excess60": -1.5,
+    "excess": -1.5,
     "se": 0.81
    }
   },
@@ -361,7 +361,7 @@
     "stopped": 25,
     "randomHit1": 64,
     "randomHit2": 43,
-    "excess26": -7,
+    "excess": -7,
     "se": 2.98
    },
    "Broadening pattern": {
@@ -372,7 +372,7 @@
     "stopped": 5,
     "randomHit1": 59,
     "randomHit2": 37,
-    "excess26": 0.3,
+    "excess": 0.3,
     "se": 2.84
    },
    "Broadening pattern breakdown": {
@@ -383,7 +383,7 @@
     "stopped": 4,
     "randomHit1": 22,
     "randomHit2": 6,
-    "excess26": -0.4,
+    "excess": -0.4,
     "se": 3.14
    },
    "Cup and handle": {
@@ -394,7 +394,7 @@
     "stopped": 46,
     "randomHit1": 58,
     "randomHit2": 43,
-    "excess26": -2.1,
+    "excess": -2.1,
     "se": 1.53
    },
    "Descending triangle": {
@@ -405,7 +405,7 @@
     "stopped": 45,
     "randomHit1": 28,
     "randomHit2": 11,
-    "excess26": -2.5,
+    "excess": -2.5,
     "se": 2.64
    },
    "Double bottom": {
@@ -416,7 +416,7 @@
     "stopped": 17,
     "randomHit1": 76,
     "randomHit2": 59,
-    "excess26": -5.2,
+    "excess": -5.2,
     "se": 1.5
    },
    "Double top": {
@@ -427,7 +427,7 @@
     "stopped": 28,
     "randomHit1": 53,
     "randomHit2": 28,
-    "excess26": -3.7,
+    "excess": -3.7,
     "se": 1.36
    },
    "Falling wedge": {
@@ -438,7 +438,7 @@
     "stopped": 57,
     "randomHit1": 44,
     "randomHit2": 29,
-    "excess26": -4.9,
+    "excess": -4.9,
     "se": 1.84
    },
    "Head and shoulders": {
@@ -449,7 +449,7 @@
     "stopped": 44,
     "randomHit1": 28,
     "randomHit2": 10,
-    "excess26": -3.8,
+    "excess": -3.8,
     "se": 2.36
    },
    "Inverse head and shoulders": {
@@ -460,7 +460,7 @@
     "stopped": 28,
     "randomHit1": 61,
     "randomHit2": 41,
-    "excess26": -4.6,
+    "excess": -4.6,
     "se": 3.12
    },
    "Rectangle": {
@@ -471,7 +471,7 @@
     "stopped": 26,
     "randomHit1": 80,
     "randomHit2": 67,
-    "excess26": -3.3,
+    "excess": -3.3,
     "se": 4.78
    },
    "Rectangle breakdown": {
@@ -482,7 +482,7 @@
     "stopped": 37,
     "randomHit1": 51,
     "randomHit2": 30,
-    "excess26": -4.2,
+    "excess": -4.2,
     "se": 3.12
    },
    "Rising wedge": {
@@ -493,7 +493,7 @@
     "stopped": 58,
     "randomHit1": 38,
     "randomHit2": 18,
-    "excess26": -0.3,
+    "excess": -0.3,
     "se": 1.99
    },
    "Rounding bottom": {
@@ -504,7 +504,7 @@
     "stopped": 22,
     "randomHit1": 59,
     "randomHit2": 43,
-    "excess26": -0.8,
+    "excess": -0.8,
     "se": 3.03
    },
    "Symmetrical triangle": {
@@ -515,7 +515,7 @@
     "stopped": 47,
     "randomHit1": 39,
     "randomHit2": 22,
-    "excess26": -0.3,
+    "excess": -0.3,
     "se": 2.78
    },
    "Symmetrical triangle breakdown": {
@@ -526,7 +526,7 @@
     "stopped": 53,
     "randomHit1": 19,
     "randomHit2": 6,
-    "excess26": -2.2,
+    "excess": -2.2,
     "se": 2.33
    },
    "Triple bottom": {
@@ -537,7 +537,7 @@
     "stopped": 8,
     "randomHit1": 72,
     "randomHit2": 54,
-    "excess26": -8.4,
+    "excess": -8.4,
     "se": 2.69
    },
    "Triple top": {
@@ -548,7 +548,7 @@
     "stopped": 29,
     "randomHit1": 48,
     "randomHit2": 21,
-    "excess26": -5.1,
+    "excess": -5.1,
     "se": 3.13
    }
   }
@@ -556,108 +556,218 @@
  "rsi": {
   "stocks": 492,
   "asOf": "2026-09-24",
-  "divergences": {
-   "Hidden bearish": {
-    "n": 6159,
-    "triggered": 40,
-    "hit1": 48,
-    "hit2": 19,
-    "randomHit1": 43,
-    "randomHit2": 17,
-    "excess60": -1.3,
-    "se": 0.28
+  "daily": {
+   "held": 25,
+   "divergences": {
+    "Hidden bearish": {
+     "n": 6159,
+     "triggered": 40,
+     "hit1": 48,
+     "hit2": 19,
+     "randomHit1": 43,
+     "randomHit2": 17,
+     "excess": -1.3,
+     "se": 0.28
+    },
+    "Hidden bullish": {
+     "n": 8446,
+     "triggered": 49,
+     "hit1": 67,
+     "hit2": 41,
+     "randomHit1": 64,
+     "randomHit2": 39,
+     "excess": 0.6,
+     "se": 0.29
+    },
+    "Regular bearish": {
+     "n": 6615,
+     "triggered": 41,
+     "hit1": 43,
+     "hit2": 17,
+     "randomHit1": 44,
+     "randomHit2": 18,
+     "excess": 0.2,
+     "se": 0.38
+    },
+    "Regular bullish": {
+     "n": 4002,
+     "triggered": 49,
+     "hit1": 60,
+     "hit2": 34,
+     "randomHit1": 60,
+     "randomHit2": 35,
+     "excess": -0.9,
+     "se": 0.47
+    }
    },
-   "Hidden bullish": {
-    "n": 8446,
-    "triggered": 49,
-    "hit1": 67,
-    "hit2": 41,
-    "randomHit1": 64,
-    "randomHit2": 39,
-    "excess60": 0.6,
-    "se": 0.29
-   },
-   "Regular bearish": {
-    "n": 6615,
-    "triggered": 41,
-    "hit1": 43,
-    "hit2": 17,
-    "randomHit1": 44,
-    "randomHit2": 18,
-    "excess60": 0.2,
-    "se": 0.38
-   },
-   "Regular bullish": {
-    "n": 4002,
-    "triggered": 49,
-    "hit1": 60,
-    "hit2": 34,
-    "randomHit1": 60,
-    "randomHit2": 35,
-    "excess60": -0.9,
-    "se": 0.47
+   "events": {
+    "Bearish failure swing": {
+     "n": 8409,
+     "excess": 0.6,
+     "se": 0.23
+    },
+    "Bullish failure swing": {
+     "n": 5658,
+     "excess": -0.9,
+     "se": 0.31
+    },
+    "RSI breaks above its falling trendline": {
+     "n": 10558,
+     "excess": -0.2,
+     "se": 0.19
+    },
+    "RSI breaks below its rising trendline": {
+     "n": 10067,
+     "excess": 0,
+     "se": 0.17
+    },
+    "RSI crosses above 50": {
+     "n": 32283,
+     "excess": -0.3,
+     "se": 0.1
+    },
+    "RSI crosses below 50": {
+     "n": 32039,
+     "excess": -0.2,
+     "se": 0.1
+    },
+    "RSI enters a bear range": {
+     "n": 2649,
+     "excess": -0.3,
+     "se": 0.49
+    },
+    "RSI enters a bull range": {
+     "n": 3670,
+     "excess": 0.3,
+     "se": 0.4
+    },
+    "RSI falls back below 70": {
+     "n": 12402,
+     "excess": 1,
+     "se": 0.26
+    },
+    "RSI falls below 30": {
+     "n": 8067,
+     "excess": -0.4,
+     "se": 0.35
+    },
+    "RSI recovers above 30": {
+     "n": 8091,
+     "excess": -0.7,
+     "se": 0.39
+    },
+    "RSI rises above 70": {
+     "n": 12413,
+     "excess": 0.9,
+     "se": 0.26
+    }
    }
   },
-  "events": {
-   "Bearish failure swing": {
-    "n": 8409,
-    "excess60": 0.6,
-    "se": 0.23
+  "weekly": {
+   "held": 25,
+   "divergences": {
+    "Hidden bearish": {
+     "n": 849,
+     "triggered": 42,
+     "hit1": 33,
+     "hit2": 7,
+     "randomHit1": 26,
+     "randomHit2": 5,
+     "excess": -0.8,
+     "se": 1.43
+    },
+    "Hidden bullish": {
+     "n": 1420,
+     "triggered": 52,
+     "hit1": 65,
+     "hit2": 36,
+     "randomHit1": 64,
+     "randomHit2": 35,
+     "excess": -0.1,
+     "se": 0.97
+    },
+    "Regular bearish": {
+     "n": 1227,
+     "triggered": 39,
+     "hit1": 31,
+     "hit2": 9,
+     "randomHit1": 28,
+     "randomHit2": 8,
+     "excess": 1.3,
+     "se": 0.96
+    },
+    "Regular bullish": {
+     "n": 443,
+     "triggered": 57,
+     "hit1": 60,
+     "hit2": 30,
+     "randomHit1": 59,
+     "randomHit2": 31,
+     "excess": -1.4,
+     "se": 1.23
+    }
    },
-   "Bullish failure swing": {
-    "n": 5658,
-    "excess60": -0.9,
-    "se": 0.31
-   },
-   "RSI breaks above its falling trendline": {
-    "n": 10558,
-    "excess60": -0.2,
-    "se": 0.19
-   },
-   "RSI breaks below its rising trendline": {
-    "n": 10067,
-    "excess60": 0,
-    "se": 0.17
-   },
-   "RSI crosses above 50": {
-    "n": 32283,
-    "excess60": -0.3,
-    "se": 0.1
-   },
-   "RSI crosses below 50": {
-    "n": 32039,
-    "excess60": -0.2,
-    "se": 0.1
-   },
-   "RSI enters a bear range": {
-    "n": 2649,
-    "excess60": -0.3,
-    "se": 0.49
-   },
-   "RSI enters a bull range": {
-    "n": 3670,
-    "excess60": 0.3,
-    "se": 0.4
-   },
-   "RSI falls back below 70": {
-    "n": 12402,
-    "excess60": 1,
-    "se": 0.26
-   },
-   "RSI falls below 30": {
-    "n": 8067,
-    "excess60": -0.4,
-    "se": 0.35
-   },
-   "RSI recovers above 30": {
-    "n": 8091,
-    "excess60": -0.7,
-    "se": 0.39
-   },
-   "RSI rises above 70": {
-    "n": 12413,
-    "excess60": 0.9,
-    "se": 0.26
+   "events": {
+    "Bearish failure swing": {
+     "n": 1799,
+     "excess": 1,
+     "se": 0.81
+    },
+    "Bullish failure swing": {
+     "n": 946,
+     "excess": -2.4,
+     "se": 0.96
+    },
+    "RSI breaks above its falling trendline": {
+     "n": 2003,
+     "excess": -1.6,
+     "se": 0.79
+    },
+    "RSI breaks below its rising trendline": {
+     "n": 1834,
+     "excess": -0.2,
+     "se": 0.78
+    },
+    "RSI crosses above 50": {
+     "n": 5975,
+     "excess": -1,
+     "se": 0.41
+    },
+    "RSI crosses below 50": {
+     "n": 5917,
+     "excess": -0.6,
+     "se": 0.54
+    },
+    "RSI enters a bear range": {
+     "n": 379,
+     "excess": -1.8,
+     "se": 1.39
+    },
+    "RSI enters a bull range": {
+     "n": 725,
+     "excess": 2.5,
+     "se": 1.22
+    },
+    "RSI falls back below 70": {
+     "n": 2865,
+     "excess": 2.4,
+     "se": 0.7
+    },
+    "RSI falls below 30": {
+     "n": 1232,
+     "excess": -1.8,
+     "se": 0.79
+    },
+    "RSI recovers above 30": {
+     "n": 1223,
+     "excess": -4.3,
+     "se": 0.76
+    },
+    "RSI rises above 70": {
+     "n": 2878,
+     "excess": 3.1,
+     "se": 0.66
+    }
    }
   }
  },
@@ -1127,6 +1237,52 @@
      "reached": 94,
      "chance": 73
     }
+   }
+  }
+ },
+ "demark": {
+  "daily": {
+   "DeMark buy 13": {
+    "n": 3640,
+    "excess": -0.2,
+    "se": 0.38
+   },
+   "DeMark buy 9": {
+    "n": 12113,
+    "excess": -0.4,
+    "se": 0.21
+   },
+   "DeMark sell 13": {
+    "n": 3935,
+    "excess": 0.6,
+    "se": 0.42
+   },
+   "DeMark sell 9": {
+    "n": 12550,
+    "excess": 0.4,
+    "se": 0.21
+   }
+  },
+  "weekly": {
+   "DeMark buy 13": {
+    "n": 594,
+    "excess": -1.4,
+    "se": 1.22
+   },
+   "DeMark buy 9": {
+    "n": 2231,
+    "excess": -0.5,
+    "se": 0.82
+   },
+   "DeMark sell 13": {
+    "n": 996,
+    "excess": 1.5,
+    "se": 0.93
+   },
+   "DeMark sell 9": {
+    "n": 2874,
+    "excess": 1.5,
+    "se": 0.5
    }
   }
  }

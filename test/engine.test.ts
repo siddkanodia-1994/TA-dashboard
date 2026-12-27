@@ -6,7 +6,7 @@ import { Bar, rsi, sma } from "../lib/engine/indicators";
 import { pivots, elliott, wave12, splitsInto } from "../lib/engine/elliott";
 import { flatKind, triangleKind, diagonalKind, truncated, tripleThree, extended } from "../lib/engine/forms";
 import { bigPicture } from "../lib/engine/bigpicture";
-import { demark } from "../lib/engine/demark";
+import { demark, lastThirteen } from "../lib/engine/demark";
 import { adjust } from "../lib/data";
 import { scan, follow, chartPatterns, DAILY, WEEKLY, STRONG } from "../lib/engine/shapes";
 import { divergences, rsiEvents } from "../lib/engine/rsi";
@@ -90,6 +90,29 @@ test("a new DeMark setup restarts the countdown only when the published rule say
   // One long setup. Wide bars stop the countdown from advancing after bar 18.
   const long = (n: number) => demark(Array.from({ length: n }, (_, i) => ({ d: String(i), o: 200 - i, h: 200.1 - i, l: (i < 18 ? 199.9 : 190) - i, c: 200 - i, v: 1 }))).countdown!.n;
   assert.ok(long(25) > 0); assert.equal(long(26), 0, "setup bar 22 restarts it");
+});
+test("DeMark 9s are perfected by count 8 or later, and a 13 carries a risk level that a close can break", () => {
+  let later = 0, never = 0, plus = 0, broken = 0;
+  for (const w of walks) {
+    const d = demark(w), out = (side: "buy" | "sell", j: number) => (side === "buy" ? -w[j].l : w[j].h);
+    for (const e of d.events) {
+      const side = e.name.includes("buy") ? "buy" as const : "sell" as const;
+      if (e.name.endsWith("9")) {
+        const need = Math.max(out(side, e.i - 3), out(side, e.i - 2)), early = Math.max(out(side, e.i - 1), out(side, e.i)) >= need;
+        assert.equal(early, e.perfected === e.i);
+        if (e.perfected == null) never++; else if (e.perfected > e.i) { later++; assert.ok(out(side, e.perfected) >= need && w.slice(e.i, e.perfected).every((_, k) => out(side, e.i + k) < need)); }
+      } else assert.ok(side === "buy" ? e.risk! < w[e.i].l : e.risk! > w[e.i].h);
+    }
+    // A + meets the two-bar rule but not the count 8 rule, so it always sits between 12 and 13.
+    for (const m of d.marks.filter(m => m.plus)) { plus++; assert.ok(m.side === "buy" ? w[m.i].c <= w[m.i - 2].l : w[m.i].c >= w[m.i - 2].h); }
+    for (let n = 300; n <= w.length; n += 50) { const B = w.slice(0, n), t = lastThirteen(demark(B), B); if (t?.broken != null) { broken++; assert.ok(t.side === "buy" ? B[t.broken].c < t.risk : B[t.broken].c > t.risk); } }
+  }
+  assert.ok(later && never && plus && broken, `${later} ${never} ${plus} ${broken}`);
+});
+test("a recent 13 stays on the Indicators tab", () => {
+  const w = walks.find(x => demark(x).events.some(e => e.name.endsWith("13") && e.i > 300))!, e = demark(w).events.find(e => e.name.endsWith("13") && e.i > 300)!, B = w.slice(0, e.i + 1);
+  const cell = indicatorPanel(B, weekly(B), "2030-01-01T10:00:00Z", null).groups.find(g => g.title === "DeMark")!.rows[1].daily;
+  assert.match(cell.value, /^(Buy|Sell) 13$/); assert.match(cell.tag, /Completed this day/);
 });
 test("counts obey wave rules", () => {
   for (const c of elliott(series, 0.1)) {

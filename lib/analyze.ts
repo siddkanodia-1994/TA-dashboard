@@ -12,7 +12,7 @@ import { indicatorPanel, sessionOpen, weekFinished } from "./panel";
 
 export const BEARISH = ["Death cross", "Shooting star", "DeMark sell 9", "DeMark sell 13"];
 export function allSignals(B: Bar[]): Signal[] {
-  return [...patternSignals(B), ...wave3Signals(B), ...demark(B).events.filter(e => e.i >= 210)].sort((a, b) => a.i - b.i);
+  return [...patternSignals(B), ...wave3Signals(B), ...demark(B).events.filter(e => e.i >= 210).map(({ name, i, stop }) => ({ name, i, stop }))].sort((a, b) => a.i - b.i);
 }
 /** Buy next open, stop at the signal low (risk kept within 3-25%), target 2R, 60 bars, 0.3% cost. */
 export function simulate(B: Bar[], i: number, stop: number): { ret: number; r: number } | null {
@@ -98,7 +98,7 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
     return {
       bars: bars.slice(from).map(b => ({ time: b.d, open: b.o, high: b.h, low: b.l, close: b.c })),
       sma20: line(sma(C, 20)), sma50: line(sma(C, 50)), sma200: line(sma(C, 200)), rsi: line(x.rsiSeries),
-      demark: x.demark.marks.filter(m => m.i >= from).map(m => ({ time: bars[m.i].d, n: m.n, side: m.side, kind: m.kind })),
+      demark: x.demark.marks.filter(m => m.i >= from).map(m => ({ time: bars[m.i].d, n: m.n, side: m.side, kind: m.kind, plus: !!m.plus })),
       waves: (x.counts[0]?.points ?? []).filter(p => p.i >= from).map(p => ({ time: bars[p.i].d, value: p.p, label: p.label })),
     };
   };

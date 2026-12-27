@@ -1,5 +1,5 @@
 import { Bar, sma, ema, rsi, adxSeries, cmfSeries, atrSeries, bollinger } from "./engine/indicators";
-import { demark, DeMark } from "./engine/demark";
+import { demark, DeMark, lastThirteen, REACT } from "./engine/demark";
 import { rsiDivergence } from "./engine/patterns";
 import type { Close } from "./data";
 // The Indicators section: each reading with a tag, a plain meaning, a trend line and its rank in the stock's own history.
@@ -144,8 +144,14 @@ function setupCell(d: DeMark, tf: Frame): Cell {
   if (n >= 9) return { ...base, value: `${side} 9`, tag: n === 9 ? "Just completed" : `Completed ${plural(n - 9, tf)} ago`, tone: "caution", note: `a completed 9 warns that ${tired} may be tiring.` };
   return { ...base, value: `${side} ${n} of 9`, tag: `${9 - n} to go`, tone: n >= 7 ? "caution" : "flat", note: `${plural(9 - n, `more ${buy ? "lower" : "higher"} close`)} (against four ${tf}s earlier) would complete it. A break in the run resets it.` };
 }
-function countdownCell(d: DeMark): Cell {
-  const c = d.countdown, base = { dir: 0 as const, rank: null, spark: [] };
+function countdownCell(d: DeMark, B: Bar[], tf: Frame): Cell {
+  const c = d.countdown, base = { dir: 0 as const, rank: null, spark: [] }, t = lastThirteen(d, B);
+  // A completed 13 matters more than an early new count, so it stays until its reaction time is over.
+  if (t && t.age <= REACT && !(c && c.n >= 10)) {
+    const buy = t.side === "buy", ago = t.age ? `${plural(t.age, tf)} ago` : `this ${tf}`;
+    return { ...base, value: `${buy ? "Buy" : "Sell"} 13`, detail: `risk level ₹${num(t.risk)}`, tag: t.broken != null ? "Failed" : `Completed ${ago}`, tone: t.broken != null ? "flat" : "caution",
+      note: t.broken != null ? `a ${t.side} 13 completed ${ago}, but price then closed ${buy ? "below" : "above"} its risk level.` : `a completed 13 warns that the ${buy ? "decline" : "rise"} may be exhausted. It fails on a close ${buy ? "below" : "above"} the risk level.` };
+  }
   if (!c) return { ...base, value: "None", tag: "None", tone: "flat", note: "no countdown is running." };
   return {
     ...base, value: `${c.side === "buy" ? "Buy" : "Sell"} ${c.n} of 13`, tag: `${13 - c.n} to go`, tone: c.n >= 10 ? "caution" : "flat",
@@ -202,7 +208,7 @@ export function indicatorPanel(B: Bar[], W: Bar[], asOf: string, index: Close[] 
     const C = X.map(b => b.c), dm = demark(X), [position, width] = bandCells(C, tf);
     return {
       a20: average(C, 20, tf), a50: average(C, 50, tf), a200: average(C, 200, tf), adx: trendStrength(X, tf), rsi: rsiCell(C, tf), macd: macdCell(C, tf), divergence: divergenceCell(X, tf),
-      volume: volumeCell(X, done, tf), flow: flowCell(X, tf), atr: atrCell(X, tf), position, width, setup: setupCell(dm, tf), countdown: countdownCell(dm), dm,
+      volume: volumeCell(X, done, tf), flow: flowCell(X, tf), atr: atrCell(X, tf), position, width, setup: setupCell(dm, tf), countdown: countdownCell(dm, X, tf), dm,
     };
   };
   const d = side(B, "day", B.length - (open ? 2 : 1)), w = side(W, "week", W.length - (weekDone ? 1 : 2));
@@ -232,6 +238,8 @@ export function indicatorPanel(B: Bar[], W: Bar[], asOf: string, index: Close[] 
     const s = x.dm.buySetup || x.dm.sellSetup, name9 = x.dm.buySetup ? "buy" : "sell";
     if (s >= 7 && s < 9) standouts.push(`${name} DeMark ${name9} setup is at ${s}, ${plural(9 - s, tf)} short of a completed 9.`);
     else if (s >= 9 && s <= 12) standouts.push(`${name} DeMark ${name9} setup ${s === 9 ? `completed its 9 this ${tf}` : `completed its 9 ${plural(s - 9, tf)} ago`}.`);
+    const t = lastThirteen(x.dm, name === "Daily" ? B : W);
+    if (t && t.age <= REACT && t.broken == null) standouts.push(`${name} DeMark ${t.side} 13 completed ${t.age ? `${plural(t.age, tf)} ago` : `this ${tf}`}.`);
     if (x.dm.countdown && x.dm.countdown.n >= 10) standouts.push(`${name} DeMark ${x.dm.countdown.side} countdown is at ${x.dm.countdown.n} of 13.`);
     if (x.divergence.tone === "caution") standouts.push(`${name} RSI divergence is ${x.divergence.value.toLowerCase()}: ${x.divergence.note}`);
     if (x.volume.tag.startsWith("High")) standouts.push(`${name} volume was ${x.volume.value} its average on a ${x.volume.tone === "good" ? "rise" : "fall"}.`);

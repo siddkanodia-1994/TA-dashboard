@@ -1,11 +1,13 @@
 import type { Bar } from "./engine/indicators";
 import { divergences, rsiEvents, rsiRange, spells, trendlines, Divergence, Kind, Status, RsiEvent, WAIT } from "./engine/rsi";
-import { rupees as f, day, span, signed, Frame, Section, WEEKLY_UNTESTED } from "./explain";
+import { rupees as f, day, span, signed, Frame, Section, FOLLOWED, FEW } from "./explain";
 import record from "./record.json";
 // Turns the RSI engine's findings into the RSI view: what to draw, and plain-language text built only from computed values.
-type DivRecord = { n: number; triggered: number; hit1: number; hit2: number; randomHit1: number; randomHit2: number; excess60: number; se: number };
-type EventRecord = { n: number; excess60: number; se: number };
-const REC = ((record as any).rsi ?? { divergences: {}, events: {} }) as { divergences: Record<string, DivRecord | undefined>; events: Record<string, EventRecord | undefined> };
+type DivRecord = { n: number; triggered: number; hit1: number; hit2: number; randomHit1: number; randomHit2: number; excess: number; se: number };
+type EventRecord = { n: number; excess: number; se: number };
+/** `held` is the share of divergences seen on their first bar that then lasted the bars needed to confirm. */
+type Tables = { held: number; divergences: Record<string, DivRecord | undefined>; events: Record<string, EventRecord | undefined> };
+const REC = record.rsi as unknown as Record<Frame, Tables>;
 const LOOK = 120, KEEP = 8;
 
 const MEANING: Record<Kind, string> = {
@@ -23,8 +25,8 @@ const weekly = (a: Section[]) => a.map(s => ({ ...s, text: s.text.replaceAll(" o
 const count = (n: number) => n.toLocaleString("en-IN");
 /** Percent move against the average stock, in words. Under 1 point or two standard errors counts as noise. */
 function edge(r: EventRecord, side: RsiEvent["side"]) {
-  const clear = Math.abs(r.excess60) > Math.max(1, 2 * r.se), good = side === "up" ? r.excess60 > 0 : r.excess60 < 0;
-  return !clear ? "no clear edge" : side === "flat" ? (r.excess60 > 0 ? "stocks tended to do better afterwards" : "stocks tended to do worse afterwards") : good ? "some edge" : "it has pointed the wrong way";
+  const clear = Math.abs(r.excess) > Math.max(1, 2 * r.se), good = side === "up" ? r.excess > 0 : r.excess < 0;
+  return !clear ? "no clear edge" : side === "flat" ? (r.excess > 0 ? "stocks tended to do better afterwards" : "stocks tended to do worse afterwards") : good ? "some edge" : "it has pointed the wrong way";
 }
 function explain(d: Divergence, B: Bar[], s200: number, tf: Frame): Section[] {
   const n = B.length, price = B[n - 1].c, up = d.side === "up", s = span(tf), away = (x: number) => signed((x / price - 1) * 100);
@@ -33,7 +35,7 @@ function explain(d: Divergence, B: Bar[], s200: number, tf: Frame): Section[] {
   const held = n - 1 - d.b.i, trend = Number.isFinite(s200) ? (price > s200 ? "above" : "below") : null;
   const withTrend = trend && (trend === "above") === up;
   const status: Record<Status, string> = {
-    forming: `Still forming. The latest ${word} has held for ${held} of the 5 ${s}s needed, so this divergence can still disappear.`,
+    forming: `Still forming. The latest ${word} has held for ${held} of the 5 ${s}s needed, so this divergence can still disappear. Only ${REC[tf].held}% of those seen on their first ${s} went on to confirm.`,
     waiting: `Confirmed: the second ${word} held for 5 ${s}s. The trade trigger is a close ${beyond} ${f(d.trigger)}, which has not happened yet.`,
     triggered: `Triggered. Price closed ${beyond} ${f(d.trigger)} on ${on(d.triggered ?? 0)} and is now ${f(price)}.${(price - d.trigger) * (up ? 1 : -1) < 0 ? ` It has slipped back ${against} the trigger, which weakens the signal.` : ""}`,
     "target 1 reached": `Triggered on ${on(d.triggered ?? 0)}, and target 1 has been reached.${live ? " Target 2 is still open." : " The 60-bar limit then passed before target 2."}`,
@@ -42,7 +44,7 @@ function explain(d: Divergence, B: Bar[], s200: number, tf: Frame): Section[] {
     cancelled: `Cancelled. Price moved ${against} ${f(d.stop)} on ${on(d.ended ?? 0)}, before the trigger.`,
     expired: d.triggered == null ? `Expired. Price did not close ${beyond} the trigger within ${WAIT} ${s}s of confirmation.` : `Expired. Neither target nor the stop was reached within 60 ${s}s of the trigger.`,
   };
-  const r = REC.divergences[d.kind], gap = r ? r.hit1 - r.randomHit1 : 0;
+  const r = REC[tf].divergences[d.kind], gap = r ? r.hit1 - r.randomHit1 : 0;
   const noise = r ? Math.max(4, 200 * Math.sqrt((r.hit1 / 100) * (1 - r.hit1 / 100) / Math.max(1, (r.n * r.triggered) / 100))) : 0;
   return weekly([
     { title: "What it means", text: MEANING[d.kind] },
@@ -50,8 +52,8 @@ function explain(d: Divergence, B: Bar[], s200: number, tf: Frame): Section[] {
     { title: "Status", text: status[d.status] },
     ...(trend ? [{ title: "Trend check", text: `Price is ${trend} its 200-${s} average, so this ${up ? "bullish" : "bearish"} signal is ${withTrend ? "with" : "against"} the long-term trend. ${regular ? (withTrend ? "A regular divergence in that direction often marks the end of a counter-move." : "Turning against the trend is harder, so the trigger matters more.") : withTrend ? "That is where hidden divergence is meant to be used." : "Hidden divergence is a trend-following signal, so it is weaker here."}` }] : []),
     { title: "Trade levels", text: `Trigger: a close ${beyond} ${f(d.trigger)}${live ? ` (${away(d.trigger)})` : ""}, the ${up ? "highest" : "lowest"} close between the two points. Stop: ${f(d.stop)}${live ? ` (${away(d.stop)})` : ""}, the extreme price around the second ${word}. Target 1 is ${f(d.targets[0])}${live ? ` (${away(d.targets[0])})` : ""} and target 2 is ${f(d.targets[1])}${live ? ` (${away(d.targets[1])})` : ""}, which are 1 and 2 times the distance from trigger to stop.` },
-    { title: "Past record", text: (tf === "weekly" ? WEEKLY_UNTESTED + " " : "") + (!r ? "Not tested." :
-      `Of ${count(r.n)} confirmed cases, ${r.triggered}% went on to trigger. Of those, ${r.hit1}% reached target 1 and ${r.hit2}% reached target 2 within 60 trading days, before the stop. Random days with the same distances managed ${r.randomHit1}% and ${r.randomHit2}%, so this signal has done ${gap > noise ? "somewhat better than" : gap < -noise ? "worse than" : "about the same as"} chance.`) },
+    { title: "Past record", text: (!r ? "Too few past cases to test." :
+      `${(r.n * r.triggered) / 100 < FEW ? "Few cases, so read this loosely. " : ""}Of ${count(r.n)} confirmed cases on ${tf} charts, ${r.triggered}% went on to trigger. Of those, ${r.hit1}% reached target 1 and ${r.hit2}% reached target 2 within ${FOLLOWED[tf]}, before the stop. Random days with the same distances managed ${r.randomHit1}% and ${r.randomHit2}%, so this signal has done ${gap > noise ? "somewhat better than" : gap < -noise ? "worse than" : "about the same as"} chance.`) },
   ]);
 }
 function overview(B: Bar[], r: number[], tf: Frame): Section[] {
@@ -81,8 +83,8 @@ export function rsiStudy(B: Bar[], r: number[], tf: Frame, done = B.length) {
     ? `RSI is still ${t.side === "up" ? "below a falling line through its last two highs" : "above a rising line through its last two lows"}. A move ${t.side === "up" ? "above" : "below"} ${(t.a.r + t.slope * (end - t.a.i)).toFixed(0)} would break it, and RSI sometimes breaks its line before price does.`
     : `RSI broke ${t.side === "up" ? "above its falling" : "below its rising"} trendline on ${tf === "daily" ? "" : "the week of "}${day(B[t.broken].d)}, an early sign that momentum is turning ${t.side}.` });
   const events = rsiEvents(r).filter(e => e.i >= n - LOOK / 2).reverse().map(e => {
-    const x = REC.events[e.name];
-    return { name: e.name, side: e.side, date: B[e.i].d, provisional: e.i >= done, record: tf === "weekly" ? "Not tested on weekly charts" : !x ? "Not tested" : `${count(x.n)} cases; next 60 days ${signed(x.excess60)} vs average stock: ${edge(x, e.side)}` };
+    const x = REC[tf].events[e.name];
+    return { name: e.name, side: e.side, date: B[e.i].d, provisional: e.i >= done, record: !x ? "Too few cases to test" : `${count(x.n)} cases; next ${tf === "daily" ? "60 days" : "26 weeks"} ${signed(x.excess)} vs average stock: ${edge(x, e.side)}` };
   });
   return { list, sections: weekly(sections), events, trendline: t ? [t.a.i, end].map(i => ({ time: B[i].d, value: t.a.r + t.slope * (i - t.a.i) })) : [] };
 }

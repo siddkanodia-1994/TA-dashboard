@@ -60,7 +60,7 @@ export default function Chart({ data, view, pattern, divergence, trendline, wave
       createSeriesMarkers(candles, data.demark
         .filter(m => m.kind === "setup" || m.n === 13 || m.n >= 8)
         .sort((a, b) => a.time.localeCompare(b.time))
-        .map(m => ({ time: m.time, position: m.side === "sell" ? "aboveBar" : "belowBar", shape: "circle", size: m.n === 9 || m.n === 13 ? 1 : 0, color: m.kind === "countdown" ? "#2456c7" : m.side === "sell" ? "#b3261e" : "#137a43", text: String(m.n) }) as any));
+        .map(m => ({ time: m.time, position: m.side === "sell" ? "aboveBar" : "belowBar", shape: "circle", size: !m.plus && (m.n === 9 || m.n === 13) ? 1 : 0, color: m.kind === "countdown" ? "#2456c7" : m.side === "sell" ? "#b3261e" : "#137a43", text: m.plus ? "+" : String(m.n) }) as any));
     }
     const study = view === "rsi", drawn = study ? divergence : null, tone = drawn?.side === "up" ? "#137a43" : "#b3261e";
     if (drawn) {
