@@ -12,8 +12,9 @@ const START: Record<CardFrame, number> = { daily: 60, weekly: 60, monthly: 120 }
 const back = (d: string, months: number) => { const t = new Date(d); t.setUTCMonth(t.getUTCMonth() - months); return t.toISOString().slice(0, 10); };
 /** Averages of daily closes, also on weekly and monthly charts. */
 const EMAS: [number, string][] = [[20, "#cc7a00"], [50, "#8e44ad"], [100, "#009688"], [200, "#ad1457"]];
-/** What the owner has switched off, remembered by the browser: "bigger" or the days of an EMA. */
+/** What the owner has switched off, remembered by the browser: "weekly", "monthly" or the days of an EMA. */
 const OFF = "card-lines-off";
+const BIGGER = [["weekly", "Weekly"], ["monthly", "Monthly"]] as const;
 const TONE: Record<string, string> = { Uptrend: "good", Downtrend: "bad" };
 
 /** The card at the top of a stock's page. `full` adds the chart, the notes and the Elliott reading. */
@@ -38,8 +39,8 @@ export default function Summary({ data, full }: { data: Analysis; full: boolean 
   const averages: Average[] = emas.filter(e => !off.includes(String(e.n))).map(e => ({ color: e.color, values: ends.map(k => e.daily[k]) }));
   // On the daily view, the levels of the weekly and monthly views. Equal ones share a line.
   const bigger: { label: string; price: number; color: string }[] = [];
-  for (const [id, name] of [["weekly", "Weekly"], ["monthly", "Monthly"]] as const) for (const [what, color] of [["confirmation", "#137a43"], ["support", "#b3261e"]] as const) {
-    const p = data.plans[id]; if (tf !== "daily" || !p) continue;
+  for (const [id, name] of BIGGER) for (const [what, color] of [["confirmation", "#137a43"], ["support", "#b3261e"]] as const) {
+    const p = data.plans[id]; if (tf !== "daily" || !p || off.includes(id)) continue;
     const at = what === "support" ? p.support : p.trigger, same = bigger.find(b => b.price === at && b.color === color);
     if (same) same.label = `Weekly and monthly ${what}`; else bigger.push({ label: `${name} ${what}`, price: at, color });
   }
@@ -62,11 +63,14 @@ export default function Summary({ data, full }: { data: Analysis; full: boolean 
               <div className="segments" role="group" aria-label="Timeframe">{FRAMES.map(([id, label]) => <button key={id} type="button" aria-pressed={tf === id} disabled={!data.plans[id]} title={data.plans[id] ? undefined : "Too little price history"} onClick={() => { setChosen(id); setPicked(null); }}>{label}</button>)}</div>
               <div className="segments" role="group" aria-label="Period">{RANGES.map(([label, n]) => <button key={n} type="button" aria-pressed={months === n} disabled={!offered.includes(n)} title={offered.includes(n) ? undefined : "Too little price history"} onClick={() => setPicked(n)}>{label}</button>)}</div>
             </div>
-            <LevelsChart bars={bars} tf={tf} levels={levels} bigger={off.includes("bigger") ? [] : bigger} averages={averages} />
-            <div className="lines" role="group" aria-label="Lines on the chart">
-              {bigger.length > 0 && <button type="button" aria-pressed={!off.includes("bigger")} onClick={() => toggle("bigger")}><i className="dashed" />Weekly, monthly levels</button>}
-              <span className="mute small">EMA, days</span>
-              {emas.map(e => { const now = e.daily.at(-1)!, has = Number.isFinite(now); return <button key={e.n} type="button" aria-label={`EMA ${e.n}`} aria-pressed={has && !off.includes(String(e.n))} disabled={!has} title={has ? `Average of daily closes over ${e.n} days, weighted to recent ones` : "Too little price history"} onClick={() => toggle(String(e.n))}><i style={{ background: e.color }} />{e.n}{has && <b>{rupees(now)}</b>}</button>; })}
+            <LevelsChart bars={bars} tf={tf} levels={levels} bigger={bigger} averages={averages} />
+            <div className="lines">
+              {tf === "daily" && <div role="group" aria-label="Levels from other timeframes"><span className="mute small">Levels</span>
+                {BIGGER.filter(([id]) => data.plans[id]).map(([id, name]) => <label key={id}><input type="checkbox" checked={!off.includes(id)} onChange={() => toggle(id)} style={{ accentColor: "#4b4e55" }} />{name}</label>)}
+              </div>}
+              <div role="group" aria-label="Averages of daily closes, in days"><span className="mute small">EMA</span>
+                {emas.map(e => { const now = e.daily.at(-1)!, has = Number.isFinite(now); return <label key={e.n} title={has ? `Average of daily closes over ${e.n} days, weighted to recent ones` : "Too little price history"}><input type="checkbox" checked={has && !off.includes(String(e.n))} disabled={!has} onChange={() => toggle(String(e.n))} style={{ accentColor: e.color }} />{e.n}{has && <b>{rupees(now)}</b>}</label>; })}
+              </div>
             </div>
           </div>
           <div>
