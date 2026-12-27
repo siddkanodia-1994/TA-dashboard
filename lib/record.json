@@ -233,5 +233,113 @@
     "r": 0.15
    }
   }
+ },
+ "rsi": {
+  "stocks": 492,
+  "asOf": "2026-09-24",
+  "divergences": {
+   "Hidden bearish": {
+    "n": 6159,
+    "triggered": 40,
+    "hit1": 48,
+    "hit2": 19,
+    "randomHit1": 43,
+    "randomHit2": 17,
+    "excess60": -1.3,
+    "se": 0.28
+   },
+   "Hidden bullish": {
+    "n": 8446,
+    "triggered": 49,
+    "hit1": 67,
+    "hit2": 41,
+    "randomHit1": 64,
+    "randomHit2": 39,
+    "excess60": 0.6,
+    "se": 0.29
+   },
+   "Regular bearish": {
+    "n": 6615,
+    "triggered": 41,
+    "hit1": 43,
+    "hit2": 17,
+    "randomHit1": 44,
+    "randomHit2": 18,
+    "excess60": 0.2,
+    "se": 0.38
+   },
+   "Regular bullish": {
+    "n": 4002,
+    "triggered": 49,
+    "hit1": 60,
+    "hit2": 34,
+    "randomHit1": 60,
+    "randomHit2": 35,
+    "excess60": -0.9,
+    "se": 0.47
+   }
+  },
+  "events": {
+   "Bearish failure swing": {
+    "n": 8409,
+    "excess60": 0.6,
+    "se": 0.23
+   },
+   "Bullish failure swing": {
+    "n": 5658,
+    "excess60": -0.9,
+    "se": 0.31
+   },
+   "RSI breaks above its falling trendline": {
+    "n": 10558,
+    "excess60": -0.2,
+    "se": 0.19
+   },
+   "RSI breaks below its rising trendline": {
+    "n": 10067,
+    "excess60": 0,
+    "se": 0.17
+   },
+   "RSI crosses above 50": {
+    "n": 32283,
+    "excess60": -0.3,
+    "se": 0.1
+   },
+   "RSI crosses below 50": {
+    "n": 32039,
+    "excess60": -0.2,
+    "se": 0.1
+   },
+   "RSI enters a bear range": {
+    "n": 2649,
+    "excess60": -0.3,
+    "se": 0.49
+   },
+   "RSI enters a bull range": {
+    "n": 3670,
+    "excess60": 0.3,
+    "se": 0.4
+   },
+   "RSI falls back below 70": {
+    "n": 12402,
+    "excess60": 1,
+    "se": 0.26
+   },
+   "RSI falls below 30": {
+    "n": 8067,
+    "excess60": -0.4,
+    "se": 0.35
+   },
+   "RSI recovers above 30": {
+    "n": 8091,
+    "excess60": -0.7,
+    "se": 0.39
+   },
+   "RSI rises above 70": {
+    "n": 12413,
+    "excess60": 0.9,
+    "se": 0.26
+   }
+  }
  }
 }

@@ -4,6 +4,7 @@ import { patternSignals, forming, rsiDivergence, Signal } from "./engine/pattern
 import { elliott, wave3Signals, pivots } from "./engine/elliott";
 import { chartPatterns, DAILY, WEEKLY } from "./engine/shapes";
 import { explainPattern, explainDemark, explainWaves, Frame } from "./explain";
+import { rsiStudy } from "./rsi-study";
 import record from "./record.json";
 import type { History } from "./data";
 
@@ -107,7 +108,7 @@ export function analyze(h: History) {
       explain: explainPattern(p, bars, tf),
     };
   });
-  const view = (bars: Bar[], x: ReturnType<typeof frame>, tf: Frame) => ({ patterns: patterns(bars, tf), demark: explainDemark(x.demark, bars, tf), waves: explainWaves(x.counts, bars, tf) });
+  const view = (bars: Bar[], x: ReturnType<typeof frame>, tf: Frame) => ({ patterns: patterns(bars, tf), demark: explainDemark(x.demark, bars, tf), waves: explainWaves(x.counts, bars, tf), rsi: rsiStudy(bars, x.rsiSeries, tf) });
   const strip = (x: ReturnType<typeof frame>) => ({
     rsi: x.rsi, macd: x.macd, macdSignal: x.macdSignal, adx: x.adx, cmf: x.cmf, atr: x.atr,
     sma20: x.sma20, sma50: x.sma50, sma200: x.sma200, divergence: x.divergence, counts: x.counts,
@@ -123,3 +124,4 @@ export function analyze(h: History) {
 }
 export type Analysis = ReturnType<typeof analyze>;
 export type PatternView = Analysis["views"]["daily"]["patterns"][number];
+export type RsiView = Analysis["views"]["daily"]["rsi"];

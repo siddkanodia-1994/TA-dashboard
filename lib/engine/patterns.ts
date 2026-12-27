@@ -87,13 +87,4 @@ export function forming(B: Bar[]): Forming[] {
   }
   return out;
 }
-export function rsiDivergence(B: Bar[]): string | null {
-  const C = B.map(b => b.c), r = rsi(C), n = B.length;
-  if (n < 80) return null;
-  const at = (x: number, y: number, f: (a: number, b: number) => boolean) => { let k = x; for (let j = x + 1; j < y; j++) if (f(C[j], C[k])) k = j; return k; };
-  const lo1 = at(n - 60, n - 20, (a, b) => a < b), lo2 = at(n - 20, n, (a, b) => a < b);
-  if (C[lo2] < C[lo1] && r[lo2] > r[lo1] + 3 && r[lo1] < 45) return "Bullish: price made a lower low, RSI did not";
-  const hi1 = at(n - 60, n - 20, (a, b) => a > b), hi2 = at(n - 20, n, (a, b) => a > b);
-  if (C[hi2] > C[hi1] && r[hi2] < r[hi1] - 3 && r[hi1] > 55) return "Bearish: price made a higher high, RSI did not";
-  return null;
-}
+export { rsiDivergence } from "./rsi"; // the Indicators row uses the same rules as the RSI view
