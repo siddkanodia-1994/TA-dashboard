@@ -1,4 +1,4 @@
-import { Bar, sma, ema, rsi, adxSeries, cmfSeries, atrSeries, bollinger } from "./engine/indicators";
+import { Bar, sma, ema, rsi, adxSeries, cmfSeries, atrSeries, bollinger, supertrend, ichimoku } from "./engine/indicators";
 import { demark, DeMark, lastThirteen, REACT } from "./engine/demark";
 import { rsiDivergence } from "./engine/patterns";
 import type { Close } from "./data";
@@ -55,6 +55,29 @@ function trendStrength(B: Bar[], tf: Frame): Cell {
     value: v.toFixed(1), tag: strong ? (up ? "Strong up" : "Strong down") : v >= 20 ? "Weak trend" : "No trend", tone: strong ? (up ? "good" : "bad") : "flat", dir: strong ? (up ? 1 : -1) : 0,
     note: strong ? `a strong ${up ? "up" : "down"}trend is in place.` : v >= 20 ? `a trend may be forming, with ${up ? "buyers" : "sellers"} ahead.` : "no real trend, so average crossovers are more prone to false starts.",
     rank: rankOf(x.value, LOOKBACK[tf]), spark: spark(x.value, SPARK[tf]),
+  };
+}
+function supertrendCell(B: Bar[], tf: Frame): Cell {
+  const { line, dir } = supertrend(B), n = B.length - 1;
+  // The first line has no history to trail, so give it time to settle.
+  if (n < 30) return none(`Needs 31 ${tf}s of history.`);
+  const up = dir[n] > 0; let k = n; while (k > 0 && dir[k - 1] === dir[n]) k--;
+  const since = dir[k - 1] ? `It turned ${up ? "up" : "down"} ${k === n ? `this ${tf}` : `${plural(n - k, tf)} ago`}.` : "It has not changed side in the history shown.";
+  return {
+    value: num(line[n]), detail: `price ${signed((B[n].c / line[n] - 1) * 100)}%`, tag: up ? "Uptrend" : "Downtrend", tone: up ? "good" : "bad", dir: up ? 1 : -1,
+    note: `the line trails ${up ? "below" : "above"} price as ${up ? "support" : "resistance"}, and a close ${up ? "below" : "above"} ₹${num(line[n])} would flip it. ${since}`,
+    rank: null, spark: spark(line.map((x, i) => (B[i].c / x - 1) * 100), SPARK[tf]),
+  };
+}
+function ichimokuCell(B: Bar[], tf: Frame): Cell {
+  const x = ichimoku(B), n = B.length - 1, c = B[n].c, a = x.spanA[n], b = x.spanB[n];
+  if (!ok(a) || !ok(b)) return none(`Needs 78 ${tf}s of history.`);
+  const top = Math.max(a, b), low = Math.min(a, b), dir = c > top ? 1 : c < low ? -1 : 0, [t, k] = [x.conversion[n], x.base[n]];
+  const place = dir > 0 ? "above the cloud, which is read as an uptrend" : dir < 0 ? "below the cloud, which is read as a downtrend" : "inside the cloud, so the trend is unclear";
+  return {
+    value: dir > 0 ? "Above cloud" : dir < 0 ? "Below cloud" : "Inside cloud", detail: `cloud ₹${num(low)} to ₹${num(top)}`, tag: dir > 0 ? "Uptrend" : dir < 0 ? "Downtrend" : "Unclear", tone: dir > 0 ? "good" : dir < 0 ? "bad" : "flat", dir,
+    note: `price is ${place}. The conversion line (₹${num(t)}) is ${t > k ? "above" : t < k ? "below" : "level with"} the base line (₹${num(k)})${t === k ? "" : `, so short-term momentum is ${t > k ? "up" : "down"}`}. The cloud 26 ${tf}s ahead is ${x.aheadA >= x.aheadB ? "bullish" : "bearish"}.`,
+    rank: null, spark: spark(B.map((y, i) => (y.c / ((x.spanA[i] + x.spanB[i]) / 2) - 1) * 100), SPARK[tf]),
   };
 }
 function rsiCell(C: number[], tf: Frame): Cell {
@@ -207,7 +230,7 @@ export function indicatorPanel(B: Bar[], W: Bar[], asOf: string, index: Close[] 
   const side = (X: Bar[], tf: Frame, done: number) => {
     const C = X.map(b => b.c), dm = demark(X), [position, width] = bandCells(C, tf);
     return {
-      a20: average(C, 20, tf), a50: average(C, 50, tf), a200: average(C, 200, tf), adx: trendStrength(X, tf), rsi: rsiCell(C, tf), macd: macdCell(C, tf), divergence: divergenceCell(X, tf),
+      a20: average(C, 20, tf), a50: average(C, 50, tf), a200: average(C, 200, tf), adx: trendStrength(X, tf), supertrend: supertrendCell(X, tf), ichimoku: ichimokuCell(X, tf), rsi: rsiCell(C, tf), macd: macdCell(C, tf), divergence: divergenceCell(X, tf),
       volume: volumeCell(X, done, tf), flow: flowCell(X, tf), atr: atrCell(X, tf), position, width, setup: setupCell(dm, tf), countdown: countdownCell(dm, X, tf), dm,
     };
   };
@@ -215,7 +238,7 @@ export function indicatorPanel(B: Bar[], W: Bar[], asOf: string, index: Close[] 
   const row = (label: string, k: Exclude<keyof typeof d, "dm">): Row => ({ label, daily: d[k], weekly: w[k] });
   const groups = [
     { title: "Trend", rows: [
-      row("20-period average", "a20"), row("50-period average", "a50"), row("200-period average", "a200"), row("Trend strength (ADX)", "adx"),
+      row("20-period average", "a20"), row("50-period average", "a50"), row("200-period average", "a200"), row("Trend strength (ADX)", "adx"), row("Supertrend (10, 3)", "supertrend"), row("Ichimoku cloud (9, 26, 52)", "ichimoku"),
       { label: "Distance from 52-week high", daily: highCell(B), weekly: null },
       { label: "Strength vs Nifty 50", daily: strength(B, index, 63, LOOKBACK.day, SPARK.day, "3 months"), weekly: strength(B, index, 250, 1250, 250, "12 months") },
     ] },

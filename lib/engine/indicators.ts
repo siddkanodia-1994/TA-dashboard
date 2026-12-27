@@ -61,6 +61,23 @@ export function bollinger(c: number[], n = 20, k = 2): { mid: number[]; upper: n
   const sd = mid.map((m, i) => Number.isFinite(m) ? Math.sqrt(c.slice(i - n + 1, i + 1).reduce((s, x) => s + (x - m) ** 2, 0) / n) : NaN);
   return { mid, upper: mid.map((m, i) => m + k * sd[i]), lower: mid.map((m, i) => m - k * sd[i]) };
 }
+/** Supertrend: a trailing line k ATRs from the middle of the bar. It only tightens, and flips side when a close crosses it. dir is 0 until ATR exists. */
+export function supertrend(B: Bar[], n = 10, k = 3): { line: number[]; dir: (-1 | 0 | 1)[] } {
+  const atr = atrSeries(B, n), line = new Array<number>(B.length).fill(NaN), dir = new Array<-1 | 0 | 1>(B.length).fill(0); let up = NaN, lo = NaN, d: -1 | 1 = 1;
+  for (let i = n - 1; i < B.length; i++) {
+    const mid = (B[i].h + B[i].l) / 2, u = mid + k * atr[i], l = mid - k * atr[i], before = B[i - 1]?.c, first = i === n - 1, [pu, pl] = [up, lo];
+    up = first || u < pu || before > pu ? u : pu; lo = first || l > pl || before < pl ? l : pl;
+    d = first ? (B[i].c >= mid ? 1 : -1) : d > 0 ? (B[i].c < lo ? -1 : 1) : B[i].c > up ? 1 : -1;
+    line[i] = d > 0 ? lo : up; dir[i] = d;
+  }
+  return { line, dir };
+}
+/** Ichimoku (9, 26, 52). spanA and spanB are the cloud drawn at each bar, worked out 26 bars earlier. aheadA and aheadB are the newest cloud, 26 bars in the future. */
+export function ichimoku(B: Bar[]): { conversion: number[]; base: number[]; spanA: number[]; spanB: number[]; aheadA: number; aheadB: number } {
+  const mid = (n: number) => B.map((_, i) => { if (i < n - 1) return NaN; let h = -Infinity, l = Infinity; for (let j = i - n + 1; j <= i; j++) { h = Math.max(h, B[j].h); l = Math.min(l, B[j].l); } return (h + l) / 2; });
+  const conversion = mid(9), base = mid(26), a = conversion.map((x, i) => (x + base[i]) / 2), b = mid(52), shift = (x: number[]) => x.map((_, i) => (i < 26 ? NaN : x[i - 26])), n = B.length - 1;
+  return { conversion, base, spanA: shift(a), spanB: shift(b), aheadA: a[n], aheadB: b[n] };
+}
 export function weekly(B: Bar[]): Bar[] {
   const W: Bar[] = [];
   for (const b of B) {

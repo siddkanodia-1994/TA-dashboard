@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { adx, adxSeries, cmf, cmfSeries, bollinger, weekly } from "../lib/engine/indicators";
+import { adx, adxSeries, cmf, cmfSeries, bollinger, weekly, supertrend, ichimoku } from "../lib/engine/indicators";
 import { indicatorPanel, rankOf, strength, weekFinished } from "../lib/panel";
 import { Bar, rsi, sma } from "../lib/engine/indicators";
 import { pivots, elliott, wave12, splitsInto } from "../lib/engine/elliott";
@@ -31,6 +31,24 @@ test("indicator series end on the same values as the single readings", () => {
   assert.ok(Math.abs(cmfSeries(series)[n] - cmf(series)) < 1e-9);
   assert.equal(adxSeries(series).value[n], adx(series));
   assert.ok(Math.abs(b.upper[n] - (m + 2 * Math.sqrt(w.reduce((s, x) => s + (x - m) ** 2, 0) / 20))) < 1e-6);
+});
+test("Supertrend only tightens, and flips when a close crosses the line", () => {
+  let flips = 0;
+  for (const w of walks) {
+    const { line, dir } = supertrend(w);
+    for (let i = 10; i < w.length; i++) {
+      assert.ok(dir[i] > 0 ? w[i].c >= line[i] : w[i].c <= line[i]);
+      if (dir[i] === dir[i - 1]) assert.ok((line[i] - line[i - 1]) * dir[i] >= 0); else { flips++; assert.ok((w[i].c - line[i - 1]) * dir[i] > 0); }
+    }
+    const cut = supertrend(w.slice(0, 700)); assert.deepEqual(cut.line.slice(9), line.slice(9, 700));
+  }
+  assert.ok(flips > 50);
+});
+test("the Ichimoku cloud at a bar uses only prices from 26 bars earlier", () => {
+  const w = series, x = ichimoku(w), i = 400, half = (n: number, to: number) => { const s = w.slice(to - n + 1, to + 1); return (Math.max(...s.map(b => b.h)) + Math.min(...s.map(b => b.l))) / 2; };
+  assert.ok(Math.abs(x.conversion[i] - half(9, i)) < 1e-9 && Math.abs(x.base[i] - half(26, i)) < 1e-9);
+  assert.ok(Math.abs(x.spanA[i] - (half(9, i - 26) + half(26, i - 26)) / 2) < 1e-9 && Math.abs(x.spanB[i] - half(52, i - 26)) < 1e-9);
+  assert.ok(Number.isNaN(x.spanB[76]) && Number.isFinite(x.spanB[77]) && Math.abs(x.aheadB - half(52, w.length - 1)) < 1e-9);
 });
 test("rank counts lower past readings and needs 100 of them", () => {
   assert.equal(rankOf([...Array.from({ length: 200 }, (_, i) => i), 49.5], 100), 0);
