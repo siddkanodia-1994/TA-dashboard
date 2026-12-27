@@ -5,9 +5,9 @@ import { indicatorPanel, rankOf, strength, weekFinished } from "../lib/panel";
 import { Bar, rsi, sma } from "../lib/engine/indicators";
 import { pivots, elliott, wave12, splitsInto } from "../lib/engine/elliott";
 import { flatKind, triangleKind, diagonalKind, truncated, tripleThree, extended } from "../lib/engine/forms";
-import { nestDaily } from "../lib/engine/nesting";
+import { dailyReading, nestDaily } from "../lib/engine/nesting";
 import { bigPicture } from "../lib/engine/bigpicture";
-import { setups, pageReading, pickRows, FRESH } from "../lib/wave3";
+import { setups, pickRows, FRESH } from "../lib/wave3";
 import { demark } from "../lib/engine/demark";
 import { adjust } from "../lib/data";
 import { scan, follow, chartPatterns, DAILY, WEEKLY } from "../lib/engine/shapes";
@@ -313,14 +313,14 @@ test("wave 3 list: each setup matches the shared rules, and the market cap limit
     for (const s of setups(B)) {
       seen++;
       assert.ok(s.stop < s.breakout && s.targets[0] < s.targets[1] && s.back > 0);
-      if (s.method === "big") { const b = pageReading(B)!; assert.ok(b.dir === "up" && b.stage.startsWith("wave 3") && s.stop === b.two!.p && s.breakout === b.confirm); }
+      if (s.method === "big") { const b = dailyReading(B).daily.big!; assert.ok(b.dir === "up" && b.stage.startsWith("wave 3") && s.stop === b.two!.p && s.breakout === b.confirm); }
       if (s.days == null) { if (s.method !== "big") assert.equal(wave12(B, s.method === "swing12" ? 0.12 : 0.08)?.started, null); }
       else assert.ok(price > s.breakout && s.days <= FRESH && B[n - 1 - s.days].c > s.breakout && B[n - 1 - s.days].d === s.since);
     }
   }
   assert.ok(seen > 0);
   const setup = { method: "swing12" as const, days: null, since: null, breakout: 110, stop: 90, targets: [120, 140] as [number, number], back: 50, early: null, five: null };
-  const row = (symbol: string, mcap: number | null, extra = {}) => ({ symbol, name: symbol, price: 100, bar: "2026-01-01", mcap, daily: null, weekly: null, setups: [{ ...setup, ...extra }] });
+  const row = (symbol: string, mcap: number | null, extra = {}) => ({ symbol, name: symbol, price: 100, bar: "2026-01-01", mcap, daily: null, weekly: null, fit: "unclear" as const, setups: [{ ...setup, ...extra }] });
   const rows = [row("A", 999), row("B", 1000), row("C", null), row("D", 5000, { days: 3 }), row("E", 5000, { method: "swing8" })], got = pickRows(rows, "swing12", 1000);
   assert.deepEqual([got.about.map(r => r.symbol), got.started.map(r => r.symbol), got.unknownCap], [["B"], ["D"], 1]);
 });

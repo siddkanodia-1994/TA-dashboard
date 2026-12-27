@@ -1,6 +1,7 @@
-import { weekly, type Bar } from "./engine/indicators";
-import { wave12, DAILY_SWING, DAILY_FINE, WEEKLY_SWING } from "./engine/elliott";
-import { bigPicture, BIG_WINDOW, BIG_LEAST, type BigStage } from "./engine/bigpicture";
+import type { Bar } from "./engine/indicators";
+import { wave12, DAILY_SWING, DAILY_FINE } from "./engine/elliott";
+import { BIG_LEAST, type BigStage } from "./engine/bigpicture";
+import { dailyReading, type Fit } from "./engine/nesting";
 // The wave 3 list: stocks whose upward wave 3 is about to start or has just started, on daily bars.
 /** Trading days a stock stays listed after its breakout. */
 export const FRESH = 20;
@@ -14,15 +15,12 @@ export type Setup = {
 };
 export type Reading = { dir: "up" | "down"; stage: BigStage };
 export type Company = { symbol: string; name: string; shares: number | null };
-export type Row = { symbol: string; name: string; price: number; bar: string; /** Rs crore, or null if the share count is unknown. */ mcap: number | null; daily: Reading | null; weekly: Reading | null; setups: Setup[] };
+export type Row = { symbol: string; name: string; price: number; bar: string; /** Rs crore, or null if the share count is unknown. */ mcap: number | null; daily: Reading | null; weekly: Reading | null; /** How the daily count sits inside the weekly one. */ fit: Fit; setups: Setup[] };
 export type Wave3List = { asOf: string; scanned: number; rows: Row[] };
 
-/** The daily reading a stock's page shows first. */
-export const pageReading = (B: Bar[]) => bigPicture(B, DAILY_SWING, BIG_WINDOW.daily, BIG_LEAST.daily);
-const weeklyReading = (B: Bar[]) => bigPicture(weekly(B), WEEKLY_SWING, BIG_WINDOW.weekly, BIG_LEAST.weekly);
 const brief = (b: Reading | null): Reading | null => b && { dir: b.dir, stage: b.stage };
 
-export function setups(B: Bar[], b = pageReading(B)): Setup[] {
+export function setups(B: Bar[], b = dailyReading(B).daily.big): Setup[] {
   const n = B.length, price = B[n - 1]?.c, out: Setup[] = [];
   const add = (s: Omit<Setup, "days" | "since">, started: number | null) => {
     const days = started == null ? null : n - 1 - started;
@@ -46,8 +44,8 @@ export function scan(items: { company: Company; bars: Bar[] }[]): Wave3List {
   const rows: Row[] = [];
   for (const { company: c, bars } of used) {
     const last = bars[bars.length - 1]; if (last.d !== asOf) continue; // suspended, or its prices are late
-    const daily = pageReading(bars), found = setups(bars, daily);
-    if (found.length) rows.push({ symbol: c.symbol, name: c.name, price: last.c, bar: last.d, mcap: c.shares == null ? null : (last.c * c.shares) / 1e7, daily: brief(daily), weekly: brief(weeklyReading(bars)), setups: found });
+    const { daily, week } = dailyReading(bars), found = setups(bars, daily.big);
+    if (found.length) rows.push({ symbol: c.symbol, name: c.name, price: last.c, bar: last.d, mcap: c.shares == null ? null : (last.c * c.shares) / 1e7, daily: brief(daily.big), weekly: brief(week), fit: daily.fit, setups: found });
   }
   return { asOf, scanned: used.length, rows };
 }

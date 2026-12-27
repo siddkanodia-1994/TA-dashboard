@@ -31,7 +31,7 @@
 - lib/record.json "waves" is written by research/waves.ts (492 stocks). Rerun it when a rule changes. Finding: counts reach their confirmation level about as often as chance, so always show the record.
 
 ## Wave 3 stocks tab (draft)
-- lib/wave3.ts: rules and filtering, upward waves only. The list opens on `pageReading()`, the same daily "Bigger picture" reading a stock's page shows first, with the weekly reading beside it. `wave12()` at 12% and 8% are the other two views. If the page's daily reading changes, change `pageReading()` too and rerun research/wave3.ts.
+- lib/wave3.ts: rules and filtering, upward waves only. The list opens on `dailyReading()` from lib/engine/nesting.ts, the same daily "Bigger picture" reading a stock's page shows first, with the weekly reading and whether the daily count fits inside it. `wave12()` at 12% and 8% are the other two views. If a wave rule changes, rerun research/wave3.ts.
 - A started stock stays 20 trading days while it closes above wave 1. app/Wave3.tsx draws the tab; the default limit is ₹1,000 crore and the browser remembers a change.
 - lib/wave3.json is a saved list written by research/wave3.ts (Nifty 500 stocks, 24 Dec 2026). Market cap is price times Yahoo's last reported share count. It matched Trendlyne on three stocks once both used the same day's price.
 - Yahoo gives no share counts for BSE symbols and its screener needs a login cookie. A full NSE and BSE company list is still needed.
@@ -52,7 +52,7 @@
 ## State (27 Dec 2026)
 - Version 1 is deployed on Vercel (project `ta-dashboard`); pushes to `main` deploy to production.
 - Prices come from Yahoo. BSE listings with under 250 days fall back to the NSE listing of the same company.
-- `npm test` (36 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
+- `npm test` (37 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
 - The log covers stocks someone opens, not the whole market, so its score is not a fair sample until the screener (step 3) logs every stock. Bars logged before 16:00 IST are marked provisional.
 - The owner wants colleagues-only access. First confirm that `APP_PASSWORD` is set in Vercel and that this repository is private.
 
