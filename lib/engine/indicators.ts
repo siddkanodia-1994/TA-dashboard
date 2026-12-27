@@ -88,3 +88,13 @@ export function weekly(B: Bar[]): Bar[] {
   }
   return W;
 }
+/** Calendar months, each dated by its first trading day. */
+export function monthly(B: Bar[]): Bar[] {
+  const M: Bar[] = [];
+  for (const b of B) {
+    const m = M[M.length - 1];
+    if (m && m.d.slice(0, 7) === b.d.slice(0, 7)) { m.h = Math.max(m.h, b.h); m.l = Math.min(m.l, b.l); m.c = b.c; m.v += b.v; }
+    else M.push({ ...b });
+  }
+  return M;
+}

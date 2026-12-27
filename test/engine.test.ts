@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { adx, adxSeries, cmf, cmfSeries, bollinger, weekly, supertrend, ichimoku } from "../lib/engine/indicators";
+import { adx, adxSeries, cmf, cmfSeries, bollinger, weekly, monthly, supertrend, ichimoku } from "../lib/engine/indicators";
 import { indicatorPanel, rankOf, strength, weekFinished, sessionOpen } from "../lib/panel";
 import { Bar, rsi, sma, atrSeries } from "../lib/engine/indicators";
 import { Pivot, pivots, elliott, wave12, splitsInto } from "../lib/engine/elliott";
@@ -314,7 +314,7 @@ test("an unfinished bar cannot confirm a breakout or a divergence", () => {
 });
 test("reward to risk is measured from the confirmation level", () => {
   const a = analyze({ symbol: "T", name: "T", bars: series, asOf: "2030-01-01T00:00:00Z", adjustments: [] });
-  assert.ok(Math.abs(a.rr - (a.targets[0] - a.trigger) / (a.trigger - a.support * 0.995)) < 1e-9 && a.rr2 > a.rr);
+  assert.ok(Math.abs(a.plans.daily.rr - (a.plans.daily.targets[0] - a.plans.daily.trigger) / (a.plans.daily.trigger - a.plans.daily.support * 0.995)) < 1e-9 && a.plans.daily.rr2 > a.plans.daily.rr);
 });
 test("support has room for a normal day's movement, and a nearer low is still named", () => {
   const bar = (c: number): Bar => ({ d: "2021-01-01", o: c, h: c + 1, l: c - 1, c, v: 1000 }), B = [bar(100)];
@@ -325,6 +325,17 @@ test("support has room for a normal day's movement, and a nearer low is still na
   assert.deepEqual([tight.support, tight.near, tight.trigger, tight.targets[0]], [90, 97, 104, 110]);
   // No swing low is far enough away: the lower of the year's low and one ATR below the price.
   assert.equal(cardLevels(B, [swing("L", 97)], 4).support, 96);
+});
+test("the card has a plan for each timeframe with enough history, and its levels are in order", () => {
+  const at = (n: number) => analyze({ symbol: "X.NS", name: "X", bars: series.slice(0, n).map(b => ({ ...b })), asOf: "2024-06-01T10:00:00Z", adjustments: [] }).plans;
+  assert.deepEqual([at(100).weekly, at(100).monthly], [null, null]);
+  const all = at(series.length);
+  for (const p of [all.daily, all.weekly!, all.monthly!]) {
+    const price = series.at(-1)!.c;
+    assert.ok(p.support < price && p.trigger >= price && p.targets[0] > p.trigger && p.targets[1] > p.targets[0]);
+  }
+  const june = series.filter(b => b.d.startsWith("2021-06")), month = monthly(series).find(m => m.d === "2021-06-01")!;
+  assert.deepEqual([month.o, month.h, month.l, month.c], [june[0].o, Math.max(...june.map(b => b.h)), Math.min(...june.map(b => b.l)), june.at(-1)!.c]);
 });
 test("no look-ahead: the card's levels on a day do not change when later bars arrive", () => {
   const P = pivots(series, LEVEL_SWING), atr = atrSeries(series);
@@ -339,7 +350,7 @@ test("stop hit returns a loss of one risk unit plus cost", () => {
 });
 test("full analysis runs", () => {
   const a = analyze({ symbol: "TEST.NS", name: "Test", bars: series, asOf: new Date().toISOString(), adjustments: [] });
-  assert.ok(a.trigger > a.support && a.targets[1] > a.targets[0]);
+  assert.ok(a.plans.daily.trigger > a.plans.daily.support && a.plans.daily.targets[1] > a.plans.daily.targets[0]);
 });
 test("no look-ahead: a chart pattern breakout does not change when later bars arrive", () => {
   for (const scale of [DAILY, WEEKLY]) {

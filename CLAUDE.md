@@ -26,7 +26,8 @@
 - lib/engine/levels.ts. Swings are 6%. Confirmation is the nearest swing high above the price, and targets are the next ones up. Support is the latest swing low at least 1 ATR (`ROOM`) below the price. A closer low is named in the text but does not cancel the view.
 - Support is worked out afresh each day, so it can move to a lower swing low as price nears it, before any close below it.
 - lib/record.json "levels" is written by research/levels.ts. Rerun it when a rule in levels.ts changes. Finding: the room halved closes below support within 5 days (15% to 8% on the first 492 stocks), but neither the old nor the new levels did better than random days. The owner had the record sentence taken off the card (27 Dec), so do not add it back.
-- app/Summary.tsx draws the card: price at the top right, app/LevelsChart.tsx (closing prices and the card's own levels, nothing else), a table of levels, three short notes, and the Elliott text folded away. The owner asked for a clean, professional look (27 Dec), so give each number one place and do not add paragraphs.
+- The card's chart has Daily, Weekly and Monthly buttons, and the owner chose to recalculate the levels on each (27 Dec). `LEVEL_FRAMES` holds each swing size (6%, 12%, 20%). The owner also chose candles and separate range buttons (6M to 10Y). Candles thinner than `THIN` pixels are drawn as a closing line. On 492 stocks no timeframe beat random days (target 1 first: weekly 75% against 75%, monthly 74% against 75%). Only the daily levels go to the call log and to the general levels on the main chart.
+- app/Summary.tsx draws the card: price at the top right, app/LevelsChart.tsx (prices and the card's own levels, nothing else), a table of levels, three short notes, and the Elliott text folded away. The owner asked for a clean, professional look (27 Dec), so give each number one place and do not add paragraphs.
 
 ## Elliott counts
 - lib/engine/elliott.ts. Rules decide if a count exists: wave 2 stays beyond the start of wave 1, wave 3 is never the shortest, wave 4 stays out of wave 1 (except in a diagonal). Ours on top: a wave is done only after price turns by the swing size, a count starts at the extreme of the 30 bars before it, and wave 2 retraces 38.2-78.6%.
@@ -73,7 +74,7 @@
 ## State (27 Dec 2026)
 - Version 1 is deployed on Vercel (project `ta-dashboard`); pushes to `main` deploy to production.
 - Prices come from Yahoo. BSE listings with under 250 days fall back to the NSE listing of the same company.
-- `npm test` (56 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
+- `npm test` (57 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
 - The log covers stocks someone opens, not the whole market, so its score is not a fair sample until the screener (step 3) logs every stock. Bars logged before 16:00 IST are marked provisional.
 - The owner wants colleagues-only access. First confirm that `APP_PASSWORD` is set in Vercel and that this repository is private.
 

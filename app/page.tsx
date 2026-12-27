@@ -81,8 +81,8 @@ export default function Page() {
     { price: count.trigger, label: "confirms", color: count.bias === "up" ? "#137a43" : "#b3261e" }, { price: count.invalidation, label: "cancels", color: "#8a5a00" },
     ...count.targets.map((t, k) => ({ price: t, label: `target ${k + 1}`, color: "#2456c7" })),
   ] : [
-    { price: data.trigger, label: "trigger", color: "#137a43" }, { price: data.support, label: "support", color: "#b3261e" },
-    { price: data.targets[0], label: "target 1", color: "#2456c7" },
+    { price: data.plans.daily.trigger, label: "trigger", color: "#137a43" }, { price: data.plans.daily.support, label: "support", color: "#b3261e" },
+    { price: data.plans.daily.targets[0], label: "target 1", color: "#2456c7" },
   ], [data, view, plan, pattern, divergence, count, big]);
   const x = data?.[tf];
 
