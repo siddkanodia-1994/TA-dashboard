@@ -38,6 +38,6 @@ await Promise.all(Array.from({ length: 8 }, async () => {
 }));
 const list = scan(items.sort((a, b) => a.company.symbol.localeCompare(b.company.symbol)));
 fs.writeFileSync(new URL("../lib/wave3.json", import.meta.url), JSON.stringify(list) + "\n");
-console.log(list.asOf, list.scanned, "scanned,", list.rows.length, "listed,", list.noCap, "without share count,", failed, "failed requests");
+console.log(list.asOf, list.scanned, "scanned,", list.rows.length, "listed,", items.filter(x => x.company.shares == null).length, "without share count,", failed, "failed requests");
 }
 main();

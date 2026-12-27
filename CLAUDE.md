@@ -24,16 +24,17 @@
 ## Elliott counts
 - lib/engine/elliott.ts. Rules decide if a count exists: wave 2 stays beyond the start of wave 1, wave 3 is never the shortest, wave 4 stays out of wave 1 (except in a diagonal). Ours on top: a wave is done only after price turns by the swing size, a count starts at the extreme of the 30 bars before it, and wave 2 retraces 38.2-78.6%.
 - The Elliott view draws the preferred count from its first wave, with its own confirm, cancel and target levels. "Weak fit" means under half its guidelines are met.
-- Guidelines (subwaves, alternation, proportions) are listed as met or not met and never create a count. Also read: zigzag, flat, triangle, ending diagonal. Not covered: combinations (W-X-Y), leading and expanding diagonals, expanding triangles, truncated fifth waves.
+- Guidelines (subwaves, alternation, proportions) are listed as met or not met and never create a count. Also read: zigzag, flat, triangle, ending diagonal. lib/engine/forms.ts names every shape from its prices: regular, expanded and running flats; contracting, running, ascending, descending and expanding triangles; contracting and expanding diagonals (ending or leading); double (W-X-Y) and triple (W-X-Y-X-Z) corrections; truncated fifths; extensions. Rarer readings never replace a normal count in the bigger picture: they appear under "Other valid readings".
 - Swings: 12% daily and 22% weekly, then 8% and 15% if nothing qualifies. `wave12()` holds the shared wave 1 and 2 rules; the wave 3 list must use it.
-- lib/engine/bigpicture.ts is the "Bigger picture", shown first: the highest and lowest price of the window (520 days or 260 weeks) give the move before and the origin, then wave (1) and wave (2) by extremes. Each leg is split into five waves only if the rules pass, otherwise three. "Latest swings" is elliott.ts.
+- lib/engine/bigpicture.ts is the "Bigger picture", shown first: the highest and lowest price of the window (750 days or 520 weeks) give the move before and the origin, then wave (1) and wave (2) by extremes. Each leg is split into five waves only if the rules pass, otherwise three, and a three whose last leg is also a three is W-X-Y. If the largest move is a valid five and 23.6-78.6% has been given back, it is wave (1) itself (`trend`). A higher top after wave (1) followed by a fall below the first pullback is an expanded flat, so wave (1) ends at the first top. If the largest move is three legs with the third longer than the first, and the move since then stays out of the first leg, it is waves (1) to (3) with wave (4) forming (stages "wave 4" and "wave 5 possible"). Test cases to keep: the stocks analysed by hand in the chat "Suraksha Diagnostics stock analysis" (Suraksha, Bharat Bijlee, Nippon AMC, HDFC AMC, CleanMax, EPACK, Olectra, SPML, Digikore; Tips Music daily is a known difference). `hurdle` is the last swing of the move before that price has not passed. The Bharat Bijlee test holds the reference case. "Latest swings" is elliott.ts.
 - lib/record.json "waves" is written by research/waves.ts (492 stocks). Rerun it when a rule changes. Finding: counts reach their confirmation level about as often as chance, so always show the record.
 
 ## Wave 3 stocks tab (draft)
-- lib/wave3.ts: rules and filtering, using `wave12()` at 12% and 8% and `bigPicture()`, upward waves only. A started stock stays 20 trading days while it closes above wave 1. app/Wave3.tsx draws it; the default limit is ₹1,000 crore and the browser remembers a change.
-- lib/wave3.json is a saved list written by research/wave3.ts (492 Nifty 500 stocks, 24 Dec 2026). Market cap is price times Yahoo's last reported share count. It matched Trendlyne on three stocks once both used the same day's price.
+- lib/wave3.ts: rules and filtering, upward waves only. The list opens on `pageReading()`, the same daily "Bigger picture" reading a stock's page shows first, with the weekly reading beside it. `wave12()` at 12% and 8% are the other two views. If the page's daily reading changes, change `pageReading()` too and rerun research/wave3.ts.
+- A started stock stays 20 trading days while it closes above wave 1. app/Wave3.tsx draws the tab; the default limit is ₹1,000 crore and the browser remembers a change.
+- lib/wave3.json is a saved list written by research/wave3.ts (Nifty 500 stocks, 24 Dec 2026). Market cap is price times Yahoo's last reported share count. It matched Trendlyne on three stocks once both used the same day's price.
 - Yahoo gives no share counts for BSE symbols and its screener needs a login cookie. A full NSE and BSE company list is still needed.
-- The owner has been asked about swing size, coverage, refresh, listing period and falling stocks. Do not add the scheduled job or its table before the owner approves them.
+- The owner has been asked about coverage, refresh, listing period and falling stocks. Do not add the scheduled job or its table before the owner approves them.
 
 ## Chart patterns
 - lib/engine/shapes.ts: eleven chart patterns with outline, stop and targets (62% and 100% of the measured move). lib/explain.ts: text for the panel that follows the chart toggle.
@@ -50,7 +51,7 @@
 ## State (27 Dec 2026)
 - Version 1 is deployed on Vercel (project `ta-dashboard`); pushes to `main` deploy to production.
 - Prices come from Yahoo. BSE listings with under 250 days fall back to the NSE listing of the same company.
-- `npm test` (33 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
+- `npm test` (36 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
 - The log covers stocks someone opens, not the whole market, so its score is not a fair sample until the screener (step 3) logs every stock. Bars logged before 16:00 IST are marked provisional.
 - The owner wants colleagues-only access. First confirm that `APP_PASSWORD` is set in Vercel and that this repository is private.
 
