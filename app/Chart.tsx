@@ -1,17 +1,17 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { createChart, createSeriesMarkers, CandlestickSeries, LineSeries, LineStyle } from "lightweight-charts";
-import type { Analysis, PatternView, RsiView } from "@/lib/analyze";
+import type { Analysis, BigChart, PatternView, RsiView } from "@/lib/analyze";
 
 export type View = "waves" | "demark" | "patterns" | "rsi";
-type Props = { data: Analysis["charts"]["daily"]; view: View; pattern: PatternView | null; divergence: RsiView["list"][number] | null; trendline: RsiView["trendline"]; levels: { price: number; label: string; color: string }[] };
-export default function Chart({ data, view, pattern, divergence, trendline, levels }: Props) {
+type Props = { data: Analysis["charts"]["daily"]; view: View; pattern: PatternView | null; divergence: RsiView["list"][number] | null; trendline: RsiView["trendline"]; /** Bars covered by the Elliott count, or 0. */ waveBars: number; /** The bigger count, when it is the one shown. */ big: BigChart; levels: { price: number; label: string; color: string }[] };
+export default function Chart({ data, view, pattern, divergence, trendline, waveBars, big, levels }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!ref.current) return;
     const chart = createChart(ref.current, {
       autoSize: true, layout: { background: { color: "#ffffff" }, textColor: "#66686d", panes: { separatorColor: "#e3e3df" } },
-      grid: { vertLines: { color: "#f0f0ec" }, horzLines: { color: "#f0f0ec" } }, rightPriceScale: { borderVisible: false }, timeScale: { borderVisible: false },
+      grid: { vertLines: { color: "#f0f0ec" }, horzLines: { color: "#f0f0ec" } }, rightPriceScale: { borderVisible: false }, timeScale: { borderVisible: false, minBarSpacing: 0.2 },
     });
     const candles = chart.addSeries(CandlestickSeries, { upColor: "#3a9d68", downColor: "#c9554d", borderVisible: false, wickUpColor: "#3a9d68", wickDownColor: "#c9554d" });
     candles.setData(data.bars as any);
@@ -20,7 +20,34 @@ export default function Chart({ data, view, pattern, divergence, trendline, leve
       s.setData(d); return s;
     };
     line(data.sma20, "#9aa0a6"); line(data.sma50, "#2456c7"); line(data.sma200, "#8a4fbf");
-    if (view === "waves" && data.waves.length) {
+    // Keep a drawing's own levels in view.
+    const keep = (v: number[]) => candles.applyOptions({ autoscaleInfoProvider: (base: () => any) => {
+      const a = base();
+      if (a?.priceRange) a.priceRange = { minValue: Math.min(a.priceRange.minValue, ...v), maxValue: Math.max(a.priceRange.maxValue, ...v) };
+      return a;
+    } });
+    if (view === "waves" && big) {
+      const draw = (points: { time: string; value: number; label: string }[], color: string, width: 1 | 2 | 3, style = LineStyle.Solid) => {
+        const shown = points.filter(p => p.time >= data.bars[0].time); if (shown.length < 2) return;
+        const w = line(shown.map(p => ({ time: p.time, value: p.value })), color, width); w.applyOptions({ lineStyle: style });
+        const marks = shown.map((p, k) => ({ p, high: p.value > (shown[k - 1] ?? shown[k + 1]).value })).filter(m => m.p.label);
+        createSeriesMarkers(w, marks.map(({ p, high }) => ({ time: p.time, position: high ? "aboveBar" : "belowBar", color, shape: "circle", size: 0.4, text: `${p.label} ${p.value.toFixed(p.value < 100 ? 1 : 0)}` }) as any));
+      };
+      draw(big.prior, "#b3513c", 2);
+      // The end of each inner leg is already labelled by the main line.
+      const inner = (l: typeof big.main) => l.map((p, k) => (k === l.length - 1 ? { ...p, label: "" } : p));
+      draw(inner(big.insideOne), "#7f9cc9", 1, LineStyle.Dotted); draw(inner(big.insideTwo), "#d98200", 1, LineStyle.Dashed);
+      draw(big.main.map((p, k) => (k ? p : { ...p, label: "" })), "#2456c7", 3);
+      if (big.ahead) {
+        const step = data.bars.length > 1 && Date.parse(data.bars[1].time) - Date.parse(data.bars[0].time) > 6 * 864e5 ? 7 : 1, t = new Date(data.bars[data.bars.length - 1].time + "T00:00:00Z"), future: any[] = [];
+        while (future.length < 40) { t.setUTCDate(t.getUTCDate() + step); if (step === 7 || (t.getUTCDay() + 6) % 7 < 5) future.push({ time: t.toISOString().slice(0, 10) }); }
+        // Empty future days give the dashed line room. Its end date has no meaning.
+        chart.addSeries(LineSeries, { priceLineVisible: false, lastValueVisible: false }).setData(future);
+        line([{ time: big.ahead.from.time, value: big.ahead.from.value }, { time: future[34].time, value: big.ahead.to }], "#137a43", 2).applyOptions({ lineStyle: LineStyle.Dashed });
+      }
+      keep(levels.map(l => l.price));
+    } else if (view === "waves" && data.waves.length) {
+      if (waveBars) keep(levels.map(l => l.price));
       const w = line(data.waves.map(p => ({ time: p.time, value: p.value })), "#d98200", 2);
       createSeriesMarkers(w, data.waves.map((p, k) => {
         const prev = data.waves[k - 1]?.value ?? data.waves[k + 1]?.value;
@@ -34,12 +61,6 @@ export default function Chart({ data, view, pattern, divergence, trendline, leve
         .sort((a, b) => a.time.localeCompare(b.time))
         .map(m => ({ time: m.time, position: m.side === "sell" ? "aboveBar" : "belowBar", shape: "circle", size: m.n === 9 || m.n === 13 ? 1 : 0, color: m.kind === "countdown" ? "#2456c7" : m.side === "sell" ? "#b3261e" : "#137a43", text: String(m.n) }) as any));
     }
-    // Keep a drawing's own levels in view.
-    const keep = (v: number[]) => candles.applyOptions({ autoscaleInfoProvider: (base: () => any) => {
-      const a = base();
-      if (a?.priceRange) a.priceRange = { minValue: Math.min(a.priceRange.minValue, ...v), maxValue: Math.max(a.priceRange.maxValue, ...v) };
-      return a;
-    } });
     const study = view === "rsi", drawn = study ? divergence : null, tone = drawn?.side === "up" ? "#137a43" : "#b3261e";
     if (drawn) {
       line(drawn.points.map(p => ({ time: p.time, value: p.price })), tone, 3);
@@ -73,8 +94,8 @@ export default function Chart({ data, view, pattern, divergence, trendline, leve
     }
     chart.panes()[0].setStretchFactor(study ? 3 : 4); chart.panes()[1]?.setStretchFactor(study ? 2 : 1);
     const n = data.bars.length;
-    chart.timeScale().setVisibleLogicalRange({ from: n - Math.max(160, view === "patterns" && pattern ? pattern.bars + 20 : 0, drawn ? drawn.bars + 20 : 0), to: n + ((view === "patterns" && pattern) || (drawn && levels.length) ? 25 : 5) });
+    chart.timeScale().setVisibleLogicalRange({ from: n - Math.max(160, view === "patterns" && pattern ? pattern.bars + 20 : 0, drawn ? drawn.bars + 20 : 0, view === "waves" ? Math.min(waveBars + 15, n) : 0), to: n + ((view === "patterns" && pattern) || (view === "waves" && waveBars > 0) || (drawn && levels.length) ? big?.ahead && view === "waves" ? 42 : 25 : 5) });
     return () => chart.remove();
-  }, [data, view, pattern, divergence, trendline, levels]);
+  }, [data, view, pattern, divergence, trendline, waveBars, big, levels]);
   return <div ref={ref} style={{ height: view === "rsi" ? 600 : 520 }} />;
 }

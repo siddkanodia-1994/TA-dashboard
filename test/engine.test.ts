@@ -3,7 +3,8 @@ import { test } from "node:test";
 import { adx, adxSeries, cmf, cmfSeries, bollinger, weekly } from "../lib/engine/indicators";
 import { indicatorPanel, rankOf, strength, weekFinished } from "../lib/panel";
 import { Bar, rsi, sma } from "../lib/engine/indicators";
-import { pivots, elliott } from "../lib/engine/elliott";
+import { pivots, elliott, wave12, splitsInto } from "../lib/engine/elliott";
+import { bigPicture } from "../lib/engine/bigpicture";
 import { demark } from "../lib/engine/demark";
 import { adjust } from "../lib/data";
 import { scan, follow, chartPatterns, DAILY, WEEKLY } from "../lib/engine/shapes";
@@ -73,12 +74,88 @@ test("downtrend produces a DeMark buy 9", () => {
   const down = Array.from({ length: 30 }, (_, i) => ({ d: String(i), o: 100 - i, h: 101 - i, l: 99 - i, c: 100 - i, v: 1 }));
   assert.ok(demark(down).events.some(e => e.name === "DeMark buy 9"));
 });
+test("a new DeMark setup restarts the countdown only when the published rule says so", () => {
+  // A fall, a short bounce that ends the setup, then a second fall. `drop` sets the size of the second setup.
+  const twice = (drop: number) => {
+    const c = [100, 100, 100, 100], step = (d: number, k: number) => { while (k--) c.push(c[c.length - 1] + d); };
+    step(-1, 9); step(1.5, 2); step(-drop, 11);
+    const d = demark(c.map((x, i) => ({ d: String(i), o: x, h: x + 0.1, l: x - 0.1, c: x, v: 1 })));
+    assert.equal(d.events.filter(e => e.name === "DeMark buy 9").length, 2);
+    return d.countdown!.n;
+  };
+  assert.equal(twice(0.8), 11, "a smaller setup leaves the count running");
+  assert.equal(twice(1), 1, "a setup of one to two times the size restarts it");
+  assert.equal(twice(2.2), 12, "a setup over twice the size leaves it running");
+  // One long setup. Wide bars stop the countdown from advancing after bar 18.
+  const long = (n: number) => demark(Array.from({ length: n }, (_, i) => ({ d: String(i), o: 200 - i, h: 200.1 - i, l: (i < 18 ? 199.9 : 190) - i, c: 200 - i, v: 1 }))).countdown!.n;
+  assert.ok(long(25) > 0); assert.equal(long(26), 0, "setup bar 22 restarts it");
+});
 test("counts obey wave rules", () => {
   for (const c of elliott(series, 0.1)) {
     const v = c.points.map(x => x.p * (c.points[1].p > c.points[0].p ? 1 : -1));
     assert.ok(v[2] > v[0]);
     if (v.length > 4) assert.ok(v[4] > v[1]);
   }
+});
+// Straight legs between the given prices, ten bars each.
+const legs = (...prices: number[]): Bar[] => prices.slice(1).flatMap((to, k) => Array.from({ length: 10 }, (_, j) => prices[k] + ((to - prices[k]) * (j + 1)) / 10))
+  .map((c, i) => ({ d: new Date(Date.UTC(2025, 0, 1) + i * 864e5).toISOString().slice(0, 10), o: c, h: c, l: c, c, v: 1 }));
+test("wave 2 is called done only after price turns from its end", () => {
+  const stage = (...p: number[]) => elliott(legs(150, 130, 115, 100, ...p), 0.12)[0]?.stage;
+  assert.equal(stage(140, 120), "wave 2 forming");
+  assert.equal(stage(140, 118, 135), "wave 3 possible");
+  assert.equal(stage(140, 118, 150), "wave 3 started");
+  assert.ok(!elliott(legs(150, 130, 115, 100, 140, 105, 125), 0.12).some(c => c.stage === "wave 3 possible")); // wave 2 gave back too much
+});
+test("a bounce inside a larger fall does not start a new count", () => {
+  // The shape that was once read as "waves 1-2 done down" from 339, although the fall began at 384.
+  const c = elliott(legs(279, 330, 384, 295, 339, 281, 320), 0.12);
+  assert.equal(c.length, 1); assert.equal(c[0].stage, "three-part move"); assert.equal(c[0].bias, "up");
+  assert.equal(c[0].points[0].p, 384); assert.equal(c[0].invalidation, 281);
+});
+test("published five-wave rules hold for every count", () => {
+  const five = elliott(legs(150, 130, 100, 140, 120, 190, 160, 200, 175), 0.1)[0];
+  assert.equal(five.stage, "five waves done"); assert.equal(five.bias, "down");
+  // Wave 3 the shortest: not a five-wave move.
+  assert.ok(!elliott(legs(150, 130, 100, 140, 120, 155, 141, 185, 165), 0.08).some(c => c.stage === "five waves done"));
+  for (let n = 200; n <= series.length; n += 5) for (const c of elliott(series.slice(0, n), 0.08)) {
+    const s = c.points[1].p > c.points[0].p ? 1 : -1, v = c.points.map(x => x.p * s);
+    assert.ok(c.points.every((x, k) => !k || x.i > c.points[k - 1].i));
+    if (/^wave|five/.test(c.stage)) {
+      assert.ok(v[2] > v[0], "wave 2 stays beyond the start"); if (v.length > 4) assert.ok(v[4] > v[1], "wave 4 stays out of wave 1");
+    }
+    if (c.stage === "five waves done") { const [a, b, d] = [v[1] - v[0], v[3] - v[2], v[5] - v[4]]; assert.ok(!(b < a && b < d), "wave 3 is not the shortest"); }
+  }
+});
+test("flat, triangle, diagonal and smaller waves are recognised", () => {
+  const top = (...p: number[]) => elliott(legs(60, 80, 100, ...p), 0.08).map(c => c.stage);
+  assert.ok(top(80, 99, 78, 88).includes("flat"));
+  assert.ok(top(75, 95, 81, 92, 84, 91.5).includes("triangle"));
+  const wedge = legs(140, 120, 100, 130, 108, 134, 120, 138, 125);
+  assert.ok(elliott(wedge, 0.08).some(c => c.stage === "diagonal done" && c.bias === "down"));
+  const B = legs(100, 110, 105, 130, 118, 140), end = (i: number, t: "L" | "H") => ({ t, i, p: t === "L" ? B[i].l : B[i].h, seen: i });
+  assert.ok(splitsInto(5, B, end(0, "L"), end(B.length - 1, "H"), 0.12)); assert.ok(!splitsInto(3, B, end(0, "L"), end(B.length - 1, "H"), 0.12));
+});
+test("bigger picture: major low, waves (1) and (2), levels and targets", () => {
+  // Fall in three waves, rise in three, pullback in three, then a turn up.
+  const read = (...p: number[]) => bigPicture(legs(440, 445, 440, 445, 440, 449, ...p), 0.12, 520)!, b = read(231, 352, 224, 325, 240, 384, 295, 339, 281, 316);
+  assert.equal(b.stage, "wave 3 possible"); assert.equal(b.dir, "up");
+  assert.deepEqual([b.origin.p, b.one!.p, b.two!.p].map(Math.round), [224, 384, 281]);
+  assert.deepEqual(b.prior.points.map(p => p.label), ["A", "B", "C"]); assert.equal(b.insideOne.kind, "three"); assert.equal(b.insideTwo.kind, "three");
+  assert.equal(b.first, 339); assert.equal(b.confirm, 384); assert.equal(b.invalid, 224); assert.equal(Math.round(b.targets[0]), 441);
+  // A rise whose wave iv enters wave i is never called five waves.
+  assert.notEqual(read(224, 325, 240, 360, 279, 384, 281, 316).insideOne.kind, "five");
+  // Once price passes wave (1), the count reads as wave (3) and fails below wave (2).
+  const later = read(231, 352, 224, 384, 281, 430);
+  assert.equal(later.stage, "wave 3"); assert.equal(Math.round(later.invalid), 281);
+});
+test("every finished wave 1 and 2 appears on the stock page", () => {
+  let seen = 0;
+  for (let n = 250; n <= series.length; n += 7) {
+    const B = series.slice(0, n), w = wave12(B, 0.12); if (!w) continue;
+    seen++; assert.ok(elliott(B, 0.12).some(c => c.stage === (w.started == null ? "wave 3 possible" : "wave 3 started") && c.invalidation === w.q[2].p), `bar ${n}`);
+  }
+  assert.ok(seen > 10);
 });
 test("unadjusted 1:1 bonus is detected", () => {
   const b = series.slice(0, 50).map(x => ({ ...x }));
