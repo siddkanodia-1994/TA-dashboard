@@ -101,7 +101,7 @@ export default function Page() {
             <div>Confirmation above<b>₹{f(data.trigger)}</b></div>
             <div>Support / view fails<b>₹{f(data.support)}</b></div>
             <div>Targets if confirmed<b>₹{f(data.targets[0])} / {f(data.targets[1])}</b></div>
-            <div>Reward : risk now<b>{data.rr.toFixed(1)}</b></div>
+            <div title="Entry at the confirmation level, stop just under support">Reward : risk if confirmed<b>{data.rr.toFixed(1)} / {data.rr2.toFixed(1)}</b></div>
           </div>
           {tab === "chart" && data.outlook.map(t => <p key={t} style={{ marginBottom: 0 }}>{t}</p>)}
           {data.warnings.map(t => <p key={t} className="warn">{t}</p>)}
@@ -134,7 +134,7 @@ export default function Page() {
               <h2>Chart patterns ({tf})</h2>
               {!pattern && <p>No pattern is forming, and no breakout from the last 60 {tf === "daily" ? "trading days" : "weeks"} is still open. The general levels are drawn instead.</p>}
               {patterns.length > 1 && <div className="tabs">{patterns.map(p => <button key={key(p)} aria-pressed={p === pattern} onClick={() => setChosen(key(p))}>{p.name} <span className={p.side === "up" ? "up" : "dn"}>{p.stage}</span></button>)}</div>}
-              {pattern && <><h3>{pattern.name}, {pattern.side === "up" ? "bullish" : "bearish"} ({pattern.stage})</h3><Sections items={pattern.explain} /></>}
+              {pattern && <><h3>{pattern.name}, {pattern.side === "up" ? "bullish" : "bearish"} ({pattern.stage}{pattern.light ? " on light volume" : ""})</h3><Sections items={pattern.explain} /></>}
               <div className="mute">Patterns are found by fixed rules, so they can differ from what an analyst would draw.</div>
             </>}
             {view === "rsi" && study && <>
@@ -147,7 +147,7 @@ export default function Page() {
               <h3>Other RSI signals, last 60 {tf === "daily" ? "trading days" : "weeks"}</h3>
               {study.events.length === 0 ? <p>None.</p> :
                 <table><thead><tr><th>Signal</th><th>Date</th><th>Record</th></tr></thead><tbody>
-                  {study.events.map(e => <tr key={e.name + e.date}><td className={e.side === "up" ? "up" : e.side === "down" ? "dn" : ""}>{e.name}</td><td style={{ whiteSpace: "nowrap" }}>{day(e.date)}</td><td>{e.record}</td></tr>)}
+                  {study.events.map(e => <tr key={e.name + e.date}><td className={e.side === "up" ? "up" : e.side === "down" ? "dn" : ""}>{e.name}{e.provisional && <span className="mute"> (not final until the close)</span>}</td><td style={{ whiteSpace: "nowrap" }}>{day(e.date)}</td><td>{e.record}</td></tr>)}
                 </tbody></table>}
               <div className="mute">RSI uses 14 periods and closing prices. A divergence compares two swings, each standing out from 5 bars on both sides, with RSI at least 3 points apart. The latest bar can change until the market closes.</div>
             </>}
@@ -159,7 +159,7 @@ export default function Page() {
           {data.forming.map(p => <p key={p.name}><b>{p.name} forming</b> at ₹{f(p.level)}. <span className="mute">{p.note}</span></p>)}
           {data.recent.length === 0 ? <p>No signal has triggered.</p> :
             <table><thead><tr><th>Signal</th><th>Date</th><th>Record across the test universe</th></tr></thead><tbody>
-              {data.recent.map((s: any) => <tr key={s.name + s.date}><td className={s.bearish ? "dn" : "up"}>{s.name}</td><td>{s.date}</td><td>
+              {data.recent.map((s: any) => <tr key={s.name + s.date}><td className={s.bearish ? "dn" : "up"}>{s.name}{s.provisional && <span className="mute"> (not final until the close)</span>}</td><td>{s.date}</td><td>
                 {!s.record ? "Not tested" : s.bearish ? `${s.record.n} cases; next 60 days ${pct(s.record.excess60)} vs average stock` : `${s.record.n} cases; ${s.record.win}% winners; average ${pct(s.record.avg)} per trade`}
               </td></tr>)}
             </tbody></table>}

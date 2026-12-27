@@ -55,17 +55,21 @@ export async function nifty(): Promise<Close[] | null> {
     return out.length ? out : null;
   } catch { return null; }
 }
-/** Back-adjusts splits and bonuses the feed missed: an overnight gap that matches a simple ratio. */
+/**
+ * Back-adjusts what the feed missed. An overnight fall of over 30% that also holds to the close is either a split or bonus
+ * (it matches a simple ratio) or most likely a demerger. Smaller demergers cannot be told apart from bad news, so they stay as they are.
+ */
 export function adjust(bars: Bar[]): string[] {
   const ratios = [1 / 2, 1 / 3, 2 / 3, 1 / 4, 1 / 5, 1 / 10];
   const notes: string[] = [];
   for (let i = 1; i < bars.length; i++) {
     const g = bars[i].o / bars[i - 1].c;
-    if (g > 0.7) continue;
-    const f = ratios.find(x => Math.abs(g / x - 1) < 0.04);
-    if (!f) continue;
-    for (let j = 0; j < i; j++) { const b = bars[j]; b.o *= f; b.h *= f; b.l *= f; b.c *= f; b.v /= f; }
-    notes.push(`Prices before ${bars[i].d} multiplied by ${f.toFixed(3)} (apparent split or bonus; please verify)`);
+    if (g > 0.7 || bars[i].c / bars[i - 1].c > 0.78) continue; // a price that recovers the same day was not restated
+    const ratio = ratios.find(x => Math.abs(g / x - 1) < 0.04), f = ratio ?? g;
+    // Volume scales with the share count, which a demerger does not change.
+    for (let j = 0; j < i; j++) { const b = bars[j]; b.o *= f; b.h *= f; b.l *= f; b.c *= f; if (ratio) b.v /= f; }
+    notes.push(ratio ? `Prices before ${bars[i].d} multiplied by ${f.toFixed(3)} (apparent split or bonus; please verify)`
+      : `Prices before ${bars[i].d} multiplied by ${f.toFixed(3)}, because the ${((1 - g) * 100).toFixed(0)}% overnight fall looks like a demerger. Please verify: if it was a real fall, the older prices shown are too low.`);
   }
   return notes;
 }

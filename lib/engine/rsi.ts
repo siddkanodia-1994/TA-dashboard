@@ -48,8 +48,8 @@ function kindOf(C: number[], r: number[], a: number, b: number, low: boolean): K
   if (low) return dc < 0 && dr > 0 && r[a] < 45 ? "Regular bullish" : dc > 0 && dr < 0 ? "Hidden bullish" : null;
   return dc > 0 && dr < 0 && r[a] > 55 ? "Regular bearish" : dc < 0 && dr > 0 ? "Hidden bearish" : null;
 }
-function build(B: Bar[], C: number[], r: number[], a: number, b: number, kind: Kind, low: boolean): Divergence {
-  const n = B.length, s = low ? 1 : -1, seen = b + HOLD < n ? b + HOLD : null, known = seen ?? n - 1;
+function build(B: Bar[], C: number[], r: number[], a: number, b: number, kind: Kind, low: boolean, done: number): Divergence {
+  const n = B.length, s = low ? 1 : -1, seen = b + HOLD < done ? b + HOLD : null, known = seen ?? n - 1;
   let m = a + 1; for (let j = a + 2; j < b; j++) if (C[j] * s > C[m] * s) m = j;
   let stop = low ? B[b].l : B[b].h;
   for (let j = b - HOLD; j <= known; j++) stop = low ? Math.min(stop, B[j].l) : Math.max(stop, B[j].h);
@@ -63,7 +63,7 @@ function build(B: Bar[], C: number[], r: number[], a: number, b: number, kind: K
   for (let j = seen; j < n; j++) {
     if (d.triggered == null) {
       if (j > seen && through(B[j])) { d.status = "cancelled"; d.ended = j; break; }
-      if ((C[j] - trigger) * s > 0) { d.triggered = j; d.status = "triggered"; }
+      if (j < done && (C[j] - trigger) * s > 0) { d.triggered = j; d.status = "triggered"; }
       else if (j - seen >= WAIT) { d.status = "expired"; d.ended = j; break; }
       continue;
     }
@@ -75,8 +75,8 @@ function build(B: Bar[], C: number[], r: number[], a: number, b: number, kind: K
   }
   return d;
 }
-/** Every divergence in the history, oldest first. Those with `seen` set never change identity later. */
-export function divergences(B: Bar[], r = rsi(B.map(b => b.c))): Divergence[] {
+/** Every divergence in the history, oldest first. Those with `seen` set never change identity later. Only the first `done` bars are finished, and only those can confirm or trigger. */
+export function divergences(B: Bar[], r = rsi(B.map(b => b.c)), done = B.length): Divergence[] {
   const C = B.map(b => b.c), n = B.length, out: Divergence[] = [];
   for (const low of [true, false]) {
     const P = swings(C, low, WARM, n - 1);
@@ -84,7 +84,7 @@ export function divergences(B: Bar[], r = rsi(B.map(b => b.c))): Divergence[] {
       for (let q = k - 1; q >= 0 && b - P[q] <= FAR; q--) {
         const a = P[q]; if (b - a < NEAR) continue;
         const kind = kindOf(C, r, a, b, low);
-        if (kind && clean(C, r, a, b, low ? 1 : -1)) { out.push(build(B, C, r, a, b, kind, low)); break; }
+        if (kind && clean(C, r, a, b, low ? 1 : -1)) { out.push(build(B, C, r, a, b, kind, low, done)); break; }
       }
     });
   }

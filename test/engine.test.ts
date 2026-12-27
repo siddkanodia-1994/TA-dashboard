@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { adx, adxSeries, cmf, cmfSeries, bollinger, weekly } from "../lib/engine/indicators";
-import { indicatorPanel, rankOf, strength, weekFinished } from "../lib/panel";
+import { adx, adxSeries, cmf, cmfSeries, bollinger, weekly, supertrend, ichimoku } from "../lib/engine/indicators";
+import { indicatorPanel, rankOf, strength, weekFinished, sessionOpen } from "../lib/panel";
 import { Bar, rsi, sma } from "../lib/engine/indicators";
 import { pivots, elliott, wave12, splitsInto } from "../lib/engine/elliott";
 import { flatKind, triangleKind, diagonalKind, truncated, tripleThree, extended } from "../lib/engine/forms";
 import { nestDaily } from "../lib/engine/nesting";
 import { bigPicture } from "../lib/engine/bigpicture";
-import { demark } from "../lib/engine/demark";
+import { demark, lastThirteen } from "../lib/engine/demark";
 import { adjust } from "../lib/data";
-import { scan, follow, chartPatterns, DAILY, WEEKLY } from "../lib/engine/shapes";
+import { scan, follow, chartPatterns, DAILY, WEEKLY, STRONG } from "../lib/engine/shapes";
 import { divergences, rsiEvents } from "../lib/engine/rsi";
 import { allSignals, analyze, simulate } from "../lib/analyze";
 
@@ -33,6 +33,24 @@ test("indicator series end on the same values as the single readings", () => {
   assert.equal(adxSeries(series).value[n], adx(series));
   assert.ok(Math.abs(b.upper[n] - (m + 2 * Math.sqrt(w.reduce((s, x) => s + (x - m) ** 2, 0) / 20))) < 1e-6);
 });
+test("Supertrend only tightens, and flips when a close crosses the line", () => {
+  let flips = 0;
+  for (const w of walks) {
+    const { line, dir } = supertrend(w);
+    for (let i = 10; i < w.length; i++) {
+      assert.ok(dir[i] > 0 ? w[i].c >= line[i] : w[i].c <= line[i]);
+      if (dir[i] === dir[i - 1]) assert.ok((line[i] - line[i - 1]) * dir[i] >= 0); else { flips++; assert.ok((w[i].c - line[i - 1]) * dir[i] > 0); }
+    }
+    const cut = supertrend(w.slice(0, 700)); assert.deepEqual(cut.line.slice(9), line.slice(9, 700));
+  }
+  assert.ok(flips > 50);
+});
+test("the Ichimoku cloud at a bar uses only prices from 26 bars earlier", () => {
+  const w = series, x = ichimoku(w), i = 400, half = (n: number, to: number) => { const s = w.slice(to - n + 1, to + 1); return (Math.max(...s.map(b => b.h)) + Math.min(...s.map(b => b.l))) / 2; };
+  assert.ok(Math.abs(x.conversion[i] - half(9, i)) < 1e-9 && Math.abs(x.base[i] - half(26, i)) < 1e-9);
+  assert.ok(Math.abs(x.spanA[i] - (half(9, i - 26) + half(26, i - 26)) / 2) < 1e-9 && Math.abs(x.spanB[i] - half(52, i - 26)) < 1e-9);
+  assert.ok(Number.isNaN(x.spanB[76]) && Number.isFinite(x.spanB[77]) && Math.abs(x.aheadB - half(52, w.length - 1)) < 1e-9);
+});
 test("rank counts lower past readings and needs 100 of them", () => {
   assert.equal(rankOf([...Array.from({ length: 200 }, (_, i) => i), 49.5], 100), 0);
   assert.equal(rankOf([...Array.from({ length: 200 }, (_, i) => i), 149.5], 100), 50);
@@ -47,7 +65,7 @@ test("strength vs Nifty compares the same dates, and survives a missing or stale
 });
 test("volume skips an unfinished day", () => {
   const bars = series.slice(0, 400).map(b => ({ ...b, v: 100 })), last = bars[399]; bars[398].v = 300; last.v = 5;
-  const daily = (time: string) => indicatorPanel(bars, weekly(bars), `${last.d}T${time}:00Z`, null).groups.find(g => g.title === "Volume")!.rows[0].daily.value;
+  const daily = (time: string) => indicatorPanel(bars, weekly(bars), `${last.d}T${time}:00Z`, null, Date.parse(`${last.d}T${time}:00Z`)).groups.find(g => g.title === "Volume")!.rows[0].daily.value;
   assert.equal(daily("06:00"), "3.00×"); assert.equal(daily("10:00"), "0.05×");
 });
 test("panel has no broken numbers, for long and short histories", () => {
@@ -55,6 +73,12 @@ test("panel has no broken numbers, for long and short histories", () => {
     const bars = series.slice(-n), text = JSON.stringify(indicatorPanel(bars, weekly(bars), "2024-02-08T10:00:00Z", bars.map(b => ({ d: b.d, c: 1000 }))));
     assert.ok(!/NaN|Infinity|undefined/.test(text) && !/\[null|,null[,\]]/.test(text), `${n} bars`);
   }
+});
+test("a last trade just before 15:30 does not keep the day open", () => {
+  const day = "2026-12-24", trade = "2026-12-24T09:59:54Z";
+  assert.equal(sessionOpen(day, trade, Date.parse("2026-12-24T10:05:00Z")), true);
+  assert.equal(sessionOpen(day, trade, Date.parse("2026-12-24T10:30:00Z")), false);
+  assert.equal(sessionOpen(day, "2026-12-24T10:00:00Z", Date.parse("2026-12-24T10:05:00Z")), false);
 });
 test("a week ends after Friday's close, or at the weekend when Friday is a holiday", () => {
   const thu = "2026-12-24", thuClose = "2026-12-24T10:00:00Z", at = (t: string) => Date.parse(t);
@@ -91,6 +115,29 @@ test("a new DeMark setup restarts the countdown only when the published rule say
   // One long setup. Wide bars stop the countdown from advancing after bar 18.
   const long = (n: number) => demark(Array.from({ length: n }, (_, i) => ({ d: String(i), o: 200 - i, h: 200.1 - i, l: (i < 18 ? 199.9 : 190) - i, c: 200 - i, v: 1 }))).countdown!.n;
   assert.ok(long(25) > 0); assert.equal(long(26), 0, "setup bar 22 restarts it");
+});
+test("DeMark 9s are perfected by count 8 or later, and a 13 carries a risk level that a close can break", () => {
+  let later = 0, never = 0, plus = 0, broken = 0;
+  for (const w of walks) {
+    const d = demark(w), out = (side: "buy" | "sell", j: number) => (side === "buy" ? -w[j].l : w[j].h);
+    for (const e of d.events) {
+      const side = e.name.includes("buy") ? "buy" as const : "sell" as const;
+      if (e.name.endsWith("9")) {
+        const need = Math.max(out(side, e.i - 3), out(side, e.i - 2)), early = Math.max(out(side, e.i - 1), out(side, e.i)) >= need;
+        assert.equal(early, e.perfected === e.i);
+        if (e.perfected == null) never++; else if (e.perfected > e.i) { later++; assert.ok(out(side, e.perfected) >= need && w.slice(e.i, e.perfected).every((_, k) => out(side, e.i + k) < need)); }
+      } else assert.ok(side === "buy" ? e.risk! < w[e.i].l : e.risk! > w[e.i].h);
+    }
+    // A + meets the two-bar rule but not the count 8 rule, so it always sits between 12 and 13.
+    for (const m of d.marks.filter(m => m.plus)) { plus++; assert.ok(m.side === "buy" ? w[m.i].c <= w[m.i - 2].l : w[m.i].c >= w[m.i - 2].h); }
+    for (let n = 300; n <= w.length; n += 50) { const B = w.slice(0, n), t = lastThirteen(demark(B), B); if (t?.broken != null) { broken++; assert.ok(t.side === "buy" ? B[t.broken].c < t.risk : B[t.broken].c > t.risk); } }
+  }
+  assert.ok(later && never && plus && broken, `${later} ${never} ${plus} ${broken}`);
+});
+test("a recent 13 stays on the Indicators tab", () => {
+  const w = walks.find(x => demark(x).events.some(e => e.name.endsWith("13") && e.i > 300))!, e = demark(w).events.find(e => e.name.endsWith("13") && e.i > 300)!, B = w.slice(0, e.i + 1);
+  const cell = indicatorPanel(B, weekly(B), "2030-01-01T10:00:00Z", null).groups.find(g => g.title === "DeMark")!.rows[1].daily;
+  assert.match(cell.value, /^(Buy|Sell) 13$/); assert.match(cell.tag, /Completed this day/);
 });
 test("counts obey wave rules", () => {
   for (const c of elliott(series, 0.1)) {
@@ -218,6 +265,23 @@ test("unadjusted 1:1 bonus is detected", () => {
   b[25].o = b[24].c / 2;
   assert.equal(adjust(b).length, 1);
 });
+test("a demerger is adjusted without touching volume, and a crash that recovers the same day is left alone", () => {
+  const cut = (close: number) => { const b = series.slice(0, 50).map(x => ({ ...x })), last = b[24].c; for (let i = 25; i < 50; i++) Object.assign(b[i], { o: last * 0.374, h: last * 0.99, l: last * 0.37, c: last * close }); return b; };
+  const b = cut(0.38), v = b[0].v, c = b[0].c, notes = adjust(b);
+  assert.match(notes[0], /63% overnight fall looks like a demerger/); assert.equal(b[0].v, v); assert.ok(Math.abs(b[0].c / c - 0.374) < 1e-9);
+  assert.equal(adjust(cut(0.86)).length, 0);
+});
+test("an unfinished bar cannot confirm a breakout or a divergence", () => {
+  const B = path([[0, 100], [230, 130], [260, 100], [280, 115], [300, 101], [313, 114], [314, 114]]);
+  B.push({ d: "2021-01-01", o: 114, h: 117.5, l: 114, c: 117, v: 3000 });
+  const stage = (done: number) => chartPatterns(B, DAILY, done).find(p => p.name === "Double bottom")!.stage;
+  assert.equal(stage(B.length), "confirmed"); assert.equal(stage(B.length - 1), "forming");
+  for (const w of walks) for (const d of divergences(w, undefined, 1400)) assert.ok((d.seen ?? 0) < 1400 && (d.triggered ?? 0) < 1400);
+});
+test("reward to risk is measured from the confirmation level", () => {
+  const a = analyze({ symbol: "T", name: "T", bars: series, asOf: "2030-01-01T00:00:00Z", adjustments: [] });
+  assert.ok(Math.abs(a.rr - (a.targets[0] - a.trigger) / (a.trigger - a.support * 0.995)) < 1e-9 && a.rr2 > a.rr);
+});
 test("stop hit returns a loss of one risk unit plus cost", () => {
   const flat = Array.from({ length: 70 }, (_, i) => ({ d: String(i), o: 100, h: 101, l: i === 3 ? 80 : 99, c: 100, v: 1 }));
   const r = simulate(flat, 0, 90)!; assert.ok(r.ret < -0.09 && r.ret > -0.12);
@@ -252,15 +316,50 @@ const path = (turns: [number, number][]) => {
   }
   return out;
 };
-test("double bottom is forming, then confirmed on volume, then dropped once stopped", () => {
+test("double bottom is forming, then confirmed on any volume, then dropped once stopped", () => {
   const B = path([[0, 100], [230, 130], [260, 100], [280, 115], [300, 101], [313, 114], [314, 114]]);
   const f = chartPatterns(B).find(p => p.name === "Double bottom")!;
   assert.equal(f.stage, "forming"); assert.ok(Math.abs(f.level - 115 * 1.002) < 0.01);
   const bar = (c: number, v: number) => ({ d: "2021-01-01", o: c, c, h: c * 1.002, l: c * 0.998, v });
   const won = [...B, bar(117, 3000)];
   assert.equal(chartPatterns(won).find(p => p.name === "Double bottom")!.stage, "confirmed");
-  assert.ok(!chartPatterns([...B, bar(117, 1000)]).some(p => p.name === "Double bottom"));
+  const light = chartPatterns([...B, bar(117, 1000)]).find(p => p.name === "Double bottom")!;
+  assert.equal(light.stage, "confirmed"); assert.ok(light.volume < STRONG);
   assert.ok(!chartPatterns([...won, bar(95, 1000)]).some(p => p.name === "Double bottom"));
+});
+// Textbook shapes after 260 quiet bars, stretched to several lengths. Each ends just before its break, and the last bar breaks it.
+const textbook: [string, "up" | "down", number[], [number, number][]][] = [
+  ["Ascending triangle", "up", [45, 65, 130, 200], [[0, 80], [0.15, 100], [0.3, 85], [0.5, 100], [0.65, 91], [0.8, 100], [0.9, 95], [1, 99.4]]],
+  ["Triple bottom", "up", [65, 130, 200], [[0, 125], [0.15, 100], [0.32, 113], [0.5, 100], [0.67, 113], [0.85, 100], [1, 112]]],
+  ["Triple top", "down", [65, 130, 200], [[0, 80], [0.15, 113], [0.32, 100], [0.5, 113], [0.67, 100], [0.85, 113], [1, 101]]],
+  ["Rising wedge", "down", [65, 130, 200], [[0, 65], [0.1, 78], [0.25, 98], [0.4, 87], [0.6, 105], [0.75, 97], [0.9, 111], [1, 103.5]]],
+  ["Broadening pattern", "up", [65, 130, 200], [[0, 90], [0.1, 103], [0.25, 95], [0.4, 109], [0.6, 89], [0.75, 115], [0.88, 100], [1, 119]]],
+  ["Rectangle", "up", [65, 130, 200], [[0, 80], [0.15, 100], [0.32, 88], [0.5, 100], [0.66, 88], [0.83, 100], [0.92, 93], [1, 99.4]]],
+  ["Symmetrical triangle breakdown", "down", [65, 130, 200], [[0, 80], [0.15, 110], [0.35, 90], [0.55, 106], [0.72, 94], [0.86, 103], [1, 97.5]]],
+  ["Bear flag / pennant", "down", [22, 26], [[0, 120], [0.55, 90], [0.7, 94], [0.85, 92.5], [1, 93]]],
+];
+const breakOf = (len: number, turns: [number, number][], side: "up" | "down") => {
+  const B = path([[0, turns[0][1] * 0.97], [260, turns[0][1]], ...turns.slice(1).map(([t, p]) => [260 + Math.round(t * len), p] as [number, number])]), c = B[B.length - 1].c * (side === "up" ? 1.06 : 0.94);
+  return [...B, { d: "2030-01-01", o: c, c, h: c * 1.002, l: c * 0.998, v: 1000 }];
+};
+test("textbook shapes are found at many lengths, on light volume", () => {
+  for (const [name, side, lengths, turns] of textbook) for (const len of lengths) {
+    const B = breakOf(len, turns, side), e = scan(B).events.find(x => x.at === B.length - 1 && x.name === name);
+    assert.ok(e && e.side === side, `${name}, ${len} bars: ${scan(B).events.filter(x => x.at === B.length - 1).map(x => x.name)}`);
+  }
+});
+test("cups and rounding bottoms of 45 to 325 days are found", () => {
+  for (const len of [45, 65, 100, 180, 260, 320]) for (const handle of [true, false]) {
+    const n = handle ? Math.round(len * 0.88) : len, bowl = Array.from({ length: 21 }, (_, k) => [Math.round((n * k) / 20), 75 + 25 * (k / 10 - 1) ** 2] as [number, number]);
+    const turns = [[0, 80], [260, 90], ...bowl.map(([i, p]) => [270 + i, p]), ...(handle ? [[270 + n + Math.round((len - n) / 2), 94], [270 + len, 99]] : [])] as [number, number][];
+    const B = path(turns); B.push({ d: "2030-01-01", o: 103, c: 103, h: 103.2, l: 102.8, v: 1000 });
+    const names = scan(B).events.filter(x => x.at === B.length - 1).map(x => x.name);
+    if (handle) assert.ok(names.includes("Cup and handle"), `cup ${len}: ${names}`); else if (len >= 65) assert.ok(names.includes("Rounding bottom"), `bowl ${len}: ${names}`);
+  }
+});
+test("a shape that can break either way is listed once while it forms, with both levels", () => {
+  const f = chartPatterns(breakOf(100, textbook[6][3], "down").slice(0, -1)).filter(p => p.name.startsWith("Symmetrical triangle"));
+  assert.equal(f.length, 1); assert.ok(f[0].below! < f[0].level);
 });
 test("a bar that touches both stop and target counts as stopped", () => {
   const bar = { d: "x", o: 100, h: 120, l: 80, c: 100, v: 1 };
