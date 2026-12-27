@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Bar, rsi, sma } from "../lib/engine/indicators";
-import { pivots, elliott } from "../lib/engine/elliott";
+import { pivots, elliott, wave12 } from "../lib/engine/elliott";
 import { demark } from "../lib/engine/demark";
 import { adjust } from "../lib/data";
 import { scan, follow, chartPatterns, DAILY, WEEKLY } from "../lib/engine/shapes";
@@ -41,6 +41,30 @@ test("counts obey wave rules", () => {
     assert.ok(v[2] > v[0]);
     if (v.length > 4) assert.ok(v[4] > v[1]);
   }
+});
+// Straight legs between the given prices, ten bars each.
+const legs = (...prices: number[]): Bar[] => prices.slice(1).flatMap((to, k) => Array.from({ length: 10 }, (_, j) => prices[k] + ((to - prices[k]) * (j + 1)) / 10))
+  .map((c, i) => ({ d: new Date(Date.UTC(2025, 0, 1) + i * 864e5).toISOString().slice(0, 10), o: c, h: c, l: c, c, v: 1 }));
+test("wave 2 is called done only after price turns from its end", () => {
+  const stage = (...p: number[]) => elliott(legs(150, 130, 115, 100, ...p), 0.12)[0]?.stage;
+  assert.equal(stage(140, 120), "wave 2 forming");
+  assert.equal(stage(140, 118, 135), "wave 3 possible");
+  assert.equal(stage(140, 118, 150), "wave 3 started");
+  assert.ok(!elliott(legs(150, 130, 115, 100, 140, 105, 125), 0.12).some(c => c.stage === "wave 3 possible")); // wave 2 gave back too much
+});
+test("a bounce inside a larger fall does not start a new count", () => {
+  // The shape that was once read as "waves 1-2 done down" from 339, although the fall began at 384.
+  const c = elliott(legs(279, 330, 384, 295, 339, 281, 320), 0.12);
+  assert.equal(c.length, 1); assert.equal(c[0].stage, "three-part move"); assert.equal(c[0].bias, "up");
+  assert.equal(c[0].points[0].p, 384); assert.equal(c[0].invalidation, 281);
+});
+test("every finished wave 1 and 2 appears on the stock page", () => {
+  let seen = 0;
+  for (let n = 250; n <= series.length; n += 7) {
+    const B = series.slice(0, n), w = wave12(B, 0.12); if (!w) continue;
+    seen++; assert.ok(elliott(B, 0.12).some(c => c.stage === (w.started == null ? "wave 3 possible" : "wave 3 started") && c.invalidation === w.q[2].p), `bar ${n}`);
+  }
+  assert.ok(seen > 10);
 });
 test("unadjusted 1:1 bonus is detected", () => {
   const b = series.slice(0, 50).map(x => ({ ...x }));

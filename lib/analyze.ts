@@ -1,7 +1,7 @@
 import { Bar, sma, ema, rsi, adx, cmf, trueRange, weekly } from "./engine/indicators";
 import { demark } from "./engine/demark";
 import { patternSignals, forming, rsiDivergence, Signal } from "./engine/patterns";
-import { elliott, wave3Signals, pivots } from "./engine/elliott";
+import { elliott, wave3Signals, pivots, DAILY_SWING, WEEKLY_SWING } from "./engine/elliott";
 import { chartPatterns, DAILY, WEEKLY } from "./engine/shapes";
 import { explainPattern, explainDemark, explainWaves, Frame } from "./explain";
 import { rsiStudy } from "./rsi-study";
@@ -46,7 +46,7 @@ function swingLevels(B: Bar[]) {
 export function analyze(h: History) {
   const B = h.bars;
   if (B.length < 60) throw new Error("Too little price history to analyse (under 60 days)");
-  const W = weekly(B), d = frame(B, 0.1), w = frame(W, 0.22);
+  const W = weekly(B), d = frame(B, DAILY_SWING), w = frame(W, WEEKLY_SWING);
   const price = B[B.length - 1].c, prev = B[B.length - 2].c;
   const above = (x: number) => Number.isFinite(x) && price > x;
   const score = [above(d.sma50), above(d.sma200), above(w.sma20), d.sma50 > d.sma200, d.macd > d.macdSignal].filter(Boolean).length;
@@ -75,13 +75,14 @@ export function analyze(h: History) {
     .sort((a, b) => b.n - a.n);
   const turnover = B.slice(-20).reduce((s, b) => s + b.c * b.v, 0) / Math.min(20, B.length);
 
-  const main = d.counts[0] ?? null, alt = d.counts[1] ?? null;
+  const main = d.counts[0] ?? null, alt = d.counts[1] ?? null, big = w.counts[0] ?? null;
+  const waveConflict = main && big && main.bias !== big.bias ? `The daily count points ${main.bias} but the weekly count points ${big.bias}, so treat both with caution.` : null;
   const f = (x: number) => "₹" + x.toFixed(x < 100 ? 2 : 0);
   const outlook = [
     `${state}. Price ${f(price)} is ${above(d.sma200) ? "above" : "below"} the 200-day average, daily RSI is ${d.rsi.toFixed(0)} and weekly RSI is ${Number.isFinite(w.rsi) ? w.rsi.toFixed(0) : "n/a"}.`,
     `Main scenario: a close above ${f(trigger)} opens ${f(t1)}, then ${f(t2)}.`,
     `Other scenario: a close below ${f(support)} cancels this view.`,
-    main ? `Daily Elliott reading: ${main.title.toLowerCase()}. ${main.note}` : "No Elliott count passes the rules on the daily chart right now.",
+    main ? `Daily Elliott reading: ${main.title[0].toLowerCase() + main.title.slice(1)}. ${main.note}` : "No clear Elliott count on the daily chart right now.",
   ];
   const warnings = [...h.adjustments];
   if (turnover < 2e7) warnings.push("Thinly traded (under ₹2 crore a day): signals are less reliable and exits can be hard.");
@@ -116,7 +117,7 @@ export function analyze(h: History) {
   });
   return {
     symbol: h.symbol, name: h.name, asOf: h.asOf, lastBar: B[B.length - 1].d, price, change: (price / prev - 1) * 100,
-    state, trigger, support, targets: [t1, t2], rr, outlook, warnings, mainCount: main, altCount: alt,
+    state, trigger, support, targets: [t1, t2], rr, outlook, warnings, mainCount: main, altCount: alt, waveConflict,
     daily: strip(d), weekly: strip(w), forming: forming(B), recent, history,
     charts: { daily: chart(B, d, 500), weekly: chart(W, w, 260) },
     views: { daily: view(B, d, "daily"), weekly: view(W, w, "weekly") },

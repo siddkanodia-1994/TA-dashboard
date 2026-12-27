@@ -83,16 +83,17 @@ export function explainWaves(counts: Count[], B: Bar[], tf: Frame): CountView[] 
     const up = c.bias === "up", to = up ? "above" : "below", done = up ? price > c.trigger : price < c.trigger, end = c.points[c.points.length - 1].i;
     const best = B.slice(end).reduce((x, b) => (up ? Math.max(x, b.h) : Math.min(x, b.l)), price);
     const target = (x: number) => `${f(x)} (${(up ? best >= x : best <= x) ? "already reached" : signed((x / price - 1) * 100)})`;
-    const wave3 = c.title.startsWith("Waves 1-2") && up;
+    const wave3 = up && (c.stage === "wave 3 possible" || c.stage === "wave 3 started");
+    const name = (label: string) => label === "0" ? "Start" : label.endsWith("?") ? `Wave ${label.slice(0, -1)} so far` : `Wave ${label}`;
     return {
-      heading: `${k === 0 ? "Preferred" : "Alternative"}: ${c.title}`,
+      heading: `${counts.length === 1 ? "Only count that fits" : k === 0 ? "Preferred" : "Alternative"}: ${c.title}`,
       sections: [
-        { title: "How it is counted", text: c.points.map(p => `${p.label === "0" ? "Start" : `Wave ${p.label}`} ${f(p.p)} (${day(B[p.i].d)})`).join(", ") + "." },
+        { title: "How it is counted", text: c.points.map(p => `${name(p.label)} ${f(p.p)} (${day(B[p.i].d)})`).join(", ") + "." },
         { title: "What it means", text: `This count points ${up ? "up" : "down"} from here. ${c.note}` },
         { title: "What confirms it", text: done ? `Price is already ${to} the confirmation level of ${f(c.trigger)}.` : `A close ${to} ${f(c.trigger)} (${signed((c.trigger / price - 1) * 100)}).` },
         { title: "Targets", text: `${target(c.targets[0])}, then ${target(c.targets[1])}.` },
         { title: "What cancels it", text: `A move ${up ? "below" : "above"} ${f(c.invalidation)} (${signed((c.invalidation / price - 1) * 100)}).` },
-        { title: "Past record", text: wave3 ? `${tf === "weekly" ? WEEKLY_UNTESTED + " " : ""}${buyText("Elliott wave 3 entry", "Buying the break above wave 1")}` : "Not tested. Only the wave 3 entry has a measured record." },
+        { title: "Past record", text: wave3 ? `${tf === "weekly" ? WEEKLY_UNTESTED + " " : ""}${buyText("Elliott wave 3 entry", "Buying the break above wave 1")} That test did not require wave 1 to start at a major low.` : "Not tested. Only an upward wave 3 entry has a measured record." },
       ],
     };
   });

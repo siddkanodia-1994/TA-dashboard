@@ -90,9 +90,10 @@ export default function Page() {
           <section className="card">
             {view === "waves" && <>
               <h2>Elliott wave ({tf})</h2>
-              {data.views[tf].waves.length === 0 && <p>No count passes the rules right now.</p>}
+              {data.views[tf].waves.length === 0 && <p>No clear count right now. The recent swings do not pass the wave rules, so none is drawn.</p>}
               {data.views[tf].waves.map(c => <div key={c.heading}><h3>{c.heading}</h3><Sections items={c.sections} /></div>)}
-              <div className="mute">Automated counts are one interpretation. Analysts often disagree.</div>
+              {data.waveConflict && <p className="warn">{data.waveConflict}</p>}
+              <div className="mute">A wave is called done only after price has turned {tf === "daily" ? "12" : "22"}% from its end. Automated counts are one interpretation. Analysts often disagree.</div>
             </>}
             {view === "demark" && <><h2>DeMark ({tf})</h2><Sections items={data.views[tf].demark} /></>}
             {view === "patterns" && <>
