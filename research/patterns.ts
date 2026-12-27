@@ -1,6 +1,6 @@
 // Backtests the chart patterns with the dashboard's own code and writes them to "patterns" in lib/record.json:
 // "records" for daily charts (60 days after the breakout) and "weekly" for weekly charts (26 weeks).
-// Usage: npx tsx research/patterns.ts <folder of Yahoo files from download.py>
+// Usage: npx tsx research/patterns.ts <folder of Yahoo files from universe.py>
 import { scan, follow, DAILY, WEEKLY, STRONG } from "../lib/engine/shapes";
 import { simulate } from "../lib/analyze";
 import { stocks, study, save, mean, round, share, FRAMES } from "./common";
