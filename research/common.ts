@@ -69,3 +69,5 @@ export function save(key: string, value: unknown) {
   const record = JSON.parse(fs.readFileSync(RECORD, "utf8")); record[key] = value;
   fs.writeFileSync(RECORD, JSON.stringify(record, null, 1) + "\n");
 }
+/** A section of record.json as it is now, for scripts that write one timeframe at a time. */
+export const recorded = (key: string) => JSON.parse(fs.readFileSync(RECORD, "utf8"))[key] ?? {};

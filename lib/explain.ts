@@ -16,6 +16,8 @@ export const signed = (x: number, d = 1) => `${x > 0 ? "+" : ""}${x.toFixed(d)}%
 export const day = (d: string) => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 export const span = (tf: Frame) => (tf === "daily" ? "day" : "week");
 const buyRecord = record.buy as Record<string, { n: number; win: number; avg: number } | undefined>;
+type FormingRecord = { n: number; broke: number; random: number };
+type SlippedRecord = { n: number; hit1: number; random: number };
 type PatternRecord = { n: number; hit1: number; hit2: number; randomHit1: number; randomHit2: number };
 const patternRecord = { daily: record.patterns.records, weekly: record.patterns.weekly } as Record<Frame, Record<string, PatternRecord | undefined>>;
 /** How long the backtests followed a signal on each timeframe. */
@@ -42,9 +44,12 @@ const MEANING: Record<string, string> = {
   "Broadening pattern": "Highs get higher and lows get lower, so the range keeps widening. Neither side is in control, and swings can be violent.",
   "Descending triangle": "Buyers keep appearing at one price while sellers accept less on every bounce. If the buyers run out, price can fall quickly.",
 };
-export function explainPattern(p: Found, B: Bar[], tf: Frame): Section[] {
+/** `way`: support or resistance zones between the breakout level and target 2, nearest first. `rivals`: confirmed patterns that point the other way. */
+export function explainPattern(p: Found, B: Bar[], tf: Frame, way: { band: string; near: number }[] = [], rivals: string[] = []): Section[] {
   const price = B[B.length - 1].c, up = p.side === "up", away = (x: number) => signed((x / price - 1) * 100), v20 = sma(B.map(b => b.v), 20);
   const beyond = up ? "above" : "below", against = up ? "below" : "above", confirmed = p.stage === "confirmed", s = span(tf);
+  const w = (record.stages[tf].forming as Record<string, FormingRecord | undefined>)[p.name], slip = (record.stages[tf].slipped as Record<"up" | "down", SlippedRecord>)[p.side], age = B.length - 1 - p.at, tested = tf === "daily" ? 60 : 26;
+  const ratio = (t: number) => (Math.abs(t - p.level) / Math.abs(p.level - p.stop)).toFixed(1), broke = up ? "break out" : "break down";
   const sloped = Math.abs(p.line.slope) > 0 ? ` The line is sloped, so the level moves a little each ${s}.` : "";
   const r = patternRecord[tf][p.name], edge = r ? r.hit1 - r.randomHit1 : 0;
   // A gap smaller than two standard errors, or 4 points, is treated as noise.
@@ -53,14 +58,15 @@ export function explainPattern(p: Found, B: Bar[], tf: Frame): Section[] {
     { title: "What it means", text: MEANING[p.name.replace(BREAKDOWN, "")] },
     { title: "Why it qualifies here", text: `Since ${day(B[p.start].d)}, ${p.facts.join(", and ")}.` },
     { title: "Status", text: confirmed
-      ? `Confirmed. Price closed ${beyond} ${f(p.level)} on ${tf === "daily" ? "" : "the week of "}${day(B[p.at].d)} and is now ${f(price)}.${(up ? price < p.level : price > p.level) ? ` It has slipped back ${against} the ${up ? "breakout" : "breakdown"} level, which weakens the signal.` : ""}${p.hit1 ? " Target 1 has already been reached." : ""}`
-      : `Still forming. It is confirmed only by a close ${beyond} ${f(p.level)}, which is ${away(p.level)} from the current price.${sloped}${(up ? price > p.level : price < p.level) ? ` Price is ${beyond} it now, but the ${s} has not finished.` : ""}${p.below != null ? ` It can also break the other way: a close below ${f(p.below)} (${away(p.below)}) would be a breakdown.` : ""}` },
+      ? `Confirmed. Price closed ${beyond} ${f(p.level)} on ${tf === "daily" ? "" : "the week of "}${day(B[p.at].d)} and is now ${f(price)}.${(up ? price < p.level : price > p.level) ? ` It has slipped back ${against} the ${up ? "breakout" : "breakdown"} level. In past cases that did so, ${slip.hit1}% still reached target 1 before the stop, against ${slip.random}% from random days with the same distances.` : ""}${p.hit1 ? " Target 1 has already been reached." : ""}${age > tested ? ` The ${up ? "breakout" : "breakdown"} is ${age} ${s}s old, and the record below followed only ${tested}, so give it less weight.` : ""}${rivals.length ? ` Another confirmed pattern points the other way (${rivals.join(", ")}), so the chart is giving mixed signals.` : ""}`
+      : `Still forming. It is confirmed only by a close ${beyond} ${f(p.level)}, which is ${away(p.level)} from the current price.${sloped}${(up ? price > p.level : price < p.level) ? ` Price is ${beyond} it now, but the ${s} has not finished.` : ""}${p.below != null ? ` It can also break the other way: a close below ${f(p.below)} (${away(p.below)}) would be a breakdown.` : ""}${w && w.n >= FEW ? ` Of ${w.n.toLocaleString("en-IN")} seen at this stage, ${w.broke}% went on to ${broke} within ${FOLLOWED[tf]} before hitting the stop. Random days with the same distances managed ${w.random}%.` : ""}` },
     { title: "Volume", text: confirmed ? `The ${up ? "breakout" : "breakdown"} came on ${p.volume.toFixed(1)} times the 20-${s} average volume, which is ${p.volume >= STRONG ? "strong" : "light"} (strong means at least ${STRONG} times).${up ? " In tests, light and strong breakouts both did about as well as chance, so light volume does not cancel the pattern." : ""}`
       : `Strong volume means at least ${STRONG} times the 20-${s} average. A break on lighter volume still counts and is labelled as light.` },
-    { title: confirmed ? "Targets" : "Targets if it breaks out", text: `Target 1 is ${f(p.targets[0])} (${away(p.targets[0])}) and target 2 is ${f(p.targets[1])} (${away(p.targets[1])}). ${p.name === "Flag / pennant" ? "The pole" : "The pattern"} is ${f(p.height)} tall. Target 2 is that full height measured from the breakout and target 1 is 62% of it.` },
+    { title: confirmed ? "Targets" : `Targets if it breaks ${up ? "out" : "down"}`, text: `Target 1 is ${f(p.targets[0])} (${away(p.targets[0])}) and target 2 is ${f(p.targets[1])} (${away(p.targets[1])}). ${p.name === "Flag / pennant" || p.name === "Bear flag / pennant" ? "The pole" : "The pattern"} is ${f(p.height)} tall. Target 2 is that full height measured from the ${up ? "breakout" : "breakdown"} and target 1 is 62% of it. From the ${up ? "breakout" : "breakdown"} level, the reward is ${ratio(p.targets[0])} and ${ratio(p.targets[1])} times the risk to the stop.` },
+    { title: up ? "Resistance on the way" : "Support on the way", text: way.length ? `${way.slice(0, 3).map(z => `${z.band} (${away(z.near)})`).join(", then ")}.${p.hit1 ? "" : (up ? way[0].near < p.targets[0] : way[0].near > p.targets[0]) ? " The first one comes before target 1, so price may pause there." : " The first one comes after target 1."}` : `No ${up ? "resistance" : "support"} zone lies ahead before target 2.` },
     { title: "What cancels it", text: `A move ${against} ${f(p.stop)} (${away(p.stop)}).` },
     { title: "Past record", text: (!r ? "Too few past cases to test." :
-      `${r.n < FEW ? "Few cases, so read this loosely. " : ""}In ${r.n.toLocaleString("en-IN")} past cases on ${tf} charts, ${r.hit1}% reached target 1 and ${r.hit2}% reached target 2 within ${FOLLOWED[tf]}, before the stop. Random days with the same distances managed ${r.randomHit1}% and ${r.randomHit2}%, so this pattern has done ${edge > noise ? "somewhat better than" : edge < -noise ? "worse than" : "about the same as"} chance.`) },
+      `${r.n < FEW ? "Few cases, so read this loosely. " : ""}In ${r.n.toLocaleString("en-IN")} past ${up ? "breakouts" : "breakdowns"} on ${tf} charts, ${r.hit1}% reached target 1 and ${r.hit2}% reached target 2 within ${FOLLOWED[tf]}, before the stop. Random days with the same distances managed ${r.randomHit1}% and ${r.randomHit2}%, so this pattern has done ${edge > noise ? "somewhat better than" : edge < -noise ? "worse than" : "about the same as"} chance.`) },
   ];
 }
 function buyText(name: string, label: string) {

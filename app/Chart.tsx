@@ -2,11 +2,12 @@
 import { useEffect, useRef } from "react";
 import { createChart, createSeriesMarkers, CandlestickSeries, LineSeries, LineStyle } from "lightweight-charts";
 import { DemarkMarks } from "./demark-marks";
-import type { Analysis, BigChart, DemarkLevels, PatternView, RsiView } from "@/lib/analyze";
+import { ZoneBands } from "./zone-bands";
+import type { Analysis, BigChart, DemarkLevels, PatternView, RsiView, ZonesView } from "@/lib/analyze";
 
 export type View = "waves" | "demark" | "patterns" | "rsi";
-type Props = { data: Analysis["charts"]["daily"]; view: View; /** The DeMark signal whose levels are drawn. */ plan: DemarkLevels; pattern: PatternView | null; divergence: RsiView["list"][number] | null; trendline: RsiView["trendline"]; /** Bars covered by the Elliott count, or 0. */ waveBars: number; /** The bigger count, when it is the one shown. */ big: BigChart; levels: { price: number; label: string; color: string }[] };
-export default function Chart({ data, view, plan, pattern, divergence, trendline, waveBars, big, levels }: Props) {
+type Props = { data: Analysis["charts"]["daily"]; view: View; /** The DeMark signal whose levels are drawn. */ plan: DemarkLevels; pattern: PatternView | null; /** Support and resistance to shade in the Patterns view. */ zones: ZonesView["list"]; divergence: RsiView["list"][number] | null; trendline: RsiView["trendline"]; /** Bars covered by the Elliott count, or 0. */ waveBars: number; /** The bigger count, when it is the one shown. */ big: BigChart; levels: { price: number; label: string; color: string }[] };
+export default function Chart({ data, view, plan, pattern, zones, divergence, trendline, waveBars, big, levels }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!ref.current) return;
@@ -73,6 +74,11 @@ export default function Chart({ data, view, plan, pattern, divergence, trendline
       createSeriesMarkers(candles, marks.sort((a, b) => a.time.localeCompare(b.time)));
       keep([drawn.trigger, drawn.stop, ...drawn.targets]);
     }
+    const last = data.bars[data.bars.length - 1].close, near = zones.filter(z => Math.abs(z.away) < 12).flatMap(z => [z.lo, z.hi]);
+    if (view === "patterns" && zones.length) {
+      candles.attachPrimitive(new ZoneBands(zones, data.bars[data.bars.length - 1].time, narrow));
+      if (!pattern) keep([last, ...near]);
+    }
     if (view === "patterns" && pattern) {
       const color = pattern.side === "up" ? "#137a43" : "#b3261e", from = data.bars[0].time;
       pattern.outline.forEach(l => line(l.filter(p => p.time >= from), color, 3));
@@ -82,7 +88,7 @@ export default function Chart({ data, view, plan, pattern, divergence, trendline
       keep([pattern.level, pattern.stop, ...pattern.targets]);
       createSeriesMarkers(candles, marks.filter(m => m.time >= from).sort((a, b) => a.time.localeCompare(b.time)));
     }
-    levels.forEach(l => candles.createPriceLine({ price: l.price, color: l.color, lineStyle: LineStyle.Dashed, lineWidth: view === "demark" ? 2 : 1, title: view === "demark" && narrow ? l.label.split(/[:(+-]/)[0].trim() : l.label }));
+    levels.forEach(l => candles.createPriceLine({ price: l.price, color: l.color, lineStyle: LineStyle.Dashed, lineWidth: view === "demark" ? 2 : 1, title: (view === "demark" || view === "patterns") && narrow ? l.label.split(/[:(+-]/)[0].trim() : l.label }));
     line(data.rsi, "#444", 1, 1);
     const r = chart.addSeries(LineSeries, { color: "transparent", priceLineVisible: false, lastValueVisible: false }, 1);
     r.setData(data.rsi);
@@ -108,8 +114,14 @@ export default function Chart({ data, view, plan, pattern, divergence, trendline
       // Scrolling the page over the chart used to zoom it out until the 1 to 8 vanished. Zoom is now on the date axis only, and stops while they still fit.
       chart.applyOptions({ handleScale: { mouseWheel: false }, timeScale: { minBarSpacing: 5 } });
       chart.timeScale().setVisibleLogicalRange({ from: n - shown, to: n + gap });
-    } else chart.timeScale().setVisibleLogicalRange({ from: n - Math.max(160, view === "patterns" && pattern ? pattern.bars + 20 : 0, drawn ? drawn.bars + 20 : 0, view === "waves" ? Math.min(waveBars + 15, n) : 0), to: n + ((view === "patterns" && pattern) || (view === "waves" && waveBars > 0) || (drawn && levels.length) ? room : 5) });
+    } else {
+      if (view === "patterns") chart.applyOptions({ handleScale: { mouseWheel: false } });
+      const phone = view === "patterns" && narrow, shown = Math.max(phone ? 80 : 160, view === "patterns" ? Math.max(pattern ? pattern.bars + 20 : 0, zones.length && !phone ? 250 : 0) : 0, drawn ? drawn.bars + 20 : 0, view === "waves" ? Math.min(waveBars + 15, n) : 0);
+      // Zone names need their own space beside the level names.
+      const names = view === "patterns" && zones.length ? Math.min((narrow ? 30 : 90) + (pattern ? (narrow ? 60 : 125) : 0), wide * 0.45) : 0, after = Math.round((shown * names) / (wide - names));
+      chart.timeScale().setVisibleLogicalRange({ from: n - shown, to: n + Math.max(after, (view === "patterns" && pattern) || (view === "waves" && waveBars > 0) || (drawn && levels.length) ? (phone ? 0 : room) : 5) });
+    }
     return () => chart.remove();
-  }, [data, view, plan, pattern, divergence, trendline, waveBars, big, levels]);
+  }, [data, view, plan, pattern, zones, divergence, trendline, waveBars, big, levels]);
   return <div ref={ref} style={{ height: view === "rsi" ? 600 : 520 }} />;
 }
