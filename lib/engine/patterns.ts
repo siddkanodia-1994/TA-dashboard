@@ -1,6 +1,5 @@
 import { Bar, sma, rsi, trueRange } from "./indicators";
 export type Signal = { name: string; i: number; stop: number | null; level?: number };
-export type Forming = { name: string; level: number; note: string };
 // Same rules as the backtest, so live signals and their measured record match.
 export function patternSignals(B: Bar[]): Signal[] {
   const n = B.length, O = B.map(b => b.o), H = B.map(b => b.h), L = B.map(b => b.l), C = B.map(b => b.c), V = B.map(b => b.v);
@@ -73,18 +72,5 @@ export function cupShape(H: number[], L: number[], i: number, W: number, hl = 10
   if (!(rim.p >= left.p * 0.95 && rim.p <= left.p * 1.05 && 1 - handle.p / rim.p >= 0.03 && 1 - handle.p / rim.p <= 0.12)) return null;
   if (seg.filter(x => x < bot + (left.p - bot) * 0.33).length < seg.length * 0.15) return null;
   return { left, bottom, rim, handle };
-}
-/** Patterns that are built but have not broken out yet. */
-export function forming(B: Bar[]): Forming[] {
-  const i = B.length, H = B.map(b => b.h), L = B.map(b => b.l), C = B.map(b => b.c), out: Forming[] = [];
-  if (i < 210) return out;
-  const t = triangleShape(H, L, i);
-  if (t && C[i - 1] <= t.top)
-    out.push({ name: "Ascending triangle", level: t.top, note: "Flat top with rising lows; breakout needs a close above the level on high volume" });
-  for (const W of [60, 90, 130]) {
-    const cup = cupShape(H, L, i, W);
-    if (cup && C[i - 1] <= cup.rim.p) { out.push({ name: "Cup and handle", level: cup.rim.p, note: "Handle in progress; breakout needs a close above the rim on high volume" }); break; }
-  }
-  return out;
 }
 export { rsiDivergence } from "./rsi"; // the Indicators row uses the same rules as the RSI view

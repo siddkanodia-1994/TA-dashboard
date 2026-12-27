@@ -1,6 +1,6 @@
 import { Bar, sma, ema, rsi, adx, cmf, atrSeries, weekly } from "./engine/indicators";
 import { demark } from "./engine/demark";
-import { patternSignals, forming, rsiDivergence, Signal } from "./engine/patterns";
+import { patternSignals, rsiDivergence, Signal } from "./engine/patterns";
 import { readWaves, wave3Signals, pivots, DAILY_SWING, DAILY_FINE, WEEKLY_SWING, WEEKLY_FINE } from "./engine/elliott";
 import { dailyReading, Nested } from "./engine/nesting";
 import { BIG_WINDOW, Big } from "./engine/bigpicture";
@@ -140,12 +140,13 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
     sma20: x.sma20, sma50: x.sma50, sma200: x.sma200, divergence: x.divergence, counts: x.counts,
     demark: { buySetup: x.demark.buySetup, sellSetup: x.demark.sellSetup, countdown: x.demark.countdown, support: x.demark.tdstSupport, resistance: x.demark.tdstResistance },
   });
+  const views = { daily: view(B, d, "daily"), weekly: view(W, w, "weekly") };
   return {
     symbol: h.symbol, name: h.name, asOf: h.asOf, lastBar: B[B.length - 1].d, price, change: (price / prev - 1) * 100,
     state, trigger, support, targets: [t1, t2], rr, rr2, outlook, warnings, mainCount: main, altCount: alt, waveConflict,
-    daily: strip(d), weekly: strip(w), panel: indicatorPanel(B, W, h.asOf, index, now), forming: forming(B), recent, history,
+    daily: strip(d), weekly: strip(w), panel: indicatorPanel(B, W, h.asOf, index, now), forming: views.daily.patterns.filter(p => p.stage === "forming").map(p => ({ name: p.name, level: p.level, note: `Confirmed only by a close ${p.side === "up" ? "above" : "below"} this level.` })), recent, history,
     charts: { daily: chart(B, d, BIG_WINDOW.daily), weekly: chart(W, w, BIG_WINDOW.weekly) },
-    views: { daily: view(B, d, "daily"), weekly: view(W, w, "weekly") },
+    views,
   };
 }
 export type Analysis = ReturnType<typeof analyze>;
