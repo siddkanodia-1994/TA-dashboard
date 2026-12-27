@@ -26,14 +26,14 @@ export function zoneStudy(B: Bar[], tf: Frame, done = B.length) {
   const scale = tf === "daily" ? DAILY_ZONES : WEEKLY_ZONES, F = B.slice(0, done), n = B.length, price = B[n - 1].c, s = span(tf), rec = REC[tf];
   // Zones and events use finished bars only. Where price stands among them uses the latest price.
   const all = zones(F, scale), many = all.filter(z => z.touches.length > 1), window = B.slice(-scale.window), top = Math.max(...window.map(b => b.h)), low = Math.min(...window.map(b => b.l));
-  const on = (i: number) => `${tf === "daily" ? "" : "week of "}${day(B[i].d)}`, atr = atrSeries(F)[done - 1], length = tf === "daily" ? `${window.length} trading days` : `${window.length} weeks`;
+  const on = (i: number) => `${tf === "daily" ? "on " : "in the week of "}${day(B[i].d)}`, atr = atrSeries(F)[done - 1], length = tf === "daily" ? `${window.length} trading days` : `${window.length} weeks`;
   const above = (a: Zone[]) => a.filter(z => z.lo > price), below = (a: Zone[]) => a.filter(z => z.hi < price).reverse();
   // With fewer than two zones on a side, the nearest single swings fill the gap, because they are the only other references.
   const pickSide = (side: (a: Zone[]) => Zone[]) => { const z = side(many).slice(0, SHOWN), one = side(all).filter(x => x.touches.length === 1).slice(0, Math.max(0, 2 - z.length)); return side([...z, ...one].sort((a, b) => a.lo - b.lo)); };
   const view = (z: Zone): ZoneView => {
     const role = z.lo > price ? "resistance" : z.hi < price ? "support" : "at price", away = role === "at price" ? 0 : ((role === "support" ? z.hi : z.lo) / price - 1) * 100, last = z.touches[z.touches.length - 1], k = z.touches.length;
     return { lo: z.lo, hi: z.hi, role, away, touches: z.touches.map(t => ({ time: B[t.i].d, value: t.p })),
-      text: `${k === 1 ? `a single swing ${last.t === "H" ? "high" : "low"} on` : `turned ${k} times, last on`} ${on(last.i)}${flipped(z) ? "; has been both support and resistance" : ""}` };
+      text: `${k === 1 ? `a single swing ${last.t === "H" ? "high" : "low"}` : `turned ${k} times, last`} ${on(last.i)}${flipped(z) ? "; has been both support and resistance" : ""}` };
   };
   const up = pickSide(above), down = pickSide(below), inside = many.filter(z => z.lo <= price && z.hi >= price);
   const list: ZoneView[] = [...up.slice().reverse(), ...inside, ...down].map(view), r = up[0], d = down[0], sections: Section[] = [];
@@ -58,8 +58,8 @@ export function zoneStudy(B: Bar[], tf: Frame, done = B.length) {
   sections.push({ title: "Past record", text: `A zone held if price reached it and then moved two normal ${s}s' ranges away before closing beyond it, within ${FOLLOWED[tf]}. ${line("support")} ${line("resistance")} More touches did not make a zone more reliable once distance was allowed for. Use the zones to plan entries, stops and targets, not as a reason to expect a turn.` });
   return { list, sections, action, events, trend, side: st && !st.broken ? st.state : "mixed" };
 }
-/** Zones between a pattern's breakout level and its second target, nearest first. */
+/** Zones still ahead of price between a pattern's breakout level and its second target, nearest first. */
 export function inTheWay(list: ZoneView[], side: "up" | "down", level: number, target: number): ZoneView[] {
   const up = side === "up", near = (z: ZoneView) => (up ? z.lo : z.hi);
-  return list.filter(z => z.touches.length > 1 && (up ? near(z) > level * 1.005 && near(z) < target : near(z) < level * 0.995 && near(z) > target)).sort((a, b) => Math.abs(near(a) - level) - Math.abs(near(b) - level));
+  return list.filter(z => z.touches.length > 1 && z.role === (up ? "resistance" : "support") && (up ? near(z) > level * 1.005 && near(z) < target : near(z) < level * 0.995 && near(z) > target)).sort((a, b) => Math.abs(near(a) - level) - Math.abs(near(b) - level));
 }

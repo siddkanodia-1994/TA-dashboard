@@ -90,7 +90,7 @@ export default function Page() {
             <Sections items={zones.action} />
             <h3>At the zones, last 20 {tf === "daily" ? "trading days" : "weeks"}</h3>
             {zones.events.length === 0 ? <p>Price has not tested or broken a zone.</p> :
-              <table><thead><tr><th>What happened</th><th>Date</th><th>Followed through</th></tr></thead><tbody>
+              <table><thead><tr><th>What happened</th><th>{tf === "daily" ? "Date" : "Week of"}</th><th>Followed through</th></tr></thead><tbody>
                 {zones.events.map(e => <tr key={e.name + e.date + e.text}><td><b className={e.side === "up" ? "up" : "dn"}>{e.name}</b><div>{e.text}</div></td><td style={{ whiteSpace: "nowrap" }}>{day(e.date)}</td><td>{e.record}</td></tr>)}
               </tbody></table>}
             <div className="mute">&ldquo;Followed through&rdquo; is how often price then went two normal {tf === "daily" ? "days'" : "weeks'"} ranges the expected way before going that far the other way. Zones are worked out afresh each {tf === "daily" ? "day" : "week"}, so an event can name slightly different prices from the zones listed now.</div>

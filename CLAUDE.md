@@ -50,6 +50,16 @@
 - Any volume confirms a breakout. Under 1.5 times the average is labelled light. Do not bring the volume rule back: it hid 41% of daily breakouts, and light ones did about as well. The signals in patterns.ts still need volume, because they must match research/backtest.py.
 - Cups and rounding bottoms cover 7 to 65 weeks. Flags exist on daily charts only, because they last under three weeks.
 - lib/record.json "patterns" (records = daily, weekly) is written by research/patterns.ts. Rerun it when a rule in shapes.ts or patterns.ts changes. Finding: targets were reached about as often as from random days, so always show the record beside the targets.
+- Order in the list: clear shapes first, with points off for a breakout level over 5% away, an old breakout, or price back on the wrong side of the breakout level (`back`, shown as "slipped back"). A forming pattern over 20% (weekly 32%) from its breakout level is not listed.
+- Broadening patterns must start at least 15% as wide as they end, and their lines are followed only until the gap is 1.35 times that at the last turn. Before (27 Dec), half of those listed opened almost from a point, and breakout levels ran up to 62% from price.
+- lib/record.json "stages" is written by research/stages.ts: how often a forming pattern breaks out before its stop, and what follows a breakout that slips back. Both are about the same as chance. Rerun it with research/patterns.ts.
+
+## Support, resistance and price action (Patterns view)
+- lib/engine/zones.ts: a zone is a band no wider than one ATR (daily 1.2-4%, weekly 2-6%) with two or more swing turns (6% daily over 500 days, 10% weekly over 260 weeks), and zones sit at least 1.5 widths apart. Its role depends only on where price is. `zoneEvents()` lists breaks, failed breaks, retests and turns, comparing each bar with the zones known the evening before. `structure()` is the order of the last two highs and lows.
+- lib/zone-study.ts writes the text; app/zone-bands.ts shades the zones, and a checkbox hides them. A pattern's text lists the zones on the way to target 2.
+- lib/record.json "zones" is written by research/zones.ts. Rerun it when a rule in zones.ts changes. Finding: zones held as often as levels placed at random the same distance away (daily support 38% against 38%, resistance 38% against 39%), more touches did not help, and no event beat random days by more than about 2 points. So zones carry no strength rating, and the record is always shown.
+- No candlestick patterns here: the owner left them out on 27 Dec.
+- These zones differ from the summary card's support and confirmation, which are single swings (levels.ts).
 
 ## Unfinished bars and demergers
 - An unfinished day or week (`done` in lib/analyze.ts) can hit a stop or target but cannot confirm a pattern or a divergence. Signals on it carry `provisional`.
@@ -72,7 +82,7 @@
 ## State (27 Dec 2026)
 - Version 1 is deployed on Vercel (project `ta-dashboard`); pushes to `main` deploy to production.
 - Prices come from Yahoo. BSE listings with under 250 days fall back to the NSE listing of the same company.
-- `npm test` (56 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
+- `npm test` (62 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
 - The log covers stocks someone opens, not the whole market, so its score is not a fair sample until the screener (step 3) logs every stock. Bars logged before 16:00 IST are marked provisional.
 - The owner wants colleagues-only access. First confirm that `APP_PASSWORD` is set in Vercel and that this repository is private.
 
