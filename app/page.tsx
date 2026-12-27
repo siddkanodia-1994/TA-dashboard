@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Chart, { View } from "./Chart";
 import Indicators, { Glance } from "./Indicators";
+import Wave3 from "./Wave3";
 import { TABS, Tab, toTab } from "./tabs";
 import record from "@/lib/record.json";
 import type { Analysis } from "@/lib/analyze";
@@ -38,7 +39,7 @@ export default function Page() {
     } catch (e) { setErr(e instanceof Error ? e.message : "Could not load"); }
     setBusy(false);
   }, []);
-  const pick = (s: string) => { setSymbol(s); setChosen(""); setChosenRsi(""); setQ(""); setHits([]); load(s); };
+  const pick = (s: string) => { setSymbol(s); setChosen(""); setChosenRsi(""); setQ(""); setHits([]); if (tab === "wave3") setTab("chart"); load(s); };
   const open = (t: Tab) => { setTab(t); window.scrollTo(0, 0); };
   useEffect(() => { const u = new URLSearchParams(location.search), s = u.get("s"); setTab(toTab(u.get("tab"))); if (s) { setSymbol(s); load(s); } }, [load]);
   useEffect(() => { if (!symbol) return; const t = setInterval(() => load(symbol, true), 15 * 60 * 1000); return () => clearInterval(t); }, [symbol, load]);
@@ -94,10 +95,11 @@ export default function Page() {
       <nav className="pagetabs" aria-label="Sections">
         {TABS.map(([id, label]) => <button key={id} type="button" aria-current={tab === id ? "page" : undefined} onClick={() => open(id)}>{label}</button>)}
       </nav>
-      {!symbol && <div className="card">Search for a stock above to see its {tab === "indicators" ? "indicators" : "chart, levels and signals"}.</div>}
-      {busy && <div className="card">Loading {symbol}…</div>}
-      {err && <div className="card dn">{err}</div>}
-      {data && x && <>
+      {tab === "wave3" && <Wave3 />}
+      {tab !== "wave3" && !symbol && <div className="card">Search for a stock above to see its {tab === "indicators" ? "indicators" : "chart, levels and signals"}.</div>}
+      {tab !== "wave3" && busy && <div className="card">Loading {symbol}…</div>}
+      {tab !== "wave3" && err && <div className="card dn">{err}</div>}
+      {tab !== "wave3" && data && x && <>
         <section className="card">
           <h1>{data.name} <span className="mute" style={{ fontSize: 14 }}>{data.symbol}</span></h1>
           <div><b style={{ fontSize: 20 }}>₹{f(data.price)}</b> <span className={data.change >= 0 ? "up" : "dn"}>{pct(data.change)}</span> <span className="mute">· last bar {data.lastBar} · feed time {new Date(data.asOf).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST</span></div>

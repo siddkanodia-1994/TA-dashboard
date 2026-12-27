@@ -13,7 +13,7 @@
 - Keep the no-look-ahead test passing. If a signal rule changes, rerun the backtest before showing its record.
 
 ## Page tabs
-- app/tabs.ts lists the page tabs (Chart, Indicators). app/page.tsx shows the search box and tab bar on every tab, and keeps `?s=` and `?tab=` in the address. To add a tab, add it to `TABS` and render it in page.tsx.
+- app/tabs.ts lists the page tabs (Chart, Indicators, Wave 3 stocks). app/page.tsx shows the search box and tab bar on every tab, and keeps `?s=` and `?tab=` in the address. To add a tab, add it to `TABS` and render it in page.tsx.
 
 ## Indicators section
 - It has its own tab. The Chart tab shows only the daily and weekly summary (`Glance`).
@@ -35,6 +35,15 @@
 - lib/engine/bigpicture.ts is the "Bigger picture", shown first: the highest and lowest price of the window (750 days or 520 weeks) give the move before and the origin, then wave (1) and wave (2) by extremes. Each leg is split into five waves only if the rules pass, otherwise three, and a three whose last leg is also a three is W-X-Y. If the largest move is a valid five and 23.6-78.6% has been given back, it is wave (1) itself (`trend`). A higher top after wave (1) followed by a fall below the first pullback is an expanded flat, so wave (1) ends at the first top. If the largest move is three legs with the third longer than the first, and the move since then stays out of the first leg, it is waves (1) to (3) with wave (4) forming (stages "wave 4" and "wave 5 possible"). Test cases to keep: the stocks analysed by hand in the chat "Suraksha Diagnostics stock analysis" (Suraksha, Bharat Bijlee, Nippon AMC, HDFC AMC, CleanMax, EPACK, Olectra, SPML, Digikore, Tips Music; on Tips daily the direction matches but wave (1) ends at 850 instead of 741). `hurdle` is the last swing of the move before that price has not passed. The Bharat Bijlee test holds the reference case. "Latest swings" is elliott.ts.
 - lib/engine/nesting.ts fits the daily count inside the weekly one: the weekly count is read first, and the daily count must contain the end of the weekly correction (wave (2) or (4)) and point the same way, unless that correction is still open. If the daily chart's own count fails this, one starting at the weekly turning point is used. It is never forced: five waves into that point, or no valid count, is shown as a conflict. Always get the daily count from `dailyReading()`, not from `bigPicture()` alone. In 2,338 past cases where the two methods differed, weekly-first reached confirmation 72% (chance 66%) against 52% (chance 58%).
 - lib/record.json "waves" is written by research/waves.ts (492 stocks). Rerun it when a rule changes. Finding: counts reach their confirmation level about as often as chance, so always show the record.
+
+## Wave 3 stocks tab
+- The owner's choices (27 Dec): all NSE and BSE stocks above ₹500 crore, one refresh a day after the close, 20 trading days on the list after wave 3 starts, rising and falling stocks in separate lists, and a default limit of ₹1,000 crore that the browser remembers. They approved the scheduled job and its table.
+- `COLUMNS` in app/Wave3.tsx defines every column. The Columns menu hides them, and the browser remembers it; `START_HIDDEN` lists those hidden at first. The owner wants this tab tidy: one row of controls, the past record in one line, and explanations under "How to read this list". "Target upside" is the average of the two targets against the price (`targetMove()`).
+- lib/wave3.ts: rules and filtering. The list opens on `dailyReading()` from lib/engine/nesting.ts, the same daily "Bigger picture" reading a stock's page shows first, with the weekly reading and whether the daily count fits inside it. `wave12()` at 12% and 8% are the other two views. app/Wave3.tsx draws the tab. If a wave rule changes, rerun research/wave3.ts.
+- Finding: falling counts reached their level less often than chance (67% against 71%), so the tab says so. Keep that line while it is true. Stocks outside the Nifty 500 were never tested.
+- lib/universe.json is written by research/universe.py: each company's market cap on a reference day, which `read()` moves by the price since. NSE and NSE SME stocks use NSE's daily market cap file, BSE-only stocks AMFI's half-year average. Rerun it every quarter, or new listings and share issues are missed, and update the AMFI file name every half year. About 50 BSE-only companies are skipped because Yahoo has too little history to size them.
+- lib/scan.ts is the daily scan, called at app/api/scan by the schedule in vercel.json (17:00 IST, weekdays, production only). It saves one row per day in `wave3_scans` and never changes it. It does nothing if the day is saved or the market is open, and saves nothing if over 10% of price requests fail. A preview runs the scan without saving. The middleware leaves this address open; set `CRON_SECRET` in Vercel to refuse other callers.
+- The tab shows the latest saved list, or lib/wave3.json (from research/wave3.ts) if there is none or it is newer.
 
 ## Chart patterns
 - lib/engine/shapes.ts: seventeen shapes with outline, stop and targets (62% and 100% of the measured move). Rectangles, symmetrical triangles and broadening patterns can break either way: the downside twin is named "... breakdown" and is shown once with the other while forming. lib/explain.ts: text for the panel that follows the chart toggle.
@@ -63,7 +72,7 @@
 ## State (27 Dec 2026)
 - Version 1 is deployed on Vercel (project `ta-dashboard`); pushes to `main` deploy to production.
 - Prices come from Yahoo. BSE listings with under 250 days fall back to the NSE listing of the same company.
-- `npm test` (50 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
+- `npm test` (55 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
 - The log covers stocks someone opens, not the whole market, so its score is not a fair sample until the screener (step 3) logs every stock. Bars logged before 16:00 IST are marked provisional.
 - The owner wants colleagues-only access. First confirm that `APP_PASSWORD` is set in Vercel and that this repository is private.
 

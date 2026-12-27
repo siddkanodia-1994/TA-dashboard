@@ -6,8 +6,9 @@ import { Bar, rsi, sma, atrSeries } from "../lib/engine/indicators";
 import { Pivot, pivots, elliott, wave12, splitsInto } from "../lib/engine/elliott";
 import { cardLevels, LEVEL_SWING } from "../lib/engine/levels";
 import { flatKind, triangleKind, diagonalKind, truncated, tripleThree, extended } from "../lib/engine/forms";
-import { nestDaily } from "../lib/engine/nesting";
+import { dailyReading, nestDaily } from "../lib/engine/nesting";
 import { bigPicture } from "../lib/engine/bigpicture";
+import { setups, pickRows, read, collect, targetMove, FRESH } from "../lib/wave3";
 import { demark, demarkPlan, followPlan, lastThirteen } from "../lib/engine/demark";
 import { adjust } from "../lib/data";
 import { scan, follow, chartPatterns, DAILY, WEEKLY, STRONG } from "../lib/engine/shapes";
@@ -441,4 +442,38 @@ test("regular bullish divergence goes from forming to confirmed to triggered, an
 test("bullish failure swing: oversold, bounce, higher RSI dip, then a break of the bounce high", () => {
   const r = [...Array(60).fill(50), 35, 25, 32, 40, 36, 34, 38, 41, 45];
   assert.deepEqual(rsiEvents(r).filter(e => e.name.includes("failure")), [{ name: "Bullish failure swing", side: "up", i: 67 }]);
+});
+test("wave 3 list: each setup matches the shared rules, and the market cap limit and stale breakouts are applied", () => {
+  let seen = 0; const dirs = new Set<string>();
+  for (const w of walks) for (let n = 260; n <= w.length; n += 7) {
+    const B = w.slice(0, n), price = B[n - 1].c;
+    for (const s of setups(B)) {
+      seen++;
+      const k = s.dir === "up" ? 1 : -1; dirs.add(s.dir);
+      assert.ok((s.breakout - s.stop) * k > 0 && (s.targets[1] - s.targets[0]) * k > 0 && s.back > 0);
+      if (s.early != null) assert.ok((s.early - price) * k > 0 && (s.breakout - s.early) * k > 0);
+      if (s.method === "big") { const b = dailyReading(B).daily.big!; assert.ok(b.dir === s.dir && b.stage.startsWith("wave 3") && s.stop === b.two!.p && s.breakout === b.confirm); }
+      if (s.days == null) { if (s.method !== "big") assert.equal(wave12(B, s.method === "swing12" ? 0.12 : 0.08)?.started, null); }
+      else assert.ok((price - s.breakout) * k > 0 && s.days <= FRESH && (B[n - 1 - s.days].c - s.breakout) * k > 0 && B[n - 1 - s.days].d === s.since);
+    }
+  }
+  assert.ok(seen > 0 && dirs.size === 2);
+  const setup = { method: "swing12" as const, dir: "up" as const, days: null, since: null, breakout: 110, stop: 90, targets: [120, 140] as [number, number], back: 50, early: null, five: null };
+  const row = (symbol: string, mcap: number, extra = {}) => ({ symbol, name: symbol, price: 100, bar: "2026-01-01", mcap, daily: null, weekly: null, fit: "unclear" as const, setups: [{ ...setup, ...extra }] });
+  const rows = [row("A", 999), row("B", 1000), row("C", 499), row("D", 5000, { days: 3 }), row("E", 5000, { method: "swing8" }), row("F", 5000, { dir: "down", breakout: 80 }), row("G", 5000, { dir: "down", breakout: 95 })];
+  const names = (cap: number, dir?: "up" | "down") => { const x = pickRows(rows, "swing12", cap, dir); return [x.about.map(r => r.symbol), x.started.map(r => r.symbol)]; };
+  assert.deepEqual(names(1000), [["B"], ["D"]]);
+  assert.deepEqual(names(0), [["A", "B"], ["D"]], "nothing below the size the scan covers");
+  assert.deepEqual(names(1000, "down"), [["G", "F"], []], "nearest first");
+  const move = (price: number, targets: [number, number]) => targetMove({ price, setup: { ...setup, targets } });
+  assert.ok(Math.abs(move(100, [120, 140])! - 30) < 1e-9 && Math.abs(move(100, [80, 60])! + 30) < 1e-9);
+  assert.equal(move(100, [70, 30]), null, "one target is too far below the price to show");
+});
+test("wave 3 list: market cap follows the price, and only stocks that traded on the list's day are included", () => {
+  const B = walks.flatMap(w => Array.from({ length: 40 }, (_, k) => w.slice(0, 900 + 15 * k))).find(x => setups(x).length)!, n = B.length;
+  const c = { symbol: "A.NS", name: "A", cap: 1000, on: B[n - 11].d }, got = read(c, B)!;
+  assert.ok(Math.abs(got.row!.mcap - 1000 * B[n - 1].c / B[n - 11].c) < 1e-9);
+  assert.equal(read(c, B.slice(0, 50)), null);
+  const list = collect([got, { last: got.last, row: null }, { last: "2031-01-01", row: { ...got.row!, symbol: "B.NS" } }]);
+  assert.deepEqual([list.asOf, list.scanned, list.rows.map(r => r.symbol)], [got.last, 2, ["A.NS"]]);
 });
