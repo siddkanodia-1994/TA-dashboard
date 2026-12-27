@@ -4,8 +4,6 @@ export type CountMark = { time: string; n: number; side: "buy" | "sell"; kind: "
 type Bar = { time: string; high: number; low: number };
 type Box = { x0: number; x1: number; y0: number; y1: number };
 const GREEN = "#137a43", RED = "#b3261e", BLUE = "#2456c7";
-/** Below this many pixels per bar the 1 to 8 cannot be read, so only the 9s and 13s are drawn. */
-const TIGHT = 4;
 
 /**
  * Draws the DeMark counts: buys under the bars, sells above them. The library's own markers are too small to read and
@@ -18,7 +16,7 @@ export class DemarkMarks implements ISeriesPrimitive<Time> {
   constructor(private marks: CountMark[], bars: Bar[], private trigger: { time: string; side: "buy" | "sell" } | null) {
     this.bars = new Map(bars.map(b => [b.time, b]));
     // Setup counts first, so they stay next to their bars and countdown counts move out.
-    this.marks = marks.filter(m => m.kind === "setup" || m.n >= 8).sort((a, b) => a.time.localeCompare(b.time) || (a.kind === "setup" ? 0 : 1) - (b.kind === "setup" ? 0 : 1));
+    this.marks = [...marks].sort((a, b) => a.time.localeCompare(b.time) || (a.kind === "setup" ? 0 : 1) - (b.kind === "setup" ? 0 : 1));
     this.views = [{ zOrder: () => "top", renderer: () => ({ draw: target => target.useMediaCoordinateSpace(({ context, mediaSize }) => this.draw(context, mediaSize.width)) }) }];
   }
   attached(p: SeriesAttachedParameter<Time>) { this.at = p; }
@@ -28,7 +26,7 @@ export class DemarkMarks implements ISeriesPrimitive<Time> {
   autoscaleInfo() { return { priceRange: null as any, margins: { above: 34, below: 34 } }; }
   private draw(c: CanvasRenderingContext2D, width: number) {
     if (!this.at) return;
-    const scale = this.at.chart.timeScale(), series = this.at.series, tight = scale.options().barSpacing < TIGHT;
+    const scale = this.at.chart.timeScale(), series = this.at.series;
     const taken: Record<"buy" | "sell", Box[]> = { buy: [], sell: [] };
     /** Centre of a w by h box beside the bar, clear of the boxes already placed on that side. */
     const place = (time: string, side: "buy" | "sell", w: number, h: number) => {
@@ -52,7 +50,7 @@ export class DemarkMarks implements ISeriesPrimitive<Time> {
         const r = m.n === 13 ? 11 : 10, p = place(m.time, m.side, 2 * r, 2 * r); if (!p) continue;
         c.beginPath(); c.arc(p.x, p.y, r, 0, 2 * Math.PI); c.fillStyle = color; c.fill();
         font(m.n === 13 ? 12 : 13); c.fillStyle = "#fff"; c.fillText(text, p.x, p.y + 0.5);
-      } else if (!tight) {
+      } else {
         font(m.kind === "setup" ? 13 : 11);
         const p = place(m.time, m.side, c.measureText(text).width + 1, 13); if (!p) continue;
         // A white edge keeps the number readable over averages and wicks.

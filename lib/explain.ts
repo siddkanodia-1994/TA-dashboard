@@ -82,7 +82,7 @@ export function noPlanText(d: DeMark, B: Bar[], tf: Frame, done = B.length): str
 export function planText(p: DeMarkPlan, B: Bar[], tf: Frame, done = B.length) {
   const buy = p.side === "buy", s = span(tf), on = (i: number) => `${tf === "daily" ? "" : "week of "}${day(B[i].d)}`;
   return {
-    heading: `${buy ? "Buy" : "Sell"} ${p.n}, ${on(p.i)}`,
+    heading: `${tf === "daily" ? "Daily" : "Weekly"} ${p.side} ${p.n}, ${on(p.i)}`,
     status: p.fired != null ? `Triggered ${tf === "daily" ? "on" : "in the"} ${on(p.fired)}.${slipped(p, B) ? ` Price has since slipped back ${buy ? "below" : "above"} the trigger, which weakens the signal.` : ""}` : `Waiting for a close ${buy ? "above" : "below"} ${f(p.trigger)}.${p.i >= done ? ` The ${p.n} is not final until the ${s} ends.` : ""}`,
   };
 }
