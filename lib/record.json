@@ -1,1114 +1,1114 @@
 {
  "asOf": "2026-12-26",
- "universe": "492 current Nifty 500 stocks, signals from late 2017",
+ "universe": "1,618 NSE and BSE stocks worth over ₹500 crore today, signals from late 2017",
  "buy": {
   "52-week high breakout on volume": {
-   "n": 4273,
-   "win": 52,
-   "avg": 4.3,
-   "r": 0.27,
-   "excess60": 1.1
+   "n": 11120,
+   "win": 50,
+   "avg": 4.6,
+   "r": 0.25,
+   "excess60": 1.2
   },
   "Elliott wave 3 entry": {
-   "n": 4060,
-   "win": 53,
-   "avg": 5.1,
-   "r": 0.27,
-   "excess60": 0.5
-  },
-  "Flag / pennant breakout": {
-   "n": 514,
-   "win": 47,
-   "avg": 3.5,
-   "r": 0.24,
-   "excess60": 1.3
-  },
-  "Cup and handle breakout": {
-   "n": 2364,
-   "win": 46,
-   "avg": 2.1,
-   "r": 0.17,
-   "excess60": 0
+   "n": 14136,
+   "win": 49,
+   "avg": 4.5,
+   "r": 0.23,
+   "excess60": -0.1
   },
   "Golden cross 50/200": {
-   "n": 2515,
-   "win": 49,
-   "avg": 3.3,
+   "n": 7355,
+   "win": 47,
+   "avg": 3.4,
    "r": 0.17,
-   "excess60": 0.2
+   "excess60": 0.4
   },
   "Ascending triangle breakout": {
-   "n": 1452,
+   "n": 2824,
    "win": 46,
-   "avg": 2,
-   "r": 0.15,
+   "avg": 2.3,
+   "r": 0.16,
    "excess60": -0.6
   },
-  "Random day (benchmark)": {
-   "n": 5897,
-   "win": 40,
-   "avg": 1.1,
-   "r": 0.07,
-   "excess60": 0.2
-  },
-  "Hammer": {
-   "n": 1833,
-   "win": 38,
-   "avg": 0.5,
-   "r": 0.06,
-   "excess60": -0.5
-  },
-  "RSI recovers above 30": {
-   "n": 8092,
-   "win": 38,
-   "avg": 0.7,
-   "r": 0.03,
+  "Cup and handle breakout": {
+   "n": 5392,
+   "win": 44,
+   "avg": 1.9,
+   "r": 0.15,
    "excess60": -0.7
   },
+  "Flag / pennant breakout": {
+   "n": 1685,
+   "win": 42,
+   "avg": 2.3,
+   "r": 0.15,
+   "excess60": 0.3
+  },
+  "Hammer": {
+   "n": 5927,
+   "win": 38,
+   "avg": 0.6,
+   "r": 0.08,
+   "excess60": 0.9
+  },
+  "RSI recovers above 30": {
+   "n": 25004,
+   "win": 38,
+   "avg": 0.9,
+   "r": 0.04,
+   "excess60": -1.0
+  },
+  "Random day (benchmark)": {
+   "n": 19359,
+   "win": 38,
+   "avg": 0.9,
+   "r": 0.03,
+   "excess60": 0.3
+  },
   "DeMark buy 13": {
-   "n": 3640,
-   "win": 35,
-   "avg": 0.3,
-   "r": -0.05,
+   "n": 12538,
+   "win": 34,
+   "avg": 0.1,
+   "r": -0.09,
    "excess60": -0.2
   },
   "DeMark buy 9": {
-   "n": 12113,
+   "n": 38679,
    "win": 33,
-   "avg": -0.2,
-   "r": -0.09,
+   "avg": -0.4,
+   "r": -0.11,
    "excess60": -0.4
   }
  },
  "warn": {
   "DeMark sell 9": {
-   "n": 12550,
-   "excess60": 0.4
+   "n": 32197,
+   "excess60": 0.5
   },
   "Death cross": {
-   "n": 2541,
+   "n": 7304,
    "excess60": -0.4
   },
   "Shooting star": {
-   "n": 3128,
-   "excess60": 0.6
+   "n": 9882,
+   "excess60": 0.0
   }
  },
  "patterns": {
-  "stocks": 492,
+  "stocks": 1618,
   "asOf": "2026-09-24",
   "records": {
    "Ascending triangle": {
-    "n": 2316,
+    "n": 4229,
     "side": "up",
-    "hit1": 54,
-    "hit2": 37,
-    "stopped": 46,
-    "randomHit1": 54,
-    "randomHit2": 37,
-    "excess": -0.8,
-    "se": 0.57,
+    "hit1": 58,
+    "hit2": 41,
+    "stopped": 44,
+    "randomHit1": 57,
+    "randomHit2": 40,
+    "excess": -0.6,
+    "se": 0.54,
     "win": 45,
-    "avg": 1.8,
-    "r": 0.14
+    "avg": 2.2,
+    "r": 0.17
    },
    "Bear flag / pennant": {
-    "n": 432,
+    "n": 1689,
     "side": "down",
-    "hit1": 19,
-    "hit2": 8,
-    "stopped": 73,
-    "randomHit1": 23,
-    "randomHit2": 8,
-    "excess": 0.5,
-    "se": 0.97
+    "hit1": 25,
+    "hit2": 10,
+    "stopped": 69,
+    "randomHit1": 26,
+    "randomHit2": 9,
+    "excess": -0.3,
+    "se": 0.71
    },
    "Broadening pattern": {
-    "n": 487,
+    "n": 1081,
     "side": "up",
-    "hit1": 62,
-    "hit2": 45,
-    "stopped": 15,
-    "randomHit1": 62,
-    "randomHit2": 41,
-    "excess": 1.1,
-    "se": 1.07,
-    "win": 57,
-    "avg": 5,
-    "r": 0.24
+    "hit1": 65,
+    "hit2": 49,
+    "stopped": 17,
+    "randomHit1": 64,
+    "randomHit2": 45,
+    "excess": 0.2,
+    "se": 0.81,
+    "win": 52,
+    "avg": 3.9,
+    "r": 0.18
    },
    "Broadening pattern breakdown": {
-    "n": 351,
+    "n": 930,
     "side": "down",
-    "hit1": 36,
-    "hit2": 18,
-    "stopped": 18,
-    "randomHit1": 35,
-    "randomHit2": 13,
-    "excess": -2.9,
-    "se": 0.95
+    "hit1": 42,
+    "hit2": 20,
+    "stopped": 20,
+    "randomHit1": 39,
+    "randomHit2": 16,
+    "excess": -3.1,
+    "se": 0.76
    },
    "Cup and handle": {
-    "n": 2486,
+    "n": 4912,
     "side": "up",
-    "hit1": 46,
-    "hit2": 30,
-    "stopped": 51,
-    "randomHit1": 48,
-    "randomHit2": 31,
-    "excess": -0.7,
-    "se": 0.46,
-    "win": 43,
-    "avg": 1.2,
-    "r": 0.1
-   },
-   "Descending triangle": {
-    "n": 516,
-    "side": "down",
-    "hit1": 43,
-    "hit2": 26,
-    "stopped": 57,
-    "randomHit1": 40,
-    "randomHit2": 23,
-    "excess": -1.6,
-    "se": 0.74
-   },
-   "Double bottom": {
-    "n": 2370,
-    "side": "up",
-    "hit1": 75,
-    "hit2": 59,
-    "stopped": 30,
-    "randomHit1": 74,
-    "randomHit2": 59,
-    "excess": -1.1,
-    "se": 0.5,
-    "win": 46,
-    "avg": 1.5,
-    "r": 0.11
-   },
-   "Double top": {
-    "n": 2201,
-    "side": "down",
-    "hit1": 63,
-    "hit2": 44,
-    "stopped": 37,
-    "randomHit1": 60,
-    "randomHit2": 40,
-    "excess": -0.9,
-    "se": 0.4
-   },
-   "Falling wedge": {
-    "n": 1429,
-    "side": "up",
-    "hit1": 46,
-    "hit2": 32,
-    "stopped": 60,
-    "randomHit1": 47,
+    "hit1": 50,
+    "hit2": 34,
+    "stopped": 52,
+    "randomHit1": 49,
     "randomHit2": 33,
     "excess": -1.2,
-    "se": 0.62,
-    "win": 38,
-    "avg": 0.4,
-    "r": 0.02
+    "se": 0.48,
+    "win": 42,
+    "avg": 1.3,
+    "r": 0.11
    },
-   "Flag / pennant": {
-    "n": 897,
-    "side": "up",
-    "hit1": 48,
-    "hit2": 32,
-    "stopped": 51,
-    "randomHit1": 47,
-    "randomHit2": 31,
-    "excess": 1,
-    "se": 1.14,
-    "win": 45,
-    "avg": 2.8,
-    "r": 0.19
-   },
-   "Head and shoulders": {
-    "n": 752,
+   "Descending triangle": {
+    "n": 1337,
     "side": "down",
-    "hit1": 45,
-    "hit2": 25,
-    "stopped": 56,
+    "hit1": 47,
+    "hit2": 29,
+    "stopped": 55,
     "randomHit1": 43,
     "randomHit2": 25,
+    "excess": -1.7,
+    "se": 0.54
+   },
+   "Double bottom": {
+    "n": 5801,
+    "side": "up",
+    "hit1": 77,
+    "hit2": 62,
+    "stopped": 30,
+    "randomHit1": 75,
+    "randomHit2": 61,
+    "excess": -1.1,
+    "se": 0.43,
+    "win": 43,
+    "avg": 1.5,
+    "r": 0.09
+   },
+   "Double top": {
+    "n": 5720,
+    "side": "down",
+    "hit1": 64,
+    "hit2": 45,
+    "stopped": 39,
+    "randomHit1": 62,
+    "randomHit2": 43,
+    "excess": -1,
+    "se": 0.3
+   },
+   "Falling wedge": {
+    "n": 3860,
+    "side": "up",
+    "hit1": 47,
+    "hit2": 33,
+    "stopped": 61,
+    "randomHit1": 47,
+    "randomHit2": 33,
+    "excess": -1.6,
+    "se": 0.46,
+    "win": 37,
+    "avg": 0.1,
+    "r": 0
+   },
+   "Flag / pennant": {
+    "n": 2690,
+    "side": "up",
+    "hit1": 50,
+    "hit2": 35,
+    "stopped": 52,
+    "randomHit1": 47,
+    "randomHit2": 31,
+    "excess": 1.9,
+    "se": 0.74,
+    "win": 42,
+    "avg": 2.4,
+    "r": 0.17
+   },
+   "Head and shoulders": {
+    "n": 1591,
+    "side": "down",
+    "hit1": 47,
+    "hit2": 26,
+    "stopped": 54,
+    "randomHit1": 45,
+    "randomHit2": 25,
     "excess": -1.3,
-    "se": 0.51
+    "se": 0.56
    },
    "Inverse head and shoulders": {
-    "n": 608,
+    "n": 1320,
     "side": "up",
-    "hit1": 56,
-    "hit2": 41,
+    "hit1": 61,
+    "hit2": 45,
     "stopped": 46,
-    "randomHit1": 57,
-    "randomHit2": 42,
-    "excess": -0.8,
-    "se": 0.78,
-    "win": 45,
-    "avg": 1.8,
+    "randomHit1": 59,
+    "randomHit2": 44,
+    "excess": -0.9,
+    "se": 0.67,
+    "win": 43,
+    "avg": 1.6,
     "r": 0.14
    },
    "Rectangle": {
-    "n": 565,
+    "n": 1176,
     "side": "up",
-    "hit1": 76,
-    "hit2": 61,
-    "stopped": 34,
-    "randomHit1": 76,
+    "hit1": 78,
+    "hit2": 65,
+    "stopped": 32,
+    "randomHit1": 77,
     "randomHit2": 64,
-    "excess": -0.9,
-    "se": 0.76,
+    "excess": -0.6,
+    "se": 0.78,
     "win": 43,
-    "avg": 1.3,
-    "r": 0.1
+    "avg": 1.8,
+    "r": 0.13
    },
    "Rectangle breakdown": {
-    "n": 599,
+    "n": 1313,
     "side": "down",
     "hit1": 70,
-    "hit2": 52,
-    "stopped": 37,
-    "randomHit1": 63,
-    "randomHit2": 46,
-    "excess": -0.5,
+    "hit2": 53,
+    "stopped": 38,
+    "randomHit1": 65,
+    "randomHit2": 49,
+    "excess": -1.2,
     "se": 0.64
    },
    "Rising wedge": {
-    "n": 1306,
+    "n": 2519,
     "side": "down",
-    "hit1": 42,
-    "hit2": 24,
-    "stopped": 66,
+    "hit1": 44,
+    "hit2": 25,
+    "stopped": 65,
     "randomHit1": 42,
-    "randomHit2": 25,
-    "excess": -1,
-    "se": 0.56
+    "randomHit2": 24,
+    "excess": -0.2,
+    "se": 0.58
    },
    "Rounding bottom": {
-    "n": 168,
+    "n": 404,
     "side": "up",
-    "hit1": 49,
-    "hit2": 32,
+    "hit1": 56,
+    "hit2": 35,
     "stopped": 27,
-    "randomHit1": 53,
-    "randomHit2": 34,
-    "excess": -1.9,
-    "se": 1.36,
-    "win": 49,
-    "avg": 3.4,
-    "r": 0.15
+    "randomHit1": 52,
+    "randomHit2": 33,
+    "excess": 3.2,
+    "se": 2.7,
+    "win": 48,
+    "avg": 4.6,
+    "r": 0.18
    },
    "Symmetrical triangle": {
-    "n": 738,
+    "n": 1700,
     "side": "up",
-    "hit1": 43,
-    "hit2": 27,
+    "hit1": 45,
+    "hit2": 30,
     "stopped": 58,
-    "randomHit1": 39,
-    "randomHit2": 25,
-    "excess": -0.2,
-    "se": 0.52,
-    "win": 43,
-    "avg": 1.4,
-    "r": 0.16
+    "randomHit1": 40,
+    "randomHit2": 26,
+    "excess": 0.2,
+    "se": 0.48,
+    "win": 42,
+    "avg": 1.5,
+    "r": 0.17
    },
    "Symmetrical triangle breakdown": {
-    "n": 681,
+    "n": 1880,
     "side": "down",
-    "hit1": 28,
-    "hit2": 12,
-    "stopped": 69,
-    "randomHit1": 29,
-    "randomHit2": 12,
-    "excess": 0.5,
-    "se": 0.67
+    "hit1": 32,
+    "hit2": 15,
+    "stopped": 67,
+    "randomHit1": 30,
+    "randomHit2": 13,
+    "excess": -0.4,
+    "se": 0.48
    },
    "Triple bottom": {
-    "n": 588,
+    "n": 1255,
     "side": "up",
-    "hit1": 70,
-    "hit2": 53,
-    "stopped": 30,
-    "randomHit1": 72,
-    "randomHit2": 56,
-    "excess": -1.5,
-    "se": 0.66,
-    "win": 48,
-    "avg": 1,
-    "r": 0.07
+    "hit1": 74,
+    "hit2": 60,
+    "stopped": 28,
+    "randomHit1": 75,
+    "randomHit2": 59,
+    "excess": -1,
+    "se": 0.79,
+    "win": 45,
+    "avg": 1.7,
+    "r": 0.11
    },
    "Triple top": {
-    "n": 548,
+    "n": 1151,
     "side": "down",
-    "hit1": 60,
+    "hit1": 61,
     "hit2": 41,
     "stopped": 37,
-    "randomHit1": 58,
-    "randomHit2": 37,
-    "excess": -1.5,
-    "se": 0.81
+    "randomHit1": 61,
+    "randomHit2": 40,
+    "excess": -1.2,
+    "se": 0.87
    }
   },
   "weekly": {
    "Ascending triangle": {
-    "n": 105,
+    "n": 138,
     "side": "up",
-    "hit1": 65,
-    "hit2": 38,
-    "stopped": 25,
+    "hit1": 62,
+    "hit2": 39,
+    "stopped": 30,
     "randomHit1": 64,
-    "randomHit2": 43,
-    "excess": -7,
-    "se": 2.98
+    "randomHit2": 44,
+    "excess": -6.6,
+    "se": 2.83
    },
    "Broadening pattern": {
-    "n": 83,
+    "n": 148,
     "side": "up",
-    "hit1": 67,
-    "hit2": 40,
-    "stopped": 5,
-    "randomHit1": 59,
-    "randomHit2": 37,
-    "excess": 0.3,
-    "se": 2.84
+    "hit1": 70,
+    "hit2": 47,
+    "stopped": 4,
+    "randomHit1": 63,
+    "randomHit2": 45,
+    "excess": -2.9,
+    "se": 2.67
    },
    "Broadening pattern breakdown": {
-    "n": 49,
+    "n": 103,
     "side": "down",
-    "hit1": 10,
-    "hit2": 0,
-    "stopped": 4,
-    "randomHit1": 22,
-    "randomHit2": 6,
-    "excess": -0.4,
-    "se": 3.14
+    "hit1": 12,
+    "hit2": 1,
+    "stopped": 10,
+    "randomHit1": 20,
+    "randomHit2": 5,
+    "excess": -1.7,
+    "se": 4.01
    },
    "Cup and handle": {
-    "n": 398,
+    "n": 620,
     "side": "up",
-    "hit1": 60,
-    "hit2": 41,
-    "stopped": 46,
-    "randomHit1": 58,
-    "randomHit2": 43,
-    "excess": -2.1,
-    "se": 1.53
+    "hit1": 62,
+    "hit2": 45,
+    "stopped": 45,
+    "randomHit1": 60,
+    "randomHit2": 44,
+    "excess": -2.6,
+    "se": 2.02
    },
    "Descending triangle": {
-    "n": 73,
+    "n": 159,
     "side": "down",
-    "hit1": 36,
+    "hit1": 38,
     "hit2": 14,
-    "stopped": 45,
-    "randomHit1": 28,
+    "stopped": 48,
+    "randomHit1": 30,
     "randomHit2": 11,
-    "excess": -2.5,
-    "se": 2.64
+    "excess": -3.5,
+    "se": 1.65
    },
    "Double bottom": {
-    "n": 345,
+    "n": 671,
     "side": "up",
-    "hit1": 72,
-    "hit2": 54,
-    "stopped": 17,
-    "randomHit1": 76,
+    "hit1": 75,
+    "hit2": 59,
+    "stopped": 19,
+    "randomHit1": 75,
     "randomHit2": 59,
-    "excess": -5.2,
-    "se": 1.5
+    "excess": -3.4,
+    "se": 1.51
    },
    "Double top": {
-    "n": 369,
+    "n": 749,
     "side": "down",
     "hit1": 58,
-    "hit2": 31,
-    "stopped": 28,
+    "hit2": 32,
+    "stopped": 29,
     "randomHit1": 53,
     "randomHit2": 28,
-    "excess": -3.7,
-    "se": 1.36
+    "excess": -5.4,
+    "se": 1.15
    },
    "Falling wedge": {
-    "n": 194,
-    "side": "up",
-    "hit1": 39,
-    "hit2": 26,
-    "stopped": 57,
-    "randomHit1": 44,
-    "randomHit2": 29,
-    "excess": -4.9,
-    "se": 1.84
-   },
-   "Head and shoulders": {
-    "n": 113,
-    "side": "down",
-    "hit1": 34,
-    "hit2": 12,
-    "stopped": 44,
-    "randomHit1": 28,
-    "randomHit2": 10,
-    "excess": -3.8,
-    "se": 2.36
-   },
-   "Inverse head and shoulders": {
-    "n": 72,
-    "side": "up",
-    "hit1": 63,
-    "hit2": 42,
-    "stopped": 28,
-    "randomHit1": 61,
-    "randomHit2": 41,
-    "excess": -4.6,
-    "se": 3.12
-   },
-   "Rectangle": {
-    "n": 47,
-    "side": "up",
-    "hit1": 79,
-    "hit2": 51,
-    "stopped": 26,
-    "randomHit1": 80,
-    "randomHit2": 67,
-    "excess": -3.3,
-    "se": 4.78
-   },
-   "Rectangle breakdown": {
-    "n": 63,
-    "side": "down",
-    "hit1": 59,
-    "hit2": 37,
-    "stopped": 37,
-    "randomHit1": 51,
-    "randomHit2": 30,
-    "excess": -4.2,
-    "se": 3.12
-   },
-   "Rising wedge": {
-    "n": 179,
-    "side": "down",
-    "hit1": 41,
-    "hit2": 20,
-    "stopped": 58,
-    "randomHit1": 38,
-    "randomHit2": 18,
-    "excess": -0.3,
-    "se": 1.99
-   },
-   "Rounding bottom": {
-    "n": 69,
-    "side": "up",
-    "hit1": 72,
-    "hit2": 46,
-    "stopped": 22,
-    "randomHit1": 59,
-    "randomHit2": 43,
-    "excess": -0.8,
-    "se": 3.03
-   },
-   "Symmetrical triangle": {
-    "n": 106,
+    "n": 483,
     "side": "up",
     "hit1": 42,
-    "hit2": 22,
-    "stopped": 47,
+    "hit2": 27,
+    "stopped": 55,
+    "randomHit1": 47,
+    "randomHit2": 31,
+    "excess": -4.8,
+    "se": 1.17
+   },
+   "Head and shoulders": {
+    "n": 185,
+    "side": "down",
+    "hit1": 32,
+    "hit2": 9,
+    "stopped": 44,
+    "randomHit1": 32,
+    "randomHit2": 12,
+    "excess": -6.7,
+    "se": 2.27
+   },
+   "Inverse head and shoulders": {
+    "n": 117,
+    "side": "up",
+    "hit1": 66,
+    "hit2": 49,
+    "stopped": 29,
+    "randomHit1": 61,
+    "randomHit2": 45,
+    "excess": -2.7,
+    "se": 2.66
+   },
+   "Rectangle": {
+    "n": 73,
+    "side": "up",
+    "hit1": 82,
+    "hit2": 60,
+    "stopped": 23,
+    "randomHit1": 82,
+    "randomHit2": 69,
+    "excess": -0.6,
+    "se": 4.82
+   },
+   "Rectangle breakdown": {
+    "n": 110,
+    "side": "down",
+    "hit1": 67,
+    "hit2": 42,
+    "stopped": 30,
+    "randomHit1": 56,
+    "randomHit2": 34,
+    "excess": -6.2,
+    "se": 2.95
+   },
+   "Rising wedge": {
+    "n": 288,
+    "side": "down",
+    "hit1": 40,
+    "hit2": 19,
+    "stopped": 61,
     "randomHit1": 39,
-    "randomHit2": 22,
-    "excess": -0.3,
-    "se": 2.78
+    "randomHit2": 18,
+    "excess": -3,
+    "se": 2.08
+   },
+   "Rounding bottom": {
+    "n": 128,
+    "side": "up",
+    "hit1": 72,
+    "hit2": 49,
+    "stopped": 26,
+    "randomHit1": 61,
+    "randomHit2": 42,
+    "excess": 2.1,
+    "se": 3.2
+   },
+   "Symmetrical triangle": {
+    "n": 195,
+    "side": "up",
+    "hit1": 45,
+    "hit2": 26,
+    "stopped": 49,
+    "randomHit1": 40,
+    "randomHit2": 24,
+    "excess": -2.5,
+    "se": 2.48
    },
    "Symmetrical triangle breakdown": {
-    "n": 93,
+    "n": 212,
     "side": "down",
-    "hit1": 18,
-    "hit2": 2,
-    "stopped": 53,
-    "randomHit1": 19,
-    "randomHit2": 6,
-    "excess": -2.2,
-    "se": 2.33
+    "hit1": 22,
+    "hit2": 5,
+    "stopped": 54,
+    "randomHit1": 22,
+    "randomHit2": 7,
+    "excess": -1.5,
+    "se": 1.96
    },
    "Triple bottom": {
-    "n": 50,
+    "n": 91,
     "side": "up",
-    "hit1": 68,
-    "hit2": 50,
-    "stopped": 8,
-    "randomHit1": 72,
+    "hit1": 75,
+    "hit2": 62,
+    "stopped": 11,
+    "randomHit1": 71,
     "randomHit2": 54,
-    "excess": -8.4,
-    "se": 2.69
+    "excess": -5.5,
+    "se": 2.75
    },
    "Triple top": {
-    "n": 52,
+    "n": 82,
     "side": "down",
-    "hit1": 54,
-    "hit2": 23,
+    "hit1": 52,
+    "hit2": 21,
     "stopped": 29,
     "randomHit1": 48,
-    "randomHit2": 21,
-    "excess": -5.1,
-    "se": 3.13
+    "randomHit2": 25,
+    "excess": -6.2,
+    "se": 2.6
    }
   }
  },
  "rsi": {
-  "stocks": 492,
+  "stocks": 1618,
   "asOf": "2026-09-24",
   "daily": {
-   "held": 25,
+   "held": 26,
    "divergences": {
     "Hidden bearish": {
-     "n": 6159,
-     "triggered": 40,
+     "n": 19204,
+     "triggered": 42,
      "hit1": 48,
      "hit2": 19,
      "randomHit1": 43,
      "randomHit2": 17,
-     "excess": -1.3,
-     "se": 0.28
+     "excess": -1,
+     "se": 0.23
     },
     "Hidden bullish": {
-     "n": 8446,
-     "triggered": 49,
-     "hit1": 67,
-     "hit2": 41,
+     "n": 22119,
+     "triggered": 45,
+     "hit1": 68,
+     "hit2": 43,
      "randomHit1": 64,
      "randomHit2": 39,
-     "excess": 0.6,
-     "se": 0.29
+     "excess": 0.1,
+     "se": 0.25
     },
     "Regular bearish": {
-     "n": 6615,
-     "triggered": 41,
-     "hit1": 43,
-     "hit2": 17,
-     "randomHit1": 44,
-     "randomHit2": 18,
-     "excess": 0.2,
-     "se": 0.38
+     "n": 16318,
+     "triggered": 42,
+     "hit1": 41,
+     "hit2": 15,
+     "randomHit1": 42,
+     "randomHit2": 16,
+     "excess": 0.4,
+     "se": 0.33
     },
     "Regular bullish": {
-     "n": 4002,
-     "triggered": 49,
-     "hit1": 60,
-     "hit2": 34,
-     "randomHit1": 60,
-     "randomHit2": 35,
-     "excess": -0.9,
-     "se": 0.47
+     "n": 12470,
+     "triggered": 46,
+     "hit1": 62,
+     "hit2": 37,
+     "randomHit1": 62,
+     "randomHit2": 37,
+     "excess": -0.8,
+     "se": 0.39
     }
    },
    "events": {
     "Bearish failure swing": {
-     "n": 8409,
-     "excess": 0.6,
-     "se": 0.23
+     "n": 23701,
+     "excess": 0.2,
+     "se": 0.21
     },
     "Bullish failure swing": {
-     "n": 5658,
-     "excess": -0.9,
-     "se": 0.31
+     "n": 16705,
+     "excess": -1.4,
+     "se": 0.26
     },
     "RSI breaks above its falling trendline": {
-     "n": 10558,
+     "n": 31201,
      "excess": -0.2,
-     "se": 0.19
+     "se": 0.14
     },
     "RSI breaks below its rising trendline": {
-     "n": 10067,
-     "excess": 0,
-     "se": 0.17
+     "n": 27821,
+     "excess": -0.2,
+     "se": 0.13
     },
     "RSI crosses above 50": {
-     "n": 32283,
-     "excess": -0.3,
-     "se": 0.1
+     "n": 93115,
+     "excess": -0.4,
+     "se": 0.09
     },
     "RSI crosses below 50": {
-     "n": 32039,
+     "n": 91788,
      "excess": -0.2,
-     "se": 0.1
+     "se": 0.08
     },
     "RSI enters a bear range": {
-     "n": 2649,
-     "excess": -0.3,
-     "se": 0.49
-    },
-    "RSI enters a bull range": {
-     "n": 3670,
-     "excess": 0.3,
-     "se": 0.4
-    },
-    "RSI falls back below 70": {
-     "n": 12402,
-     "excess": 1,
-     "se": 0.26
-    },
-    "RSI falls below 30": {
-     "n": 8067,
-     "excess": -0.4,
-     "se": 0.35
-    },
-    "RSI recovers above 30": {
-     "n": 8091,
-     "excess": -0.7,
+     "n": 8315,
+     "excess": -0.8,
      "se": 0.39
     },
-    "RSI rises above 70": {
-     "n": 12413,
-     "excess": 0.9,
+    "RSI enters a bull range": {
+     "n": 9859,
+     "excess": 0.8,
+     "se": 0.35
+    },
+    "RSI falls back below 70": {
+     "n": 34378,
+     "excess": 0.4,
+     "se": 0.22
+    },
+    "RSI falls below 30": {
+     "n": 24937,
+     "excess": -0.6,
      "se": 0.26
+    },
+    "RSI recovers above 30": {
+     "n": 24996,
+     "excess": -1,
+     "se": 0.33
+    },
+    "RSI rises above 70": {
+     "n": 34472,
+     "excess": 0.4,
+     "se": 0.27
     }
    }
   },
   "weekly": {
-   "held": 25,
+   "held": 27,
    "divergences": {
     "Hidden bearish": {
-     "n": 849,
-     "triggered": 42,
-     "hit1": 33,
-     "hit2": 7,
-     "randomHit1": 26,
-     "randomHit2": 5,
-     "excess": -0.8,
-     "se": 1.43
+     "n": 2709,
+     "triggered": 46,
+     "hit1": 35,
+     "hit2": 6,
+     "randomHit1": 24,
+     "randomHit2": 4,
+     "excess": -1.6,
+     "se": 1.15
     },
     "Hidden bullish": {
-     "n": 1420,
-     "triggered": 52,
-     "hit1": 65,
-     "hit2": 36,
-     "randomHit1": 64,
-     "randomHit2": 35,
-     "excess": -0.1,
-     "se": 0.97
+     "n": 3674,
+     "triggered": 49,
+     "hit1": 67,
+     "hit2": 40,
+     "randomHit1": 65,
+     "randomHit2": 36,
+     "excess": 0.5,
+     "se": 0.95
     },
     "Regular bearish": {
-     "n": 1227,
-     "triggered": 39,
-     "hit1": 31,
-     "hit2": 9,
-     "randomHit1": 28,
-     "randomHit2": 8,
-     "excess": 1.3,
-     "se": 0.96
+     "n": 2952,
+     "triggered": 40,
+     "hit1": 25,
+     "hit2": 5,
+     "randomHit1": 26,
+     "randomHit2": 6,
+     "excess": 0.1,
+     "se": 0.83
     },
     "Regular bullish": {
-     "n": 443,
-     "triggered": 57,
+     "n": 1400,
+     "triggered": 48,
      "hit1": 60,
-     "hit2": 30,
+     "hit2": 31,
      "randomHit1": 59,
-     "randomHit2": 31,
-     "excess": -1.4,
-     "se": 1.23
+     "randomHit2": 33,
+     "excess": -1.9,
+     "se": 0.73
     }
    },
    "events": {
     "Bearish failure swing": {
-     "n": 1799,
-     "excess": 1,
-     "se": 0.81
+     "n": 4983,
+     "excess": 2,
+     "se": 0.91
     },
     "Bullish failure swing": {
-     "n": 946,
-     "excess": -2.4,
-     "se": 0.96
+     "n": 2931,
+     "excess": -3.4,
+     "se": 0.62
     },
     "RSI breaks above its falling trendline": {
-     "n": 2003,
-     "excess": -1.6,
-     "se": 0.79
+     "n": 5689,
+     "excess": -1.4,
+     "se": 0.44
     },
     "RSI breaks below its rising trendline": {
-     "n": 1834,
-     "excess": -0.2,
-     "se": 0.78
+     "n": 4889,
+     "excess": -1.3,
+     "se": 0.62
     },
     "RSI crosses above 50": {
-     "n": 5975,
+     "n": 17007,
      "excess": -1,
-     "se": 0.41
+     "se": 0.42
     },
     "RSI crosses below 50": {
-     "n": 5917,
-     "excess": -0.6,
-     "se": 0.54
+     "n": 16789,
+     "excess": -0.5,
+     "se": 0.4
     },
     "RSI enters a bear range": {
-     "n": 379,
-     "excess": -1.8,
-     "se": 1.39
+     "n": 1270,
+     "excess": -3.3,
+     "se": 0.92
     },
     "RSI enters a bull range": {
-     "n": 725,
-     "excess": 2.5,
-     "se": 1.22
+     "n": 1900,
+     "excess": 1.8,
+     "se": 1.67
     },
     "RSI falls back below 70": {
-     "n": 2865,
-     "excess": 2.4,
+     "n": 7619,
+     "excess": 1.8,
      "se": 0.7
     },
     "RSI falls below 30": {
-     "n": 1232,
-     "excess": -1.8,
-     "se": 0.79
+     "n": 3991,
+     "excess": -1.9,
+     "se": 0.59
     },
     "RSI recovers above 30": {
-     "n": 1223,
-     "excess": -4.3,
-     "se": 0.76
+     "n": 3993,
+     "excess": -4.5,
+     "se": 0.71
     },
     "RSI rises above 70": {
-     "n": 2878,
-     "excess": 3.1,
-     "se": 0.66
+     "n": 7651,
+     "excess": 2.7,
+     "se": 0.65
     }
    }
   }
  },
  "waves": {
-  "stocks": 492,
+  "stocks": 1561,
   "daily": {
    "diagonal done|down": {
-    "n": 248,
-    "decided": 191,
-    "reached": 43,
+    "n": 655,
+    "decided": 510,
+    "reached": 47,
     "chance": 56
    },
    "diagonal done|up": {
-    "n": 309,
-    "decided": 272,
-    "reached": 61,
-    "chance": 56
+    "n": 886,
+    "decided": 803,
+    "reached": 60,
+    "chance": 54
    },
    "double correction|down": {
-    "n": 150,
-    "decided": 138,
-    "reached": 57,
-    "chance": 66
+    "n": 412,
+    "decided": 366,
+    "reached": 59,
+    "chance": 64
    },
    "double correction|up": {
-    "n": 347,
-    "decided": 306,
-    "reached": 59,
-    "chance": 57
+    "n": 1060,
+    "decided": 978,
+    "reached": 56,
+    "chance": 53
    },
    "five waves done|down": {
-    "n": 518,
-    "decided": 477,
-    "reached": 63,
-    "chance": 69
+    "n": 1200,
+    "decided": 1132,
+    "reached": 66,
+    "chance": 72
    },
    "five waves done|up": {
-    "n": 395,
-    "decided": 348,
-    "reached": 76,
-    "chance": 68
+    "n": 1262,
+    "decided": 1150,
+    "reached": 70,
+    "chance": 65
    },
    "flat|down": {
-    "n": 2481,
-    "decided": 1986,
-    "reached": 60,
-    "chance": 63
+    "n": 7410,
+    "decided": 6381,
+    "reached": 61,
+    "chance": 64
    },
    "flat|up": {
-    "n": 3180,
-    "decided": 2706,
-    "reached": 60,
-    "chance": 56
+    "n": 7717,
+    "decided": 6905,
+    "reached": 55,
+    "chance": 52
    },
    "leading diagonal|down": {
-    "n": 129,
-    "decided": 109,
-    "reached": 60,
-    "chance": 66
+    "n": 370,
+    "decided": 321,
+    "reached": 65,
+    "chance": 67
    },
    "leading diagonal|up": {
-    "n": 147,
-    "decided": 133,
-    "reached": 58,
-    "chance": 58
+    "n": 374,
+    "decided": 344,
+    "reached": 55,
+    "chance": 54
    },
    "three-part move|down": {
-    "n": 912,
-    "decided": 763,
+    "n": 2519,
+    "decided": 2209,
     "reached": 57,
     "chance": 61
    },
    "three-part move|up": {
-    "n": 1125,
-    "decided": 961,
+    "n": 3122,
+    "decided": 2783,
+    "reached": 49,
+    "chance": 48
+   },
+   "triangle|down": {
+    "n": 1502,
+    "decided": 1274,
+    "reached": 59,
+    "chance": 63
+   },
+   "triangle|up": {
+    "n": 1726,
+    "decided": 1463,
+    "reached": 52,
+    "chance": 49
+   },
+   "triple correction|down": {
+    "n": 302,
+    "decided": 257,
+    "reached": 53,
+    "chance": 62
+   },
+   "triple correction|up": {
+    "n": 659,
+    "decided": 591,
     "reached": 53,
     "chance": 51
    },
-   "triangle|down": {
-    "n": 541,
-    "decided": 420,
-    "reached": 50,
-    "chance": 60
-   },
-   "triangle|up": {
-    "n": 691,
-    "decided": 557,
-    "reached": 58,
-    "chance": 52
-   },
-   "triple correction|down": {
-    "n": 148,
-    "decided": 117,
-    "reached": 48,
-    "chance": 59
-   },
-   "triple correction|up": {
-    "n": 238,
-    "decided": 201,
-    "reached": 56,
-    "chance": 53
-   },
    "wave 2 forming|down": {
-    "n": 1988,
-    "decided": 1634,
-    "reached": 61,
-    "chance": 64
+    "n": 5975,
+    "decided": 5214,
+    "reached": 64,
+    "chance": 65
    },
    "wave 2 forming|up": {
-    "n": 1835,
-    "decided": 1338,
-    "reached": 68,
-    "chance": 57
+    "n": 5451,
+    "decided": 4301,
+    "reached": 64,
+    "chance": 55
    },
    "wave 3 possible|down": {
-    "n": 718,
-    "decided": 689,
+    "n": 2442,
+    "decided": 2383,
+    "reached": 70,
+    "chance": 72
+   },
+   "wave 3 possible|up": {
+    "n": 4320,
+    "decided": 4161,
+    "reached": 58,
+    "chance": 55
+   },
+   "wave 3 started|down": {
+    "n": 674,
+    "decided": 669,
+    "reached": 80,
+    "chance": 85
+   },
+   "wave 3 started|up": {
+    "n": 786,
+    "decided": 774,
+    "reached": 85,
+    "chance": 82
+   },
+   "wave 4 forming|down": {
+    "n": 922,
+    "decided": 840,
+    "reached": 54,
+    "chance": 53
+   },
+   "wave 4 forming|up": {
+    "n": 980,
+    "decided": 834,
+    "reached": 54,
+    "chance": 44
+   },
+   "wave 5 possible|down": {
+    "n": 314,
+    "decided": 308,
     "reached": 68,
     "chance": 71
    },
-   "wave 3 possible|up": {
-    "n": 1566,
-    "decided": 1470,
-    "reached": 61,
-    "chance": 58
-   },
-   "wave 3 started|down": {
-    "n": 249,
-    "decided": 247,
-    "reached": 77,
-    "chance": 83
-   },
-   "wave 3 started|up": {
-    "n": 387,
-    "decided": 378,
-    "reached": 83,
-    "chance": 81
-   },
-   "wave 4 forming|down": {
-    "n": 317,
-    "decided": 273,
-    "reached": 46,
-    "chance": 52
-   },
-   "wave 4 forming|up": {
-    "n": 375,
-    "decided": 300,
-    "reached": 55,
-    "chance": 45
-   },
-   "wave 5 possible|down": {
-    "n": 110,
-    "decided": 107,
-    "reached": 66,
-    "chance": 69
-   },
    "wave 5 possible|up": {
-    "n": 312,
-    "decided": 288,
-    "reached": 64,
-    "chance": 57
+    "n": 725,
+    "decided": 690,
+    "reached": 59,
+    "chance": 54
    },
    "wave 5 started|down": {
-    "n": 27,
-    "decided": 27,
-    "reached": 96,
+    "n": 78,
+    "decided": 78,
+    "reached": 83,
     "chance": 87
    },
    "wave 5 started|up": {
-    "n": 72,
-    "decided": 71,
-    "reached": 92,
-    "chance": 83
+    "n": 119,
+    "decided": 118,
+    "reached": 87,
+    "chance": 82
    }
   },
   "weekly": {
    "diagonal done|down": {
-    "n": 128,
-    "decided": 64,
+    "n": 406,
+    "decided": 274,
     "reached": 34,
-    "chance": 52
+    "chance": 53
    },
    "diagonal done|up": {
-    "n": 255,
-    "decided": 192,
-    "reached": 59,
-    "chance": 54
+    "n": 851,
+    "decided": 693,
+    "reached": 58,
+    "chance": 53
    },
    "double correction|down": {
-    "n": 57,
-    "decided": 53,
-    "reached": 70,
+    "n": 194,
+    "decided": 180,
+    "reached": 64,
     "chance": 66
    },
    "double correction|up": {
-    "n": 339,
-    "decided": 275,
-    "reached": 57,
-    "chance": 56
+    "n": 1022,
+    "decided": 840,
+    "reached": 53,
+    "chance": 51
    },
    "five waves done|down": {
-    "n": 552,
-    "decided": 464,
-    "reached": 61,
-    "chance": 68
+    "n": 1250,
+    "decided": 1069,
+    "reached": 63,
+    "chance": 71
    },
    "five waves done|up": {
-    "n": 371,
-    "decided": 341,
-    "reached": 79,
-    "chance": 70
+    "n": 1006,
+    "decided": 900,
+    "reached": 67,
+    "chance": 65
    },
    "flat|down": {
-    "n": 1221,
-    "decided": 916,
-    "reached": 61,
-    "chance": 67
+    "n": 4062,
+    "decided": 3473,
+    "reached": 65,
+    "chance": 69
    },
    "flat|up": {
-    "n": 2451,
-    "decided": 1859,
-    "reached": 65,
-    "chance": 56
+    "n": 5966,
+    "decided": 4843,
+    "reached": 59,
+    "chance": 52
    },
    "leading diagonal|down": {
-    "n": 34,
-    "decided": 31,
-    "reached": 65,
-    "chance": 70
+    "n": 140,
+    "decided": 134,
+    "reached": 71,
+    "chance": 74
    },
    "leading diagonal|up": {
-    "n": 106,
-    "decided": 88,
+    "n": 309,
+    "decided": 268,
     "reached": 59,
     "chance": 56
    },
    "three-part move|down": {
-    "n": 501,
-    "decided": 366,
-    "reached": 49,
-    "chance": 64
-   },
-   "three-part move|up": {
-    "n": 993,
-    "decided": 791,
-    "reached": 63,
-    "chance": 51
-   },
-   "triangle|down": {
-    "n": 254,
-    "decided": 200,
-    "reached": 51,
+    "n": 1486,
+    "decided": 1196,
+    "reached": 50,
     "chance": 63
    },
+   "three-part move|up": {
+    "n": 2951,
+    "decided": 2377,
+    "reached": 53,
+    "chance": 47
+   },
+   "triangle|down": {
+    "n": 711,
+    "decided": 596,
+    "reached": 61,
+    "chance": 68
+   },
    "triangle|up": {
-    "n": 488,
-    "decided": 363,
-    "reached": 59,
-    "chance": 54
+    "n": 1391,
+    "decided": 1028,
+    "reached": 54,
+    "chance": 48
    },
    "triple correction|down": {
-    "n": 37,
-    "decided": 30,
-    "reached": 80,
+    "n": 76,
+    "decided": 59,
+    "reached": 69,
     "chance": 69
    },
    "triple correction|up": {
-    "n": 257,
-    "decided": 192,
-    "reached": 63,
-    "chance": 56
+    "n": 696,
+    "decided": 545,
+    "reached": 55,
+    "chance": 50
    },
    "wave 2 forming|down": {
-    "n": 2776,
-    "decided": 1919,
-    "reached": 56,
-    "chance": 65
+    "n": 7777,
+    "decided": 5871,
+    "reached": 60,
+    "chance": 67
    },
    "wave 2 forming|up": {
-    "n": 1967,
-    "decided": 1132,
-    "reached": 73,
-    "chance": 55
+    "n": 5740,
+    "decided": 3930,
+    "reached": 67,
+    "chance": 53
    },
    "wave 3 possible|down": {
-    "n": 537,
-    "decided": 481,
+    "n": 1673,
+    "decided": 1565,
     "reached": 74,
-    "chance": 73
+    "chance": 75
    },
    "wave 3 possible|up": {
-    "n": 1624,
-    "decided": 1324,
-    "reached": 67,
-    "chance": 56
+    "n": 4262,
+    "decided": 3828,
+    "reached": 63,
+    "chance": 53
    },
    "wave 3 started|down": {
-    "n": 194,
-    "decided": 186,
-    "reached": 78,
+    "n": 518,
+    "decided": 504,
+    "reached": 83,
     "chance": 84
    },
    "wave 3 started|up": {
-    "n": 296,
-    "decided": 284,
+    "n": 684,
+    "decided": 663,
     "reached": 83,
     "chance": 81
    },
    "wave 4 forming|down": {
-    "n": 379,
-    "decided": 318,
-    "reached": 58,
+    "n": 1066,
+    "decided": 908,
+    "reached": 54,
     "chance": 56
    },
    "wave 4 forming|up": {
-    "n": 419,
-    "decided": 233,
+    "n": 986,
+    "decided": 682,
     "reached": 61,
-    "chance": 48
+    "chance": 45
    },
    "wave 5 possible|down": {
-    "n": 50,
-    "decided": 50,
-    "reached": 78,
-    "chance": 73
+    "n": 201,
+    "decided": 191,
+    "reached": 75,
+    "chance": 74
    },
    "wave 5 possible|up": {
-    "n": 444,
-    "decided": 344,
-    "reached": 67,
-    "chance": 56
+    "n": 915,
+    "decided": 796,
+    "reached": 63,
+    "chance": 53
    },
    "wave 5 started|down": {
-    "n": 20,
-    "decided": 19,
-    "reached": 89,
-    "chance": 87
+    "n": 52,
+    "decided": 51,
+    "reached": 82,
+    "chance": 85
    },
    "wave 5 started|up": {
-    "n": 63,
-    "decided": 62,
+    "n": 117,
+    "decided": 115,
     "reached": 81,
     "chance": 81
    }
@@ -1116,126 +1116,156 @@
   "big": {
    "daily": {
     "deep|down": {
-     "n": 809,
-     "decided": 695,
-     "reached": 30,
-     "chance": 41
+     "n": 1963,
+     "decided": 1721,
+     "reached": 34,
+     "chance": 45
     },
     "deep|up": {
-     "n": 964,
-     "decided": 856,
-     "reached": 43,
-     "chance": 36
+     "n": 4009,
+     "decided": 3586,
+     "reached": 38,
+     "chance": 35
     },
     "wave 2|down": {
-     "n": 3439,
-     "decided": 2247,
-     "reached": 64,
-     "chance": 69
+     "n": 10042,
+     "decided": 6544,
+     "reached": 68,
+     "chance": 71
     },
     "wave 2|up": {
-     "n": 5417,
-     "decided": 3644,
-     "reached": 83,
-     "chance": 69
+     "n": 15779,
+     "decided": 11148,
+     "reached": 79,
+     "chance": 67
     },
     "wave 3 possible|down": {
-     "n": 1755,
-     "decided": 953,
-     "reached": 67,
-     "chance": 71
+     "n": 6712,
+     "decided": 4025,
+     "reached": 68,
+     "chance": 72
     },
     "wave 3 possible|up": {
-     "n": 5146,
-     "decided": 2294,
-     "reached": 88,
-     "chance": 70
+     "n": 15562,
+     "decided": 7235,
+     "reached": 85,
+     "chance": 67
     },
     "wave 4|down": {
-     "n": 364,
-     "decided": 291,
-     "reached": 43,
-     "chance": 44
+     "n": 948,
+     "decided": 758,
+     "reached": 48,
+     "chance": 46
     },
     "wave 4|up": {
-     "n": 2187,
-     "decided": 1404,
-     "reached": 65,
-     "chance": 51
+     "n": 6264,
+     "decided": 4056,
+     "reached": 63,
+     "chance": 48
     },
     "wave 5 possible|down": {
-     "n": 207,
-     "decided": 173,
-     "reached": 59,
-     "chance": 69
+     "n": 894,
+     "decided": 714,
+     "reached": 73,
+     "chance": 71
     },
     "wave 5 possible|up": {
-     "n": 1301,
-     "decided": 859,
-     "reached": 89,
-     "chance": 71
+     "n": 3465,
+     "decided": 2313,
+     "reached": 87,
+     "chance": 69
     }
    },
    "weekly": {
     "deep|down": {
-     "n": 430,
-     "decided": 381,
-     "reached": 25,
-     "chance": 39
+     "n": 1088,
+     "decided": 938,
+     "reached": 28,
+     "chance": 43
     },
     "deep|up": {
-     "n": 782,
-     "decided": 594,
-     "reached": 54,
-     "chance": 39
+     "n": 3088,
+     "decided": 2552,
+     "reached": 47,
+     "chance": 36
     },
     "wave 2|down": {
-     "n": 2800,
-     "decided": 1991,
-     "reached": 54,
-     "chance": 67
-    },
-    "wave 2|up": {
-     "n": 5144,
-     "decided": 3474,
-     "reached": 88,
+     "n": 9881,
+     "decided": 6659,
+     "reached": 58,
      "chance": 70
     },
+    "wave 2|up": {
+     "n": 14172,
+     "decided": 10063,
+     "reached": 86,
+     "chance": 68
+    },
     "wave 3 possible|down": {
-     "n": 1022,
-     "decided": 537,
-     "reached": 58,
-     "chance": 69
-    },
-    "wave 3 possible|up": {
-     "n": 3927,
-     "decided": 2186,
-     "reached": 94,
-     "chance": 69
-    },
-    "wave 4|down": {
-     "n": 470,
-     "decided": 441,
-     "reached": 32,
-     "chance": 48
-    },
-    "wave 4|up": {
-     "n": 2721,
-     "decided": 1823,
-     "reached": 73,
-     "chance": 53
-    },
-    "wave 5 possible|down": {
-     "n": 107,
-     "decided": 93,
-     "reached": 48,
+     "n": 5320,
+     "decided": 2584,
+     "reached": 51,
      "chance": 71
     },
-    "wave 5 possible|up": {
-     "n": 1217,
-     "decided": 847,
-     "reached": 94,
+    "wave 3 possible|up": {
+     "n": 12095,
+     "decided": 6660,
+     "reached": 92,
+     "chance": 67
+    },
+    "wave 4|down": {
+     "n": 1144,
+     "decided": 1072,
+     "reached": 47,
+     "chance": 52
+    },
+    "wave 4|up": {
+     "n": 8038,
+     "decided": 5339,
+     "reached": 67,
+     "chance": 51
+    },
+    "wave 5 possible|down": {
+     "n": 409,
+     "decided": 356,
+     "reached": 69,
      "chance": 73
+    },
+    "wave 5 possible|up": {
+     "n": 3258,
+     "decided": 2201,
+     "reached": 87,
+     "chance": 69
+    }
+   }
+  },
+  "running": {
+   "daily": {
+    "down": {
+     "n": 483,
+     "decided": 405,
+     "reached": 88,
+     "chance": 87
+    },
+    "up": {
+     "n": 2198,
+     "decided": 2030,
+     "reached": 95,
+     "chance": 86
+    }
+   },
+   "weekly": {
+    "down": {
+     "n": 480,
+     "decided": 445,
+     "reached": 78,
+     "chance": 87
+    },
+    "up": {
+     "n": 2815,
+     "decided": 2620,
+     "reached": 93,
+     "chance": 86
     }
    }
   }
@@ -1243,125 +1273,125 @@
  "demark": {
   "daily": {
    "DeMark buy 13": {
-    "n": 3640,
+    "n": 12538,
     "excess": -0.2,
-    "se": 0.38,
+    "se": 0.32,
     "levels": {
-     "n": 3045,
-     "fired": 84,
-     "hit": 30,
-     "random": 33
+     "n": 10286,
+     "fired": 82,
+     "hit": 31,
+     "random": 34
     }
    },
    "DeMark buy 9": {
-    "n": 12113,
+    "n": 38679,
     "excess": -0.4,
-    "se": 0.21,
+    "se": 0.15,
     "levels": {
-     "n": 9549,
-     "fired": 79,
-     "hit": 51,
-     "random": 53
+     "n": 29807,
+     "fired": 77,
+     "hit": 52,
+     "random": 52
     }
    },
    "DeMark sell 13": {
-    "n": 3935,
-    "excess": 0.6,
-    "se": 0.42,
+    "n": 9174,
+    "excess": 1.3,
+    "se": 0.34,
     "levels": {
-     "n": 3196,
+     "n": 7373,
      "fired": 81,
-     "hit": 17,
-     "random": 19
+     "hit": 16,
+     "random": 18
     }
    },
    "DeMark sell 9": {
-    "n": 12550,
-    "excess": 0.4,
+    "n": 32197,
+    "excess": 0.5,
     "se": 0.21,
     "levels": {
-     "n": 10224,
-     "fired": 81,
-     "hit": 42,
-     "random": 42
+     "n": 26327,
+     "fired": 82,
+     "hit": 44,
+     "random": 43
     }
    }
   },
   "weekly": {
    "DeMark buy 13": {
-    "n": 594,
-    "excess": -1.4,
-    "se": 1.22,
+    "n": 2202,
+    "excess": -1.9,
+    "se": 0.91,
     "levels": {
-     "n": 501,
-     "fired": 85,
+     "n": 1766,
+     "fired": 81,
      "hit": 16,
-     "random": 24
+     "random": 22
     }
    },
    "DeMark buy 9": {
-    "n": 2231,
-    "excess": -0.5,
-    "se": 0.82,
+    "n": 7286,
+    "excess": -1.6,
+    "se": 0.56,
     "levels": {
-     "n": 1907,
-     "fired": 86,
-     "hit": 43,
-     "random": 47
+     "n": 6105,
+     "fired": 84,
+     "hit": 42,
+     "random": 46
     }
    },
    "DeMark sell 13": {
-    "n": 996,
-    "excess": 1.5,
+    "n": 2242,
+    "excess": 3.8,
     "se": 0.93,
     "levels": {
-     "n": 733,
-     "fired": 74,
-     "hit": 9,
+     "n": 1675,
+     "fired": 75,
+     "hit": 8,
      "random": 8
     }
    },
    "DeMark sell 9": {
-    "n": 2874,
-    "excess": 1.5,
-    "se": 0.5,
+    "n": 6851,
+    "excess": 1.6,
+    "se": 0.55,
     "levels": {
-     "n": 2142,
-     "fired": 76,
+     "n": 5163,
+     "fired": 77,
      "hit": 28,
-     "random": 30
+     "random": 31
     }
    }
   }
  },
  "levels": {
-  "stocks": 492,
+  "stocks": 1618,
   "asOf": "2026-09-24",
   "room": 1,
   "confirmed": {
-   "n": 12562,
-   "hit1": 73,
-   "randomHit1": 72,
-   "stopped": 21,
-   "randomStopped": 22,
-   "avg": 0.4,
-   "randomAvg": 0.2,
-   "risk": 11.3,
-   "rr": 0.59,
+   "n": 36163,
+   "hit1": 76,
+   "randomHit1": 75,
+   "stopped": 20,
+   "randomStopped": 21,
+   "avg": 0.3,
+   "randomAvg": 0,
+   "risk": 12,
+   "rr": 0.54,
    "excess": -0.2,
-   "se": 0.11
+   "se": 0.12
   },
   "support": {
-   "n": 45281,
-   "in5": 8,
-   "in20": 27,
-   "random20": 28,
-   "tight": 23,
-   "tightIn5": 13,
-   "breaks": 20753,
+   "n": 130063,
+   "in5": 9,
+   "in20": 30,
+   "random20": 31,
+   "tight": 31,
+   "tightIn5": 12,
+   "breaks": 64522,
    "back10": 69,
-   "excess": -0.4,
-   "se": 0.29
+   "excess": -0.5,
+   "se": 0.19
   }
  }
 }

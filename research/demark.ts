@@ -1,6 +1,6 @@
 // How stocks moved after each DeMark 9 and 13, daily (60 days) and weekly (26 weeks), against the average stock from the same date.
 // "levels" is how often the drawn target came before the stop once a signal triggered, against random days with the same distances.
-// Writes "demark" in lib/record.json. Usage: npx tsx research/demark.ts <folder of Yahoo files from download.py>
+// Writes "demark" in lib/record.json. Usage: npx tsx research/demark.ts <folder of Yahoo files from universe.py>
 import type { Bar } from "../lib/engine/indicators";
 import { demark, demarkPlan, followPlan, PLAN_BARS } from "../lib/engine/demark";
 import { stocks, study, save, share, FRAMES } from "./common";
