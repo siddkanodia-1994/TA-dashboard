@@ -36,6 +36,22 @@ test("downtrend produces a DeMark buy 9", () => {
   const down = Array.from({ length: 30 }, (_, i) => ({ d: String(i), o: 100 - i, h: 101 - i, l: 99 - i, c: 100 - i, v: 1 }));
   assert.ok(demark(down).events.some(e => e.name === "DeMark buy 9"));
 });
+test("a new DeMark setup restarts the countdown only when the published rule says so", () => {
+  // A fall, a short bounce that ends the setup, then a second fall. `drop` sets the size of the second setup.
+  const twice = (drop: number) => {
+    const c = [100, 100, 100, 100], step = (d: number, k: number) => { while (k--) c.push(c[c.length - 1] + d); };
+    step(-1, 9); step(1.5, 2); step(-drop, 11);
+    const d = demark(c.map((x, i) => ({ d: String(i), o: x, h: x + 0.1, l: x - 0.1, c: x, v: 1 })));
+    assert.equal(d.events.filter(e => e.name === "DeMark buy 9").length, 2);
+    return d.countdown!.n;
+  };
+  assert.equal(twice(0.8), 11, "a smaller setup leaves the count running");
+  assert.equal(twice(1), 1, "a setup of one to two times the size restarts it");
+  assert.equal(twice(2.2), 12, "a setup over twice the size leaves it running");
+  // One long setup. Wide bars stop the countdown from advancing after bar 18.
+  const long = (n: number) => demark(Array.from({ length: n }, (_, i) => ({ d: String(i), o: 200 - i, h: 200.1 - i, l: (i < 18 ? 199.9 : 190) - i, c: 200 - i, v: 1 }))).countdown!.n;
+  assert.ok(long(25) > 0); assert.equal(long(26), 0, "setup bar 22 restarts it");
+});
 test("counts obey wave rules", () => {
   for (const c of elliott(series, 0.1)) {
     const v = c.points.map(x => x.p * (c.points[1].p > c.points[0].p ? 1 : -1));
