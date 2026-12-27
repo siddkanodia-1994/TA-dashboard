@@ -2,6 +2,8 @@ import { Bar, sma, ema, rsi, adx, cmf, trueRange, weekly } from "./engine/indica
 import { demark } from "./engine/demark";
 import { patternSignals, forming, rsiDivergence, Signal } from "./engine/patterns";
 import { elliott, wave3Signals, pivots } from "./engine/elliott";
+import { chartPatterns, DAILY, WEEKLY } from "./engine/shapes";
+import { explainPattern, explainDemark, explainWaves, Frame } from "./explain";
 import record from "./record.json";
 import type { History } from "./data";
 
@@ -94,6 +96,18 @@ export function analyze(h: History) {
       waves: (x.counts[0]?.points ?? []).filter(p => p.i >= from).map(p => ({ time: bars[p.i].d, value: p.p, label: p.label })),
     };
   };
+  const patterns = (bars: Bar[], tf: Frame) => chartPatterns(bars, tf === "daily" ? DAILY : WEEKLY).map(p => {
+    const at = (x: { i: number; p: number }) => ({ time: bars[x.i].d, value: x.p }), last = bars.length - 1;
+    return {
+      name: p.name, side: p.side, stage: p.stage, hit1: p.hit1, level: p.level, stop: p.stop, targets: p.targets,
+      upside: p.targets.map(t => (t / price - 1) * 100), breakout: p.stage === "confirmed" ? bars[p.at].d : null, bars: last - p.start,
+      points: p.points.map(x => ({ ...at(x), label: x.label, high: x.p >= (bars[x.i].h + bars[x.i].l) / 2 })),
+      outline: p.outline.map(l => l.filter((x, k) => !k || x.i > l[k - 1].i).map(at)),
+      line: [p.start, last].map(i => at({ i, p: p.line.p + p.line.slope * (i - p.line.i) })),
+      explain: explainPattern(p, bars, tf),
+    };
+  });
+  const view = (bars: Bar[], x: ReturnType<typeof frame>, tf: Frame) => ({ patterns: patterns(bars, tf), demark: explainDemark(x.demark, bars, tf), waves: explainWaves(x.counts, bars, tf) });
   const strip = (x: ReturnType<typeof frame>) => ({
     rsi: x.rsi, macd: x.macd, macdSignal: x.macdSignal, adx: x.adx, cmf: x.cmf, atr: x.atr,
     sma20: x.sma20, sma50: x.sma50, sma200: x.sma200, divergence: x.divergence, counts: x.counts,
@@ -104,6 +118,8 @@ export function analyze(h: History) {
     state, trigger, support, targets: [t1, t2], rr, outlook, warnings, mainCount: main, altCount: alt,
     daily: strip(d), weekly: strip(w), forming: forming(B), recent, history,
     charts: { daily: chart(B, d, 500), weekly: chart(W, w, 260) },
+    views: { daily: view(B, d, "daily"), weekly: view(W, w, "weekly") },
   };
 }
 export type Analysis = ReturnType<typeof analyze>;
+export type PatternView = Analysis["views"]["daily"]["patterns"][number];
