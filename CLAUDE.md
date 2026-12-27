@@ -13,7 +13,7 @@
 
 ## Chart patterns
 - lib/engine/shapes.ts: eleven chart patterns with outline, stop and targets (62% and 100% of the measured move). lib/explain.ts: text for the panel that follows the chart toggle.
-- lib/record.json "patterns" is written by research/patterns.ts, which runs the dashboard's own code on 498 stocks. Rerun it when a rule in shapes.ts or patterns.ts changes. Finding: targets were reached about as often as from random days, so always show the record beside the targets.
+- lib/record.json "patterns" is written by research/patterns.ts, which runs the dashboard's own code on 492 stocks. Rerun it when a rule in shapes.ts or patterns.ts changes. Finding: targets were reached about as often as from random days, so always show the record beside the targets.
 
 ## State (27 Dec 2026)
 - Version 1 is deployed on Vercel (project `ta-dashboard`); pushes to `main` deploy to production.
