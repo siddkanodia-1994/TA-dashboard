@@ -7,10 +7,11 @@ import { day, rupees } from "@/lib/explain";
 export type CardFrame = keyof Analysis["plans"];
 export type Level = { name: string; price: number; color: string };
 const TAG_GAP = 22;
-/** Candles narrower than THIN pixels would blur. Then each gets WIDE pixels, about a year of days on a computer, and the chart scrolls back. */
-const THIN = 2, WIDE = 2.3;
-/** The price scale lets go of the levels over this many bars of scrolling back, so that old, much lower prices stay readable. */
-const RELEASE = 40;
+/** Pixels per candle. A period whose candles would get less than `least` opens on its latest ones at `wide` and scrolls back:
+ *  on a computer about a year of days, two years of weeks or four years of months. */
+const WIDTH: Record<CardFrame, { least: number; wide: number }> = { daily: { least: 2, wide: 2.3 }, weekly: { least: 5, wide: 5.5 }, monthly: { least: 9, wide: 11 } };
+/** Phones fit weeks and months at this share of the width. */
+const PHONE = 0.6;
 const PER_MONTH: Record<CardFrame, number> = { daily: 21, weekly: 4.35, monthly: 1 };
 const utc = (d: string, o: Intl.DateTimeFormatOptions) => new Date(d).toLocaleDateString("en-GB", { ...o, timeZone: "UTC" });
 /** Round steps for about four grid lines. */
@@ -25,12 +26,14 @@ export default function LevelsChart({ bars: all, tf, levels }: { bars: Bar[]; tf
     o.observe(box.current!); return () => o.disconnect();
   }, []);
   const TAG = Math.max(...levels.map(l => rupees(l.price).length)) > 7 ? 74 : 62;
-  const right = w - TAG, room = right - 8, scrolls = room / all.length < THIN, slot = scrolls ? WIDE : room / all.length;
-  const view = scrolls ? Math.max(1, Math.floor(room / WIDE)) : all.length, hidden = all.length - view, back = Math.min(scrolled, hidden);
+  const right = w - TAG, room = right - 8, fit = room / all.length, share = tf !== "daily" && w < 480 ? PHONE : 1;
+  const scrolls = fit < WIDTH[tf].least * share, slot = scrolls ? WIDTH[tf].wide * share : fit;
+  const view = scrolls ? Math.max(1, Math.floor(room / slot)) : all.length, hidden = all.length - view, back = Math.min(scrolled, hidden);
   const bars = all.slice(hidden - back, all.length - back), last = bars.length - 1, floor = h - (scrolls ? 34 : 24), body = Math.min(9, Math.max(1, slot * 0.65));
   // A new timeframe, period or width starts at the latest bar.
   useLayoutEffect(() => { setScrolled(0); setAt(null); if (scroller.current) scroller.current.scrollLeft = scroller.current.scrollWidth; }, [all, w]);
-  const low = Math.min(...bars.map(b => b.l)), high = Math.max(...bars.map(b => b.h)), hold = Math.max(0, 1 - back / RELEASE);
+  // The price scale lets go of the levels over the first sixth of a screen, so that old, much lower prices stay readable.
+  const low = Math.min(...bars.map(b => b.l)), high = Math.max(...bars.map(b => b.h)), hold = Math.max(0, 1 - (6 * back) / view);
   const lo = low - hold * Math.max(0, low - Math.min(...levels.map(l => l.price))), hi = high + hold * Math.max(0, Math.max(...levels.map(l => l.price)) - high), range = hi - lo || 1;
   const x = (i: number) => (i + 0.5) * slot, y = (p: number) => 12 + ((hi - p) / range) * (floor - 24), inside = (p: number) => p >= lo - range / 1e6 && p <= hi + range / 1e6;
   const gap = step(range), grid: number[] = []; for (let g = Math.ceil(lo / gap) * gap; g <= hi; g += gap) grid.push(g);
