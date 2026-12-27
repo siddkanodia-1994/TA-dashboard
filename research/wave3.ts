@@ -20,7 +20,7 @@ async function shares(symbol: string): Promise<number | null> {
   const splits = Object.values(c.chart.result[0].events?.splits ?? {}) as { date: number; numerator: number; denominator: number }[];
   return splits.filter(s => s.date * 1000 > Date.parse(last.asOfDate)).reduce((n, s) => (n * s.numerator) / s.denominator, last.reportedValue.raw);
 }
-const files = fs.readdirSync(dir).filter(f => f.endsWith(".json") && !f.startsWith("^")).sort(), items: { company: Company; bars: Bar[] }[] = [];
+const files = fs.readdirSync(dir).filter(f => f.endsWith(".json") && !f.startsWith("^")).sort(), items: { company: Company; bars: Bar[]; adjustments: string[] }[] = [];
 let failed = 0;
 async function main() {
 await Promise.all(Array.from({ length: 8 }, async () => {
@@ -31,9 +31,9 @@ await Promise.all(Array.from({ length: 8 }, async () => {
       if (o > 0 && h > 0 && l > 0 && c > 0 && v) bars.push({ d: new Date((t + 19800) * 1000).toISOString().slice(0, 10), o, h, l, c, v });
     });
     if (!bars.length) continue;
-    adjust(bars);
+    const adjustments = adjust(bars);
     const symbol = res.meta.symbol as string, n = await shares(symbol).catch(() => { failed++; return null; });
-    items.push({ company: { symbol, name: res.meta.longName || res.meta.shortName || symbol, shares: n }, bars });
+    items.push({ company: { symbol, name: res.meta.longName || res.meta.shortName || symbol, shares: n }, bars, adjustments });
   }
 }));
 const list = scan(items.sort((a, b) => a.company.symbol.localeCompare(b.company.symbol)));

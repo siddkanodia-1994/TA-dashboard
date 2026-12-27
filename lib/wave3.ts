@@ -15,7 +15,7 @@ export type Setup = {
 };
 export type Reading = { dir: "up" | "down"; stage: BigStage };
 export type Company = { symbol: string; name: string; shares: number | null };
-export type Row = { symbol: string; name: string; price: number; bar: string; /** Rs crore, or null if the share count is unknown. */ mcap: number | null; daily: Reading | null; weekly: Reading | null; /** How the daily count sits inside the weekly one. */ fit: Fit; setups: Setup[] };
+export type Row = { symbol: string; name: string; price: number; bar: string; /** Rs crore, or null if the share count is unknown. */ mcap: number | null; daily: Reading | null; weekly: Reading | null; /** How the daily count sits inside the weekly one. */ fit: Fit; /** Past prices were scaled for an apparent demerger, so the count rests on that being right. */ demerged?: boolean; setups: Setup[] };
 export type Wave3List = { asOf: string; scanned: number; rows: Row[] };
 
 const brief = (b: Reading | null): Reading | null => b && { dir: b.dir, stage: b.stage };
@@ -39,13 +39,13 @@ export function setups(B: Bar[], b = dailyReading(B).daily.big): Setup[] {
   return out;
 }
 
-export function scan(items: { company: Company; bars: Bar[] }[]): Wave3List {
+export function scan(items: { company: Company; bars: Bar[]; adjustments?: string[] }[]): Wave3List {
   const used = items.filter(x => x.bars.length >= BIG_LEAST.daily), asOf = used.map(x => x.bars[x.bars.length - 1].d).sort().at(-1) ?? "";
   const rows: Row[] = [];
-  for (const { company: c, bars } of used) {
+  for (const { company: c, bars, adjustments } of used) {
     const last = bars[bars.length - 1]; if (last.d !== asOf) continue; // suspended, or its prices are late
     const { daily, week } = dailyReading(bars), found = setups(bars, daily.big);
-    if (found.length) rows.push({ symbol: c.symbol, name: c.name, price: last.c, bar: last.d, mcap: c.shares == null ? null : (last.c * c.shares) / 1e7, daily: brief(daily.big), weekly: brief(week), fit: daily.fit, setups: found });
+    if (found.length) rows.push({ symbol: c.symbol, name: c.name, price: last.c, bar: last.d, mcap: c.shares == null ? null : (last.c * c.shares) / 1e7, daily: brief(daily.big), weekly: brief(week), fit: daily.fit, ...(adjustments?.some(x => x.includes("demerger")) ? { demerged: true } : {}), setups: found });
   }
   return { asOf, scanned: used.length, rows };
 }

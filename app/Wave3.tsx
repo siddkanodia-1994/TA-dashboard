@@ -16,7 +16,7 @@ function List({ lines, started, method }: { lines: Line[]; started: boolean; met
   return (
     <table className="wave3"><thead><tr><th>Stock</th><th>Market cap (₹ crore)</th><th>Price</th><th>Breakout level</th>{started ? <th>Started</th> : big && <th>First sign</th>}<th>Stop</th><th>Targets</th><th>Wave 2 gave back</th>{big ? <><th>Wave 1 shape</th><th>Weekly count</th></> : <th>Stock page count</th>}</tr></thead><tbody>
       {lines.map(r => { const s = r.setup; return <tr key={r.symbol}>
-        <td><a href={`?s=${encodeURIComponent(r.symbol)}`}>{r.name}</a><div className="mute small">{r.symbol}</div></td>
+        <td><a href={`?s=${encodeURIComponent(r.symbol)}`}>{r.name}</a><div className="mute small">{r.symbol}</div>{r.demerged && <div className="dn small">Older prices scaled for a likely demerger. Check first.</div>}</td>
         <td>{rs(Math.round(r.mcap!))}</td><td>₹{rs(r.price)}</td><td>₹{rs(s.breakout)}{!started && <div className="mute small">{r.away <= 0 ? "at the level" : `${r.away.toFixed(1)}% to go`}</div>}</td>
         {started ? <td>{s.days === 0 ? "Latest day" : `${s.days} trading day${s.days === 1 ? "" : "s"} ago`}<div className="up small">+{(100 * (r.price / s.breakout - 1)).toFixed(1)}% above breakout</div></td>
           : big && <td>{s.early == null ? "–" : <>₹{rs(s.early)}<div className="mute small">{(100 * (s.early / r.price - 1)).toFixed(1)}% to go</div></>}</td>}
