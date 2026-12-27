@@ -1,12 +1,14 @@
 # TA Dashboard
 
-Search an NSE or BSE stock and get trend state, key levels, targets, Elliott wave counts, DeMark, chart patterns and the measured record of each signal. Not investment advice.
+Search an NSE or BSE stock and get trend state, key levels, targets, Elliott wave counts, DeMark, chart patterns, RSI divergences and the measured record of each signal. Not investment advice.
 
 ## Run
 
     npm install
     npm run dev
     npm test
+
+To refresh the chart pattern records, download prices with `research/download.py`, then run `npx tsx research/patterns.ts <data folder>`. For the RSI study records, run `npx tsx research/rsi.ts <data folder>`.
 
 ## Access
 The deployment should stay behind Vercel Authentication. For colleagues outside the Vercel team, set the `APP_PASSWORD` environment variable and then relax Vercel Authentication.

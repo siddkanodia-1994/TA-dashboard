@@ -84,11 +84,11 @@ function macdCell(C: number[], tf: Frame): Cell {
 }
 function divergenceCell(B: Bar[], tf: Frame): Cell {
   if (B.length < 80) return none(`Needs 80 ${tf}s of history.`);
-  const d = rsiDivergence(B), bull = d?.startsWith("Bullish");
-  if (!d) return { value: "None", tag: "None", tone: "flat", dir: 0, note: "price and RSI are not contradicting each other.", rank: null, spark: [] };
+  const d = rsiDivergence(B), bull = d?.startsWith("Bullish"), forming = d?.includes("still forming") ? " It is still forming, so it can disappear." : "";
+  if (!d) return { value: "None", tag: "None", tone: "flat", dir: 0, note: `no regular divergence in the last 20 ${tf}s. The RSI chart view also covers hidden ones.`, rank: null, spark: [] };
   return {
     value: bull ? "Bullish" : "Bearish", tag: "Watch", tone: "caution", dir: 0, rank: null, spark: [],
-    note: bull ? "price made a lower low but RSI did not, so selling may be tiring." : "price made a higher high but RSI did not, so buying may be tiring.",
+    note: bull ? `price made a lower low but RSI did not, so selling may be tiring.${forming}` : `price made a higher high but RSI did not, so buying may be tiring.${forming}`,
   };
 }
 /** `done` is the last finished bar, because part of a day or week always looks quiet. */

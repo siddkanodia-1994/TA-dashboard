@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { createChart, createSeriesMarkers, CandlestickSeries, LineSeries, LineStyle } from "lightweight-charts";
-import type { Analysis } from "@/lib/analyze";
+import type { Analysis, PatternView, RsiView } from "@/lib/analyze";
 
-type Props = { data: Analysis["charts"]["daily"]; view: "waves" | "demark"; levels: { price: number; label: string; color: string }[] };
-export default function Chart({ data, view, levels }: Props) {
+export type View = "waves" | "demark" | "patterns" | "rsi";
+type Props = { data: Analysis["charts"]["daily"]; view: View; pattern: PatternView | null; divergence: RsiView["list"][number] | null; trendline: RsiView["trendline"]; levels: { price: number; label: string; color: string }[] };
+export default function Chart({ data, view, pattern, divergence, trendline, levels }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!ref.current) return;
@@ -14,7 +15,7 @@ export default function Chart({ data, view, levels }: Props) {
     });
     const candles = chart.addSeries(CandlestickSeries, { upColor: "#3a9d68", downColor: "#c9554d", borderVisible: false, wickUpColor: "#3a9d68", wickDownColor: "#c9554d" });
     candles.setData(data.bars as any);
-    const line = (d: any[], color: string, width: 1 | 2 = 1, pane = 0) => {
+    const line = (d: any[], color: string, width: 1 | 2 | 3 = 1, pane = 0) => {
       const s = chart.addSeries(LineSeries, { color, lineWidth: width, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }, pane);
       s.setData(d); return s;
     };
@@ -33,15 +34,47 @@ export default function Chart({ data, view, levels }: Props) {
         .sort((a, b) => a.time.localeCompare(b.time))
         .map(m => ({ time: m.time, position: m.side === "sell" ? "aboveBar" : "belowBar", shape: "circle", size: m.n === 9 || m.n === 13 ? 1 : 0, color: m.kind === "countdown" ? "#2456c7" : m.side === "sell" ? "#b3261e" : "#137a43", text: String(m.n) }) as any));
     }
+    // Keep a drawing's own levels in view.
+    const keep = (v: number[]) => candles.applyOptions({ autoscaleInfoProvider: (base: () => any) => {
+      const a = base();
+      if (a?.priceRange) a.priceRange = { minValue: Math.min(a.priceRange.minValue, ...v), maxValue: Math.max(a.priceRange.maxValue, ...v) };
+      return a;
+    } });
+    const study = view === "rsi", drawn = study ? divergence : null, tone = drawn?.side === "up" ? "#137a43" : "#b3261e";
+    if (drawn) {
+      line(drawn.points.map(p => ({ time: p.time, value: p.price })), tone, 3);
+      const at = drawn.side === "up" ? "belowBar" : "aboveBar";
+      const marks: any[] = drawn.points.map((p, k) => ({ time: p.time, position: at, color: tone, shape: "circle", size: 0.6, text: `${drawn.side === "up" ? "Low" : "High"} ${k + 1}` }));
+      if (drawn.fired) marks.push({ time: drawn.fired, position: drawn.side === "up" ? "belowBar" : "aboveBar", color: "#2456c7", shape: drawn.side === "up" ? "arrowUp" : "arrowDown", text: "Trigger" });
+      createSeriesMarkers(candles, marks.sort((a, b) => a.time.localeCompare(b.time)));
+      keep([drawn.trigger, drawn.stop, ...drawn.targets]);
+    }
+    if (view === "patterns" && pattern) {
+      const color = pattern.side === "up" ? "#137a43" : "#b3261e", from = data.bars[0].time;
+      pattern.outline.forEach(l => line(l.filter(p => p.time >= from), color, 3));
+      line(pattern.line.filter(p => p.time >= from), color, 2).applyOptions({ lineStyle: LineStyle.Dashed });
+      const marks: any[] = pattern.points.map(p => ({ time: p.time, position: p.high ? "aboveBar" : "belowBar", color, shape: "circle", size: 0.6, text: p.label }));
+      if (pattern.breakout) marks.push({ time: pattern.breakout, position: pattern.side === "up" ? "aboveBar" : "belowBar", color: "#2456c7", shape: pattern.side === "up" ? "arrowUp" : "arrowDown", text: pattern.side === "up" ? "Breakout" : "Breakdown" });
+      keep([pattern.level, pattern.stop, ...pattern.targets]);
+      createSeriesMarkers(candles, marks.filter(m => m.time >= from).sort((a, b) => a.time.localeCompare(b.time)));
+    }
     levels.forEach(l => candles.createPriceLine({ price: l.price, color: l.color, lineStyle: LineStyle.Dashed, lineWidth: 1, title: l.label }));
     line(data.rsi, "#444", 1, 1);
     const r = chart.addSeries(LineSeries, { color: "transparent", priceLineVisible: false, lastValueVisible: false }, 1);
     r.setData(data.rsi);
     [30, 70].forEach(v => r.createPriceLine({ price: v, color: "#bbb", lineStyle: LineStyle.Dotted, lineWidth: 1 }));
-    chart.panes()[0].setStretchFactor(4); chart.panes()[1]?.setStretchFactor(1);
+    if (study) {
+      r.createPriceLine({ price: 50, color: "#ddd", lineStyle: LineStyle.Dotted, lineWidth: 1, axisLabelVisible: false });
+      if (trendline.length) line(trendline, "#2456c7", 1, 1).applyOptions({ lineStyle: LineStyle.Dashed });
+      if (drawn) {
+        line(drawn.points.map(p => ({ time: p.time, value: p.rsi })), tone, 3, 1);
+        createSeriesMarkers(r, drawn.points.map(p => ({ time: p.time, position: drawn.side === "up" ? "belowBar" : "aboveBar", color: tone, shape: "circle", size: 0.6, text: p.rsi.toFixed(0) }) as any));
+      }
+    }
+    chart.panes()[0].setStretchFactor(study ? 3 : 4); chart.panes()[1]?.setStretchFactor(study ? 2 : 1);
     const n = data.bars.length;
-    chart.timeScale().setVisibleLogicalRange({ from: n - 160, to: n + 5 });
+    chart.timeScale().setVisibleLogicalRange({ from: n - Math.max(160, view === "patterns" && pattern ? pattern.bars + 20 : 0, drawn ? drawn.bars + 20 : 0), to: n + ((view === "patterns" && pattern) || (drawn && levels.length) ? 25 : 5) });
     return () => chart.remove();
-  }, [data, view, levels]);
-  return <div ref={ref} style={{ height: 520 }} />;
+  }, [data, view, pattern, divergence, trendline, levels]);
+  return <div ref={ref} style={{ height: view === "rsi" ? 600 : 520 }} />;
 }

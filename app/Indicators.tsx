@@ -56,7 +56,7 @@ export default function Indicators({ panel }: { panel: Panel }) {
       </table>
       <p className="mute small">
         The slider shows where a reading sits among this stock&apos;s own past readings: 2 years for daily, 5 years for weekly. Trend lines cover about 3 months for daily and a year for weekly.
-        {panel.notes.map(n => ` ${n}`)} These readings describe the chart. They are not a buy or sell score, and they have not been backtested one by one.
+        {panel.notes.map(n => ` ${n}`)} These readings describe the chart. They are not a buy or sell score, and most have not been backtested.
       </p>
     </section>
   );

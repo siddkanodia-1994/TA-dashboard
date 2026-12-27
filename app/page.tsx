@@ -1,18 +1,23 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Chart from "./Chart";
+import Chart, { View } from "./Chart";
 import Indicators from "./Indicators";
 import record from "@/lib/record.json";
 import type { Analysis } from "@/lib/analyze";
+import { day, type Section } from "@/lib/explain";
 
 const f = (x: number | null | undefined) => (x == null || !Number.isFinite(x) ? "–" : x.toLocaleString("en-IN", { maximumFractionDigits: x < 100 ? 2 : 0 }));
 const pct = (x: number) => `${x > 0 ? "+" : ""}${x.toFixed(1)}%`;
+
+const VIEWS = [["waves", "Elliott waves"], ["demark", "DeMark"], ["patterns", "Patterns"], ["rsi", "RSI"]] as const;
+const Sections = ({ items }: { items: Section[] }) => <dl className="explain">{items.map(s => <div key={s.title}><dt>{s.title}</dt><dd>{s.text}</dd></div>)}</dl>;
 
 export default function Page() {
   const [q, setQ] = useState(""); const [hits, setHits] = useState<{ symbol: string; name: string; exchange: string }[]>([]);
   const [symbol, setSymbol] = useState(""); const [data, setData] = useState<Analysis | null>(null);
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
-  const [tf, setTf] = useState<"daily" | "weekly">("daily"); const [view, setView] = useState<"waves" | "demark">("waves");
+  const [tf, setTf] = useState<"daily" | "weekly">("daily"); const [view, setView] = useState<View>("waves");
+  const [chosen, setChosen] = useState(""); const [chosenRsi, setChosenRsi] = useState("");
 
   useEffect(() => {
     if (q.trim().length < 2) { setHits([]); return; }
@@ -31,14 +36,23 @@ export default function Page() {
     } catch (e) { setErr(e instanceof Error ? e.message : "Could not load"); }
     setBusy(false);
   }, []);
-  const pick = (s: string) => { setSymbol(s); setQ(""); setHits([]); history.replaceState(null, "", `?s=${s}`); load(s); };
+  const pick = (s: string) => { setSymbol(s); setChosen(""); setChosenRsi(""); setQ(""); setHits([]); history.replaceState(null, "", `?s=${s}`); load(s); };
   useEffect(() => { const s = new URLSearchParams(location.search).get("s"); if (s) { setSymbol(s); load(s); } }, [load]);
   useEffect(() => { if (!symbol) return; const t = setInterval(() => load(symbol, true), 15 * 60 * 1000); return () => clearInterval(t); }, [symbol, load]);
 
-  const levels = useMemo(() => data ? [
+  const patterns = data?.views[tf].patterns ?? [], key = (p: { name: string; stage: string }) => `${p.name}|${p.stage}`;
+  const pattern = patterns.find(p => key(p) === chosen) ?? patterns[0] ?? null;
+  const study = data?.views[tf].rsi ?? null, divergence = study?.list.find(d => d.key === chosenRsi) ?? study?.list[0] ?? null;
+  const levels = useMemo(() => !data ? [] : view === "patterns" && pattern ? [
+    { price: pattern.level, label: pattern.side === "up" ? "breakout" : "breakdown", color: pattern.side === "up" ? "#137a43" : "#b3261e" }, { price: pattern.stop, label: "stop", color: "#8a5a00" },
+    ...pattern.targets.map((t, k) => ({ price: t, label: `target ${k + 1} (${k === 0 && pattern.hit1 ? "reached" : pct(pattern.upside[k])})`, color: "#2456c7" })),
+  ] : view === "rsi" && divergence ? !divergence.live ? [] : [
+    { price: divergence.trigger, label: "RSI trigger", color: divergence.side === "up" ? "#137a43" : "#b3261e" }, { price: divergence.stop, label: "stop", color: "#8a5a00" },
+    ...divergence.targets.map((t, k) => ({ price: t, label: `target ${k + 1} (${k === 0 && divergence.hit1 ? "reached" : pct(divergence.upside[k])})`, color: "#2456c7" })),
+  ] : [
     { price: data.trigger, label: "trigger", color: "#137a43" }, { price: data.support, label: "support", color: "#b3261e" },
     { price: data.targets[0], label: "target 1", color: "#2456c7" },
-  ] : [], [data]);
+  ], [data, view, pattern, divergence]);
   const x = data?.[tf];
 
   return (
@@ -68,17 +82,41 @@ export default function Page() {
         <section className="card">
           <div className="tabs">
             {(["daily", "weekly"] as const).map(v => <button key={v} aria-pressed={tf === v} onClick={() => setTf(v)}>{v === "daily" ? "Daily" : "Weekly"}</button>)}
-            {(["waves", "demark"] as const).map(v => <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>{v === "waves" ? "Elliott waves" : "DeMark"}</button>)}
+            {VIEWS.map(([v, label]) => <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>{label}</button>)}
           </div>
-          <Chart data={data.charts[tf]} view={view} levels={levels} />
-          <div className="mute">Grey 20, blue 50, purple 200 period average. Lower panel: RSI (14). Levels are from the daily chart.</div>
+          <Chart data={data.charts[tf]} view={view} pattern={pattern} divergence={divergence} trendline={data.views[tf].rsi.trendline} levels={levels} />
+          <div className="mute">Grey 20, blue 50, purple 200 period average. Lower panel: RSI (14). {view === "patterns" && pattern ? "Levels belong to the pattern drawn." : view === "rsi" && divergence ? `${divergence.live ? "Levels belong to the divergence drawn." : "This divergence has ended, so its levels are not drawn."}${study?.trendline.length ? " Dashed blue line: RSI trendline." : ""}` : "Levels are from the daily chart."}</div>
         </section>
         <div className="two">
           <section className="card">
-            <h2>Elliott wave ({tf})</h2>
-            {x.counts.length === 0 && <p>No count passes the rules right now.</p>}
-            {x.counts.map((c, k) => <p key={c.title}><b>{k === 0 ? "Preferred" : "Alternative"}: {c.title}.</b> Confirms beyond ₹{f(c.trigger)}, fails beyond ₹{f(c.invalidation)}, then ₹{f(c.targets[0])} / {f(c.targets[1])}. <span className="mute">{c.note}</span></p>)}
-            <div className="mute">Automated counts are one interpretation. Analysts often disagree.</div>
+            {view === "waves" && <>
+              <h2>Elliott wave ({tf})</h2>
+              {data.views[tf].waves.length === 0 && <p>No count passes the rules right now.</p>}
+              {data.views[tf].waves.map(c => <div key={c.heading}><h3>{c.heading}</h3><Sections items={c.sections} /></div>)}
+              <div className="mute">Automated counts are one interpretation. Analysts often disagree.</div>
+            </>}
+            {view === "demark" && <><h2>DeMark ({tf})</h2><Sections items={data.views[tf].demark} /></>}
+            {view === "patterns" && <>
+              <h2>Chart patterns ({tf})</h2>
+              {!pattern && <p>No pattern is forming, and no breakout from the last 60 {tf === "daily" ? "trading days" : "weeks"} is still open. The general levels are drawn instead.</p>}
+              {patterns.length > 1 && <div className="tabs">{patterns.map(p => <button key={key(p)} aria-pressed={p === pattern} onClick={() => setChosen(key(p))}>{p.name} <span className={p.side === "up" ? "up" : "dn"}>{p.stage}</span></button>)}</div>}
+              {pattern && <><h3>{pattern.name}, {pattern.side === "up" ? "bullish" : "bearish"} ({pattern.stage})</h3><Sections items={pattern.explain} /></>}
+              <div className="mute">Patterns are found by fixed rules, so they can differ from what an analyst would draw.</div>
+            </>}
+            {view === "rsi" && study && <>
+              <h2>RSI divergence ({tf})</h2>
+              {!divergence && <p>No divergence in the last 120 {tf === "daily" ? "trading days" : "weeks"}. The general levels are drawn instead.</p>}
+              {study.list.length > 1 && <div className="tabs">{study.list.map(d => <button key={d.key} aria-pressed={d === divergence} onClick={() => setChosenRsi(d.key)}>{d.kind}, {day(d.date)} <span className={!d.live ? "mute" : d.side === "up" ? "up" : "dn"}>{d.stage}</span></button>)}</div>}
+              {divergence && <><h3>{divergence.kind} divergence ({divergence.stage})</h3><Sections items={divergence.explain} /></>}
+              <h2 style={{ marginTop: 18 }}>RSI analysis ({tf})</h2>
+              <Sections items={study.sections} />
+              <h3>Other RSI signals, last 60 {tf === "daily" ? "trading days" : "weeks"}</h3>
+              {study.events.length === 0 ? <p>None.</p> :
+                <table><thead><tr><th>Signal</th><th>Date</th><th>Record</th></tr></thead><tbody>
+                  {study.events.map(e => <tr key={e.name + e.date}><td className={e.side === "up" ? "up" : e.side === "down" ? "dn" : ""}>{e.name}</td><td style={{ whiteSpace: "nowrap" }}>{day(e.date)}</td><td>{e.record}</td></tr>)}
+                </tbody></table>}
+              <div className="mute">RSI uses 14 periods and closing prices. A divergence compares two swings, each standing out from 5 bars on both sides, with RSI at least 3 points apart. The latest bar can change until the market closes.</div>
+            </>}
           </section>
         </div>
         <Indicators panel={data.panel} />

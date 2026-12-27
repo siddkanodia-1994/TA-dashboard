@@ -6,15 +6,20 @@ import { Bar, rsi, sma } from "../lib/engine/indicators";
 import { pivots, elliott } from "../lib/engine/elliott";
 import { demark } from "../lib/engine/demark";
 import { adjust } from "../lib/data";
+import { scan, follow, chartPatterns, DAILY, WEEKLY } from "../lib/engine/shapes";
+import { divergences, rsiEvents } from "../lib/engine/rsi";
 import { allSignals, analyze, simulate } from "../lib/analyze";
 
-let seed = 11; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
-const series: Bar[] = []; let p = 100;
-for (let i = 0; i < 1500; i++) {
-  const o = p * (1 + (rnd() - 0.5) * 0.01), c = o * (1 + (rnd() - 0.49) * 0.045);
-  series.push({ d: new Date(Date.UTC(2020, 0, 1) + i * 864e5).toISOString().slice(0, 10), o, c, h: Math.max(o, c) * (1 + rnd() * 0.012), l: Math.min(o, c) * (1 - rnd() * 0.012), v: 1e5 * (0.3 + rnd() * 3) });
-  p = c;
-}
+const randomWalk = (seed: number) => {
+  const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647, out: Bar[] = []; let p = 100;
+  for (let i = 0; i < 1500; i++) {
+    const o = p * (1 + (rnd() - 0.5) * 0.01), c = o * (1 + (rnd() - 0.49) * 0.045);
+    out.push({ d: new Date(Date.UTC(2020, 0, 1) + i * 864e5).toISOString().slice(0, 10), o, c, h: Math.max(o, c) * (1 + rnd() * 0.012), l: Math.min(o, c) * (1 - rnd() * 0.012), v: 1e5 * (0.3 + rnd() * 3) });
+    p = c;
+  }
+  return out;
+};
+const series = randomWalk(11), walks = [11, 23, 37, 41, 59, 73].map(randomWalk);
 test("basic indicators", () => {
   assert.equal(sma([1, 2, 3, 4], 2)[3], 3.5);
   assert.equal(rsi(Array.from({ length: 30 }, (_, i) => i)).at(-1), 100);
@@ -88,4 +93,83 @@ test("stop hit returns a loss of one risk unit plus cost", () => {
 test("full analysis runs", () => {
   const a = analyze({ symbol: "TEST.NS", name: "Test", bars: series, asOf: new Date().toISOString(), adjustments: [] });
   assert.ok(a.trigger > a.support && a.targets[1] > a.targets[0]);
+});
+test("no look-ahead: a chart pattern breakout does not change when later bars arrive", () => {
+  for (const scale of [DAILY, WEEKLY]) {
+    const id = (e: any) => JSON.stringify(e); let seen = 0;
+    for (const w of walks) {
+      const full = scan(w, scale).events; seen += full.length;
+      for (let cut = 300; cut <= 1500; cut += 60) assert.deepEqual(scan(w.slice(0, cut), scale).events.map(id), full.filter(e => e.at < cut).map(id));
+    }
+    assert.ok(seen >= 20, `only ${seen} patterns to compare`);
+  }
+});
+test("pattern targets are 62% and 100% of the height, and the stop is on the other side", () => {
+  for (const e of walks.flatMap(w => scan(w).events)) {
+    const d = e.side === "up" ? 1 : -1;
+    assert.ok(Math.abs(e.targets[0] - (e.level + d * 0.62 * e.height)) < 1e-9 && Math.abs(e.targets[1] - (e.level + d * e.height)) < 1e-9);
+    assert.ok((e.level - e.stop) * d > 0, e.name);
+  }
+});
+// Straight moves between turning points, with quiet volume except on the last bar.
+const path = (turns: [number, number][]) => {
+  const out: Bar[] = [];
+  for (let k = 1; k < turns.length; k++) for (let i = turns[k - 1][0]; i < turns[k][0]; i++) {
+    const c = turns[k - 1][1] + ((turns[k][1] - turns[k - 1][1]) * (i - turns[k - 1][0])) / (turns[k][0] - turns[k - 1][0]);
+    out.push({ d: new Date(Date.UTC(2020, 0, 1) + i * 864e5).toISOString().slice(0, 10), o: c, c, h: c * 1.002, l: c * 0.998, v: 1000 });
+  }
+  return out;
+};
+test("double bottom is forming, then confirmed on volume, then dropped once stopped", () => {
+  const B = path([[0, 100], [230, 130], [260, 100], [280, 115], [300, 101], [313, 114], [314, 114]]);
+  const f = chartPatterns(B).find(p => p.name === "Double bottom")!;
+  assert.equal(f.stage, "forming"); assert.ok(Math.abs(f.level - 115 * 1.002) < 0.01);
+  const bar = (c: number, v: number) => ({ d: "2021-01-01", o: c, c, h: c * 1.002, l: c * 0.998, v });
+  const won = [...B, bar(117, 3000)];
+  assert.equal(chartPatterns(won).find(p => p.name === "Double bottom")!.stage, "confirmed");
+  assert.ok(!chartPatterns([...B, bar(117, 1000)]).some(p => p.name === "Double bottom"));
+  assert.ok(!chartPatterns([...won, bar(95, 1000)]).some(p => p.name === "Double bottom"));
+});
+test("a bar that touches both stop and target counts as stopped", () => {
+  const bar = { d: "x", o: 100, h: 120, l: 80, c: 100, v: 1 };
+  assert.deepEqual(follow([bar, bar], { at: 0, side: "up", stop: 90, targets: [105, 110] }), { hit1: false, hit2: false, stopped: true });
+});
+const confirmed = (B: Bar[]) => divergences(B).filter(d => d.seen != null).map(d => `${d.kind}|${d.a.i}|${d.b.i}|${d.seen}|${d.trigger}|${d.stop}`);
+test("no look-ahead: confirmed divergences and RSI events do not change when later bars arrive", () => {
+  let seen = 0;
+  for (const w of walks) {
+    const full = divergences(w).filter(d => d.seen != null), events = rsiEvents(rsi(w.map(b => b.c))); seen += full.length;
+    for (let cut = 300; cut <= 1500; cut += 37) {
+      const part = w.slice(0, cut), was = divergences(part);
+      assert.deepEqual(confirmed(part), full.filter(d => d.seen! < cut).map(d => `${d.kind}|${d.a.i}|${d.b.i}|${d.seen}|${d.trigger}|${d.stop}`));
+      assert.deepEqual(was.filter(d => d.triggered != null).map(d => `${d.b.i}|${d.triggered}`), full.filter(d => d.triggered != null && d.triggered < cut).map(d => `${d.b.i}|${d.triggered}`));
+      assert.deepEqual(rsiEvents(rsi(part.map(b => b.c))), events.filter(e => e.i < cut));
+    }
+  }
+  assert.ok(seen >= 40, `only ${seen} divergences to compare`);
+});
+test("each divergence type compares price and RSI the right way, with levels on the right side", () => {
+  const kinds = new Set<string>();
+  for (const d of walks.flatMap(w => divergences(w))) {
+    kinds.add(d.kind);
+    const dc = Math.sign(d.b.c - d.a.c), dr = d.b.r - d.a.r, s = d.side === "up" ? 1 : -1;
+    assert.deepEqual([dc, Math.sign(dr)], { "Regular bullish": [-1, 1], "Hidden bullish": [1, -1], "Regular bearish": [1, -1], "Hidden bearish": [-1, 1] }[d.kind]);
+    assert.ok(Math.abs(dr) >= 3 && (d.trigger - d.stop) * s > 0);
+    assert.ok(d.targets[1] <= 0.05 || Math.abs(Math.abs(d.targets[1] - d.trigger) - 2 * Math.abs(d.trigger - d.stop)) < 1e-9);
+  }
+  assert.equal(kinds.size, 4);
+});
+test("regular bullish divergence goes from forming to confirmed to triggered, and a new low cancels it", () => {
+  const turns: [number, number][] = [[0, 100], [100, 120], [112, 100], [122, 109], [140, 99], [143, 101.1]];
+  const at = (B: Bar[]) => divergences(B).find(d => d.kind === "Regular bullish" && d.b.i === 140);
+  assert.equal(at(path(turns))?.status, "forming");
+  const held = path([...turns.slice(0, 5), [147, 103.9]]);
+  assert.equal(at(held)?.status, "waiting");
+  const bar = (c: number) => ({ d: "2021-01-01", o: c, c, h: c * 1.002, l: c * 0.998, v: 1000 });
+  assert.equal(at([...held, bar(111)])?.status, "triggered");
+  assert.equal(at([...held, bar(95)])?.status, "cancelled");
+});
+test("bullish failure swing: oversold, bounce, higher RSI dip, then a break of the bounce high", () => {
+  const r = [...Array(60).fill(50), 35, 25, 32, 40, 36, 34, 38, 41, 45];
+  assert.deepEqual(rsiEvents(r).filter(e => e.name.includes("failure")), [{ name: "Bullish failure swing", side: "up", i: 67 }]);
 });

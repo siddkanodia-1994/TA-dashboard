@@ -53,7 +53,7 @@ function describe(q: Pivot[], s: number, all: Pivot[], price: number): Count | n
     const bias: "up" | "down" = opp;
     return {
       title: `Five waves ${dir} complete; correction ${after.length ? "in progress" : "expected"}`, points, bias,
-      trigger: after.length >= 2 ? after[1].p : ext, invalidation: p[5], targets: [r(0.382), r(0.618)],
+      trigger: after.length ? after[0].p : ext, invalidation: p[5], targets: [r(0.382), r(0.618)],
       note: `A normal correction retraces 38-62% of the whole move. A move beyond ${p[5].toFixed(2)} means the fifth wave is still extending.`,
     };
   }
