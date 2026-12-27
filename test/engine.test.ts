@@ -4,6 +4,7 @@ import { adx, adxSeries, cmf, cmfSeries, bollinger, weekly } from "../lib/engine
 import { indicatorPanel, rankOf, strength, weekFinished } from "../lib/panel";
 import { Bar, rsi, sma } from "../lib/engine/indicators";
 import { pivots, elliott, wave12, splitsInto } from "../lib/engine/elliott";
+import { flatKind, triangleKind, diagonalKind, truncated, tripleThree, extended } from "../lib/engine/forms";
 import { bigPicture } from "../lib/engine/bigpicture";
 import { demark } from "../lib/engine/demark";
 import { adjust } from "../lib/data";
@@ -155,12 +156,32 @@ test("the bigger picture reads double corrections, expanded flats and a five-wav
   const b = bigPicture(legs(...pad, ...fall, 2544, 2216, 2660, 2320, 2789, 2291, 2815), 0.12, 750)!;
   assert.equal(b.trend, false); assert.equal(b.prior.form, "wxy");
   assert.deepEqual(b.prior.points.map(p => [p.label, Math.round(p.p)]), [["W", 2350], ["X", 3475], ["Y", 2009]]);
-  assert.deepEqual([b.one!.p, b.two!.p].map(Math.round), [2660, 2291]); assert.equal(b.insideTwo.form, "flat");
+  assert.deepEqual([b.one!.p, b.two!.p].map(Math.round), [2660, 2291]); assert.equal(b.insideTwo.form, "expanded flat");
   assert.equal(Math.round(b.targets[1]), 3344); assert.equal(Math.round(b.hurdle!), 3270);
   // Its weekly history: five waves up are wave (1), and the fall since then is wave (2).
   const w = bigPicture(legs(260, 255, 260, 255, 260, 212, 462, 325, 1085, 685, 5690, 2350, 3475, 2009, 2815), 0.22, 750)!;
   assert.equal(w.trend, true); assert.equal(w.dir, "up"); assert.equal(w.insideOne.kind, "five");
   assert.deepEqual([w.origin.p, w.one!.p, w.two!.p].map(Math.round), [212, 5690, 2009]); assert.equal(w.stage, "wave 3 possible");
+});
+test("every Elliott shape has a name", () => {
+  assert.deepEqual([[0, 100, 5, 102], [0, 100, -20, 120], [0, 100, -20, 90], [0, 100, 50, 150]].map(flatKind), ["regular", "expanded", "running", null]);
+  const t = (v: number[], rising = true) => triangleKind(v, rising);
+  assert.equal(t([0, 100, 20, 80, 40, 65]), "contracting"); assert.equal(t([0, 100, -15, 80, 20, 60]), "running"); assert.equal(t([0, 100, 20, 99, 50, 90]), "ascending");
+  assert.equal(t([0, 100, 20, 70, 21, 50]), "descending"); assert.equal(t([0, 100, 20, 70, 21, 50], false), "ascending"); assert.equal(t([0, 100, -10, 130, -60, 170]), "expanding");
+  assert.equal(diagonalKind([0, 100, 40, 125, 90, 140]), "contracting"); assert.equal(diagonalKind([0, 50, 20, 90, 40, 150]), "expanding"); assert.equal(diagonalKind([0, 50, 20, 120, 80, 150]), null);
+  assert.ok(truncated([0, 50, 20, 150, 100, 140])); assert.ok(!truncated([0, 50, 20, 150, 100, 160]));
+  assert.ok(tripleThree([0, 100, 50, 120, 60, 170])); assert.ok(!tripleThree([0, 50, 20, 120, 80, 150]));
+  assert.equal(extended([0, 50, 20, 150, 100, 150]), 3); assert.equal(extended([0, 50, 20, 75, 55, 110]), null);
+});
+test("the bigger picture reads an unfinished fifth wave and five waves of uneven size", () => {
+  // Nippon Life India AMC, daily: waves (1) to (3) done and wave (4) still above wave (1).
+  const n = bigPicture(legs(440, 460, 440, 460, 445, 460, 430, 816, 498, 1270, 882, 1131, 972), 0.12, 750)!;
+  assert.equal(n.stage, "wave 4"); assert.equal(n.dir, "up"); assert.deepEqual([n.first, n.confirm, n.invalid].map(x => Math.round(x!)), [1131, 1270, 816]);
+  // A fall into wave (1) rules that reading out.
+  assert.equal(bigPicture(legs(440, 460, 440, 460, 445, 460, 430, 816, 498, 1270, 780, 1000), 0.12, 750)!.four, null);
+  // EPACK Durable: the small early wave 2 needs a finer swing than the later waves.
+  const e = bigPicture(legs(500, 480, 500, 480, 500, 480, 670, 316, 415, 340, 390, 196, 303, 214, 270, 150, 175, 135, 138), 0.12, 750)!;
+  assert.equal(e.prior.kind, "five"); assert.equal(Math.round(e.prior.points.at(-1)!.p), 135);
 });
 test("every finished wave 1 and 2 appears on the stock page", () => {
   let seen = 0;

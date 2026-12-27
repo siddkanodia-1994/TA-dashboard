@@ -64,7 +64,7 @@ export default function Page() {
     ...divergence.targets.map((t, k) => ({ price: t, label: `target ${k + 1} (${k === 0 && divergence.hit1 ? "reached" : pct(divergence.upside[k])})`, color: "#2456c7" })),
   ] : big ? [
     ...(big.levels.first != null ? [{ price: big.levels.first, label: "first confirmation", color: "#137a43" }] : []),
-    ...(big.levels.confirm != null ? [{ price: big.levels.confirm, label: "wave (1) end", color: "#2456c7" }] : []),
+    ...(big.levels.confirm != null ? [{ price: big.levels.confirm, label: big.stage === "wave 4" || big.stage === "wave 5 possible" ? "wave (3) end" : "wave (1) end", color: "#2456c7" }] : []),
     ...(big.levels.hurdle != null ? [{ price: big.levels.hurdle, label: "next hurdle", color: "#6b4fa0" }] : []),
     ...(big.levels.warning != null ? [{ price: big.levels.warning, label: "warning", color: "#d98200" }] : []),
     { price: big.levels.invalid, label: "count fails", color: "#b3261e" },

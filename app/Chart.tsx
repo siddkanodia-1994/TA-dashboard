@@ -37,6 +37,7 @@ export default function Chart({ data, view, pattern, divergence, trendline, wave
       // The end of each inner leg is already labelled by the main line.
       const inner = (l: typeof big.main) => l.map((p, k) => (k === l.length - 1 ? { ...p, label: "" } : p));
       draw(inner(big.insideOne), "#7f9cc9", 1, LineStyle.Dotted); draw(inner(big.insideTwo), "#d98200", 1, LineStyle.Dashed);
+      draw(inner(big.insideThree), "#7f9cc9", 1, LineStyle.Dotted); draw(inner(big.insideFour), "#d98200", 1, LineStyle.Dashed);
       draw(big.main.map((p, k) => (k ? p : { ...p, label: "" })), "#2456c7", 3);
       if (big.ahead) {
         const step = data.bars.length > 1 && Date.parse(data.bars[1].time) - Date.parse(data.bars[0].time) > 6 * 864e5 ? 7 : 1, t = new Date(data.bars[data.bars.length - 1].time + "T00:00:00Z"), future: any[] = [];

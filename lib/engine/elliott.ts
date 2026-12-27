@@ -1,10 +1,11 @@
 import { Bar } from "./indicators";
+import { flatKind, triangleKind, diagonalKind, tripleThree, truncated } from "./forms";
 // Elliott wave counts from published rules (Frost and Prechter's three rules, plus the usual guidelines).
 // Rules decide whether a count exists. Guidelines only grade how well it fits, and are listed on the page.
 export type Pivot = { t: "H" | "L"; i: number; p: number; seen: number };
 export type Point = { i: number; p: number; label: string };
 /** What stage the count is at. A name ending in "forming" or "started" means its last wave is still moving. */
-export type Stage = "wave 2 forming" | "wave 3 possible" | "wave 3 started" | "wave 4 forming" | "wave 5 possible" | "wave 5 started" | "five waves done" | "diagonal done" | "three-part move" | "flat" | "triangle";
+export type Stage = "wave 2 forming" | "wave 3 possible" | "wave 3 started" | "wave 4 forming" | "wave 5 possible" | "wave 5 started" | "five waves done" | "diagonal done" | "three-part move" | "flat" | "triangle" | "double correction" | "triple correction" | "leading diagonal";
 /** A guideline and whether the count meets it. */
 export type Check = { ok: boolean; text: string };
 export type Count = { stage: Stage; title: string; points: Point[]; invalidation: number; trigger: number; targets: number[]; bias: "up" | "down"; note: string; checks: Check[]; /** Swing size that defined the waves, such as 0.12. */ swing: number };
@@ -72,9 +73,7 @@ export function valid(q: Pivot[], s: number): boolean {
 }
 /** Five overlapping, shrinking waves: the one five-wave form in which wave 4 may enter wave 1. */
 export function diagonal(q: Pivot[], s: number): boolean {
-  if (q.length !== 6) return false;
-  const v = q.map(x => x.p * s), w = [1, 2, 3, 4, 5].map(k => Math.abs(v[k] - v[k - 1]));
-  return v[2] > v[0] && v[3] > v[1] && v[4] > v[2] && v[4] <= v[1] && v[5] > v[3] && w[2] < w[0] && w[3] < w[1] && w[4] < w[2];
+  return diagonalKind(q.map(x => x.p * s)) === "contracting";
 }
 /** Whether the leg between two pivots splits into `n` smaller waves (5 for a trending leg, 3 for a correction) at some smaller swing size. */
 export function splitsInto(n: 3 | 5, B: Bar[], a: Pivot, b: Pivot, thr: number): boolean {
@@ -187,9 +186,13 @@ function other(B: Bar[], q: Pivot[], thr: number): Omit<Count, "swing">[] {
   const p = q.map(x => x.p), s = q[0].t === "L" ? 1 : -1, up = s === 1, opp = up ? "down" as const : "up" as const, v = p.map(x => x * s);
   const pts = (labels: string[]) => q.map((x, k) => ({ i: x.i, p: x.p, label: labels[k] })), back = (from: number, d: number) => floor(from - s * d), out: Omit<Count, "swing">[] = [];
   if (q.length === 4) {
-    const a = v[1] - v[0], r = (v[1] - v[2]) / a;
-    if (a > 0 && r >= 0.9 && r <= 2 && v[3] > v[2] && (v[3] > v[1] || r > 1) && v[3] > v[0]) {
-      const kind = v[3] <= v[1] ? "running" : r > 1.05 ? "expanded" : "regular";
+    const a = v[1] - v[0], r = (v[1] - v[2]) / a, kind = flatKind(v), three = [0, 2].map(k => splitsInto(3, B, q[k], q[k + 1], thr));
+    if (a > 0 && r >= 0.236 && r < 0.9 && v[3] > v[1] && three.every(Boolean)) out.push({
+      stage: "double correction", title: `Double correction (W-X-Y) done; ${opp} move expected`, bias: opp, points: pts(["0", "W", "X", "Y"]), trigger: p[2], invalidation: p[3], targets: [back(p[3], 0.382 * (v[3] - v[0])), back(p[3], 0.618 * (v[3] - v[0]))],
+      note: `Both legs split into three, so this is two corrections joined by wave X, not the start of a five-wave ${up ? "rise" : "fall"}. A third correction (Z) can still follow.`,
+      checks: three.map((ok, k) => ({ ok, text: `Wave ${"WY"[k]} splits into three smaller waves.` })),
+    });
+    if (kind) {
       out.push({
         stage: "flat", title: `Sideways correction (${kind} flat) done; ${opp} move expected`, bias: opp, points: pts(["0", "A", "B", "C"]), trigger: p[2], invalidation: p[3], targets: [back(p[2], 0.382 * a), back(p[2], 0.618 * a)],
         note: `Wave B gave back ${pct(r)} of wave A, which makes this a flat. After a flat, the earlier ${up ? "fall" : "rise"} usually resumes.`, checks: abcChecks(B, q, thr, true),
@@ -197,22 +200,42 @@ function other(B: Bar[], q: Pivot[], thr: number): Omit<Count, "swing">[] {
     }
   }
   if (q.length === 6) {
-    if (diagonal(q, s)) out.push({
-      stage: "diagonal done", title: `Ending diagonal ${up ? "up" : "down"} done; reversal expected`, bias: opp, points: pts(["0", "1", "2", "3", "4", "5"]), trigger: p[4], invalidation: p[5], targets: [back(p[5], 0.618 * (v[5] - v[0])), p[0]],
-      note: "Five overlapping waves, each push smaller than the last. They usually end a trend, and price often returns to where the diagonal began.",
+    const wedge = diagonalKind(v);
+    if (wedge) out.push({
+      stage: "diagonal done", title: `${wedge === "expanding" ? "Expanding" : "Ending"} diagonal ${up ? "up" : "down"} done; reversal expected`, bias: opp, points: pts(["0", "1", "2", "3", "4", "5"]), trigger: p[4], invalidation: p[5], targets: [back(p[5], 0.618 * (v[5] - v[0])), p[0]],
+      note: `Five overlapping waves, each push ${wedge === "expanding" ? "larger" : "smaller"} than the last. ${wedge === "expanding" ? "This form is rare. " : ""}At the end of a trend, price often returns to where the diagonal began. At the start of a new trend it is a leading diagonal, and only a normal wave 2 pullback follows.`,
       checks: [1, 3, 5].map(k => { const ok = splitsInto(3, B, q[k - 1], q[k], thr); return { ok, text: `Wave ${k} ${ok ? "splits" : "does not clearly split"} into three smaller waves.` }; }),
     });
-    // Contracting triangle: every leg stays inside the one two before it. B may pass the start.
+    if (truncated(v) && splitsInto(5, B, q[2], q[3], thr)) out.push({
+      stage: "five waves done", title: `Five waves ${up ? "up" : "down"} done with a truncated fifth; correction expected`, bias: opp, points: pts(["0", "1", "2", "3", "4", "5"]), trigger: p[4], invalidation: p[3], targets: [back(p[3], 0.382 * (v[3] - v[0])), back(p[3], 0.618 * (v[3] - v[0]))],
+      note: "Wave 5 stopped short of the wave 3 end. This is rare, follows a very strong wave 3, and warns of a sharp reversal.", checks: impulseChecks(B, q, thr),
+    });
+    if (tripleThree(v)) {
+      const three = [0, 2, 4].map(k => splitsInto(3, B, q[k], q[k + 1], thr));
+      if (three.filter(Boolean).length >= 2) out.push({
+        stage: "triple correction", title: `Triple correction (W-X-Y-X-Z) done; ${opp} move expected`, bias: opp, points: pts(["0", "W", "X", "Y", "X", "Z"]), trigger: p[4], invalidation: p[5], targets: [back(p[5], 0.382 * (v[5] - v[0])), back(p[5], 0.618 * (v[5] - v[0]))],
+        note: "Three corrections joined by two X waves. This is rare, and it is the longest form a correction can take.", checks: three.map((ok, k) => ({ ok, text: `Wave ${"WYZ"[k]} ${ok ? "splits" : "does not clearly split"} into three smaller waves.` })),
+      });
+    }
+    const tri = triangleKind(v, up);
     const w = [1, 2, 3, 4, 5].map(k => Math.abs(v[k] - v[k - 1]));
-    if (v[1] > v[3] && v[3] > v[5] && v[2] < v[4] && v[5] > v[4] && w[1] <= 2 * w[0]) {
-      const ratios = [w[2] / w[0], w[3] / w[1], w[4] / w[2]], near = ratios.filter(x => x >= 0.5 && x <= 0.8).length, h = Math.max(w[0], w[1]);
+    if (tri) {
+      const ratios = [w[2] / w[0], w[3] / w[1], w[4] / w[2]], grow = tri === "expanding", near = ratios.filter(x => grow ? x >= 1.2 && x <= 2 : x >= 0.5 && x <= 0.8).length, h = Math.max(w[0], w[1]);
       out.push({
-        stage: "triangle", title: `Triangle (A-B-C-D-E) done; ${opp} move expected`, bias: opp, points: pts(["0", "A", "B", "C", "D", "E"]), trigger: p[4], invalidation: p[5], targets: [back(p[4], 0.618 * h), back(p[4], h)],
-        note: "Five shrinking, overlapping swings. A triangle usually comes just before the last move of a trend, so the move that follows is often short and quick.",
-        checks: [{ ok: near >= 2, text: `${near} of 3 legs are 50% to 80% of the leg two before (usual: about 62%).` },
+        stage: "triangle", title: `${tri[0].toUpperCase() + tri.slice(1)} triangle (A-B-C-D-E) done; ${opp} move expected`, bias: opp, points: pts(["0", "A", "B", "C", "D", "E"]), trigger: p[4], invalidation: p[5], targets: [back(p[4], 0.618 * h), back(p[4], h)],
+        note: `Five ${grow ? "growing" : "shrinking"}, overlapping swings.${grow ? " This form is rare." : ""} A triangle usually comes just before the last move of a trend, so the move that follows is often short and quick.`,
+        checks: [{ ok: near >= 2, text: `${near} of 3 legs are ${grow ? "120% to 200% of the leg two before (usual: about 162%)" : "50% to 80% of the leg two before (usual: about 62%)"}.` },
           ...[1, 3].map(k => { const ok = splitsInto(3, B, q[k - 1], q[k], thr); return { ok, text: `Wave ${"ABCDE"[k - 1]} ${ok ? "splits" : "does not clearly split"} into three smaller waves.` }; })],
       });
     }
+  }
+  if (q.length === 7) {
+    const wedge = diagonalKind(v.slice(0, 6)), r = (v[5] - v[6]) / (v[5] - v[0]), dir = up ? "up" as const : "down" as const;
+    if (wedge && r >= RETRACE[0] && r <= RETRACE[1]) out.push({
+      stage: "leading diagonal", title: `Leading diagonal ${dir} and wave 2 done; wave 3 possible`, bias: dir, points: pts(["0", "i", "ii", "iii", "iv", "1", "2"]), trigger: p[5], invalidation: p[6], targets: [1, 1.618].map(k => floor(p[6] + s * k * (v[5] - v[0]))),
+      note: `Five overlapping waves at the start of a move, then a pullback of ${pct(r)}. A leading diagonal is wave 1 of a new trend, and is less common than a normal five.`,
+      checks: [1, 3, 5].map(k => { const ok = splitsInto(3, B, q[k - 1], q[k], thr) || splitsInto(5, B, q[k - 1], q[k], thr); return { ok, text: `Wave ${["", "i", "", "iii", "", "v"][k]} ${ok ? "splits" : "does not clearly split"} into three or five smaller waves.` }; }),
+    });
   }
   return out;
 }
@@ -227,7 +250,7 @@ export function elliott(B: Bar[], thr: number): Count[] {
   for (let start = Math.max(0, P.length - 9); start < P.length - 1; start++) {
     const s = P[start].t === "L" ? 1 : -1;
     if (!majorStart(B, P[start])) continue;
-    for (const len of [4, 6]) {
+    for (const len of [4, 6, 7]) {
       const q = P.slice(start); if (q.length !== len) continue;
       for (const c of other(B, q, thr)) if (intact(q[len - 1].i, c)) keep({ ...c, swing: thr }, q, 0);
     }
