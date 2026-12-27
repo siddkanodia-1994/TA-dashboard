@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Bar, rsi, sma } from "../lib/engine/indicators";
-import { pivots, elliott, wave12 } from "../lib/engine/elliott";
+import { pivots, elliott, wave12, splitsInto } from "../lib/engine/elliott";
 import { demark } from "../lib/engine/demark";
 import { adjust } from "../lib/data";
 import { scan, follow, chartPatterns, DAILY, WEEKLY } from "../lib/engine/shapes";
@@ -57,6 +57,29 @@ test("a bounce inside a larger fall does not start a new count", () => {
   const c = elliott(legs(279, 330, 384, 295, 339, 281, 320), 0.12);
   assert.equal(c.length, 1); assert.equal(c[0].stage, "three-part move"); assert.equal(c[0].bias, "up");
   assert.equal(c[0].points[0].p, 384); assert.equal(c[0].invalidation, 281);
+});
+test("published five-wave rules hold for every count", () => {
+  const five = elliott(legs(150, 130, 100, 140, 120, 190, 160, 200, 175), 0.1)[0];
+  assert.equal(five.stage, "five waves done"); assert.equal(five.bias, "down");
+  // Wave 3 the shortest: not a five-wave move.
+  assert.ok(!elliott(legs(150, 130, 100, 140, 120, 155, 141, 185, 165), 0.08).some(c => c.stage === "five waves done"));
+  for (let n = 200; n <= series.length; n += 5) for (const c of elliott(series.slice(0, n), 0.08)) {
+    const s = c.points[1].p > c.points[0].p ? 1 : -1, v = c.points.map(x => x.p * s);
+    assert.ok(c.points.every((x, k) => !k || x.i > c.points[k - 1].i));
+    if (/^wave|five/.test(c.stage)) {
+      assert.ok(v[2] > v[0], "wave 2 stays beyond the start"); if (v.length > 4) assert.ok(v[4] > v[1], "wave 4 stays out of wave 1");
+    }
+    if (c.stage === "five waves done") { const [a, b, d] = [v[1] - v[0], v[3] - v[2], v[5] - v[4]]; assert.ok(!(b < a && b < d), "wave 3 is not the shortest"); }
+  }
+});
+test("flat, triangle, diagonal and smaller waves are recognised", () => {
+  const top = (...p: number[]) => elliott(legs(60, 80, 100, ...p), 0.08).map(c => c.stage);
+  assert.ok(top(80, 99, 78, 88).includes("flat"));
+  assert.ok(top(75, 95, 81, 92, 84, 91.5).includes("triangle"));
+  const wedge = legs(140, 120, 100, 130, 108, 134, 120, 138, 125);
+  assert.ok(elliott(wedge, 0.08).some(c => c.stage === "diagonal done" && c.bias === "down"));
+  const B = legs(100, 110, 105, 130, 118, 140), end = (i: number, t: "L" | "H") => ({ t, i, p: t === "L" ? B[i].l : B[i].h, seen: i });
+  assert.ok(splitsInto(5, B, end(0, "L"), end(B.length - 1, "H"), 0.12)); assert.ok(!splitsInto(3, B, end(0, "L"), end(B.length - 1, "H"), 0.12));
 });
 test("every finished wave 1 and 2 appears on the stock page", () => {
   let seen = 0;

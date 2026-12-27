@@ -13,8 +13,11 @@
 - Keep the no-look-ahead test passing. If a signal rule changes, rerun the backtest before showing its record.
 
 ## Elliott counts
-- lib/engine/elliott.ts: a wave is done only after price turns by the swing size (12% daily, 22% weekly) from its end. A count must start at the extreme of the 30 bars before it, and wave 2 must retrace 38.2-78.6%. `wave12()` holds the shared wave 1 and 2 rules; use it in any wave 3 list so that the list and the stock page agree. The page shows no count when nothing passes.
-- These counts were checked on 131 stocks for stability, not profit. The wave 3 record in record.json comes from `wave3Signals`, which has no major-start rule.
+- lib/engine/elliott.ts. Rules decide if a count exists: wave 2 stays beyond the start of wave 1, wave 3 is never the shortest, wave 4 stays out of wave 1 (except in a diagonal). Ours on top: a wave is done only after price turns by the swing size, a count starts at the extreme of the 30 bars before it, and wave 2 retraces 38.2-78.6%.
+- The Elliott view draws the preferred count from its first wave, with its own confirm, cancel and target levels. "Weak fit" means under half its guidelines are met.
+- Guidelines (subwaves, alternation, proportions) are listed as met or not met and never create a count. Also read: zigzag, flat, triangle, ending diagonal. Not covered: combinations (W-X-Y), leading and expanding diagonals, expanding triangles, truncated fifth waves.
+- Swings: 12% daily and 22% weekly, then 8% and 15% if nothing qualifies. `wave12()` holds the shared wave 1 and 2 rules; the wave 3 list must use it.
+- lib/record.json "waves" is written by research/waves.ts (492 stocks). Rerun it when a rule changes. Finding: counts reach their confirmation level about as often as chance, so always show the record.
 
 ## Chart patterns
 - lib/engine/shapes.ts: eleven chart patterns with outline, stop and targets (62% and 100% of the measured move). lib/explain.ts: text for the panel that follows the chart toggle.
@@ -27,7 +30,7 @@
 ## State (27 Dec 2026)
 - Version 1 is deployed on Vercel (project `ta-dashboard`); pushes to `main` deploy to production.
 - Prices come from Yahoo. BSE listings with under 250 days fall back to the NSE listing of the same company.
-- `npm test` (22 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
+- `npm test` (24 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
 - The log covers stocks someone opens, not the whole market, so its score is not a fair sample until the screener (step 3) logs every stock. Bars logged before 16:00 IST are marked provisional.
 - The owner wants colleagues-only access. First confirm that `APP_PASSWORD` is set in Vercel and that this repository is private.
 

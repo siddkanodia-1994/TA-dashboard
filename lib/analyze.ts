@@ -1,7 +1,7 @@
 import { Bar, sma, ema, rsi, adx, cmf, trueRange, weekly } from "./engine/indicators";
 import { demark } from "./engine/demark";
 import { patternSignals, forming, rsiDivergence, Signal } from "./engine/patterns";
-import { elliott, wave3Signals, pivots, DAILY_SWING, WEEKLY_SWING } from "./engine/elliott";
+import { readWaves, wave3Signals, pivots, DAILY_SWING, DAILY_FINE, WEEKLY_SWING, WEEKLY_FINE } from "./engine/elliott";
 import { chartPatterns, DAILY, WEEKLY } from "./engine/shapes";
 import { explainPattern, explainDemark, explainWaves, Frame } from "./explain";
 import { rsiStudy } from "./rsi-study";
@@ -24,14 +24,14 @@ export function simulate(B: Bar[], i: number, stop: number): { ret: number; r: n
   const ret = x / e - 1 - 0.003;
   return { ret, r: ret / ((e - s) / e) };
 }
-function frame(B: Bar[], thr: number) {
+function frame(B: Bar[], sizes: number[]) {
   const C = B.map(b => b.c), n = B.length, last = (a: number[]) => a[n - 1];
   const r = rsi(C), e26 = ema(C, 26);
   const m = ema(C, 12).map((x, i) => x - e26[i]), sig = ema(m, 9);
   return {
     rsi: last(r), macd: last(m), macdSignal: last(sig), adx: adx(B), cmf: cmf(B), atr: last(sma(trueRange(B), 14)),
     sma20: last(sma(C, 20)), sma50: last(sma(C, 50)), sma200: last(sma(C, 200)),
-    counts: elliott(B, thr), demark: demark(B), divergence: rsiDivergence(B), rsiSeries: r,
+    counts: readWaves(B, sizes), demark: demark(B), divergence: rsiDivergence(B), rsiSeries: r,
   };
 }
 function swingLevels(B: Bar[]) {
@@ -46,7 +46,7 @@ function swingLevels(B: Bar[]) {
 export function analyze(h: History) {
   const B = h.bars;
   if (B.length < 60) throw new Error("Too little price history to analyse (under 60 days)");
-  const W = weekly(B), d = frame(B, DAILY_SWING), w = frame(W, WEEKLY_SWING);
+  const W = weekly(B), d = frame(B, [DAILY_SWING, DAILY_FINE]), w = frame(W, [WEEKLY_SWING, WEEKLY_FINE]);
   const price = B[B.length - 1].c, prev = B[B.length - 2].c;
   const above = (x: number) => Number.isFinite(x) && price > x;
   const score = [above(d.sma50), above(d.sma200), above(w.sma20), d.sma50 > d.sma200, d.macd > d.macdSignal].filter(Boolean).length;

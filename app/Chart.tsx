@@ -4,8 +4,8 @@ import { createChart, createSeriesMarkers, CandlestickSeries, LineSeries, LineSt
 import type { Analysis, PatternView, RsiView } from "@/lib/analyze";
 
 export type View = "waves" | "demark" | "patterns" | "rsi";
-type Props = { data: Analysis["charts"]["daily"]; view: View; pattern: PatternView | null; divergence: RsiView["list"][number] | null; trendline: RsiView["trendline"]; levels: { price: number; label: string; color: string }[] };
-export default function Chart({ data, view, pattern, divergence, trendline, levels }: Props) {
+type Props = { data: Analysis["charts"]["daily"]; view: View; pattern: PatternView | null; divergence: RsiView["list"][number] | null; trendline: RsiView["trendline"]; /** Bars covered by the Elliott count, or 0. */ waveBars: number; levels: { price: number; label: string; color: string }[] };
+export default function Chart({ data, view, pattern, divergence, trendline, waveBars, levels }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!ref.current) return;
@@ -20,7 +20,14 @@ export default function Chart({ data, view, pattern, divergence, trendline, leve
       s.setData(d); return s;
     };
     line(data.sma20, "#9aa0a6"); line(data.sma50, "#2456c7"); line(data.sma200, "#8a4fbf");
+    // Keep a drawing's own levels in view.
+    const keep = (v: number[]) => candles.applyOptions({ autoscaleInfoProvider: (base: () => any) => {
+      const a = base();
+      if (a?.priceRange) a.priceRange = { minValue: Math.min(a.priceRange.minValue, ...v), maxValue: Math.max(a.priceRange.maxValue, ...v) };
+      return a;
+    } });
     if (view === "waves" && data.waves.length) {
+      if (waveBars) keep(levels.map(l => l.price));
       const w = line(data.waves.map(p => ({ time: p.time, value: p.value })), "#d98200", 2);
       createSeriesMarkers(w, data.waves.map((p, k) => {
         const prev = data.waves[k - 1]?.value ?? data.waves[k + 1]?.value;
@@ -34,12 +41,6 @@ export default function Chart({ data, view, pattern, divergence, trendline, leve
         .sort((a, b) => a.time.localeCompare(b.time))
         .map(m => ({ time: m.time, position: m.side === "sell" ? "aboveBar" : "belowBar", shape: "circle", size: m.n === 9 || m.n === 13 ? 1 : 0, color: m.kind === "countdown" ? "#2456c7" : m.side === "sell" ? "#b3261e" : "#137a43", text: String(m.n) }) as any));
     }
-    // Keep a drawing's own levels in view.
-    const keep = (v: number[]) => candles.applyOptions({ autoscaleInfoProvider: (base: () => any) => {
-      const a = base();
-      if (a?.priceRange) a.priceRange = { minValue: Math.min(a.priceRange.minValue, ...v), maxValue: Math.max(a.priceRange.maxValue, ...v) };
-      return a;
-    } });
     const study = view === "rsi", drawn = study ? divergence : null, tone = drawn?.side === "up" ? "#137a43" : "#b3261e";
     if (drawn) {
       line(drawn.points.map(p => ({ time: p.time, value: p.price })), tone, 3);
@@ -73,8 +74,8 @@ export default function Chart({ data, view, pattern, divergence, trendline, leve
     }
     chart.panes()[0].setStretchFactor(study ? 3 : 4); chart.panes()[1]?.setStretchFactor(study ? 2 : 1);
     const n = data.bars.length;
-    chart.timeScale().setVisibleLogicalRange({ from: n - Math.max(160, view === "patterns" && pattern ? pattern.bars + 20 : 0, drawn ? drawn.bars + 20 : 0), to: n + ((view === "patterns" && pattern) || (drawn && levels.length) ? 25 : 5) });
+    chart.timeScale().setVisibleLogicalRange({ from: n - Math.max(160, view === "patterns" && pattern ? pattern.bars + 20 : 0, drawn ? drawn.bars + 20 : 0, view === "waves" ? Math.min(waveBars + 15, n) : 0), to: n + ((view === "patterns" && pattern) || (view === "waves" && waveBars > 0) || (drawn && levels.length) ? 25 : 5) });
     return () => chart.remove();
-  }, [data, view, pattern, divergence, trendline, levels]);
+  }, [data, view, pattern, divergence, trendline, waveBars, levels]);
   return <div ref={ref} style={{ height: view === "rsi" ? 600 : 520 }} />;
 }
