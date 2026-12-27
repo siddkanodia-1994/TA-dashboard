@@ -1,4 +1,4 @@
-import { Bar, sma, ema, rsi, adx, cmf, trueRange, weekly } from "./engine/indicators";
+import { Bar, sma, ema, rsi, adx, cmf, atrSeries, weekly } from "./engine/indicators";
 import { demark } from "./engine/demark";
 import { patternSignals, forming, rsiDivergence, Signal } from "./engine/patterns";
 import { elliott, wave3Signals, pivots } from "./engine/elliott";
@@ -30,7 +30,7 @@ function frame(B: Bar[], thr: number) {
   const r = rsi(C), e26 = ema(C, 26);
   const m = ema(C, 12).map((x, i) => x - e26[i]), sig = ema(m, 9);
   return {
-    rsi: last(r), macd: last(m), macdSignal: last(sig), adx: adx(B), cmf: cmf(B), atr: last(sma(trueRange(B), 14)),
+    rsi: last(r), macd: last(m), macdSignal: last(sig), adx: adx(B), cmf: cmf(B), atr: last(atrSeries(B)),
     sma20: last(sma(C, 20)), sma50: last(sma(C, 50)), sma200: last(sma(C, 200)),
     counts: elliott(B, thr), demark: demark(B), divergence: rsiDivergence(B), rsiSeries: r,
   };

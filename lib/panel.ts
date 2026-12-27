@@ -1,4 +1,4 @@
-import { Bar, sma, ema, rsi, adxSeries, cmfSeries, trueRange, bollinger } from "./engine/indicators";
+import { Bar, sma, ema, rsi, adxSeries, cmfSeries, atrSeries, bollinger } from "./engine/indicators";
 import { demark, DeMark } from "./engine/demark";
 import { rsiDivergence } from "./engine/patterns";
 import type { Close } from "./data";
@@ -114,7 +114,7 @@ function flowCell(B: Bar[], tf: Frame): Cell {
   };
 }
 function atrCell(B: Bar[], tf: Frame): Cell {
-  const atr = sma(trueRange(B), 14), a = atr.map((x, i) => (100 * x) / B[i].c), v = a[a.length - 1], rank = rankOf(a, LOOKBACK[tf]);
+  const atr = atrSeries(B), a = atr.map((x, i) => (100 * x) / B[i].c), v = a[a.length - 1], rank = rankOf(a, LOOKBACK[tf]);
   if (!ok(v)) return none(`Needs 14 ${tf}s of history.`);
   const high = rank != null && rank >= 80, low = rank != null && rank <= 20;
   return {
