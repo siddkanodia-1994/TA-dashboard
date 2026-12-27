@@ -51,6 +51,8 @@
 ## DeMark
 - lib/engine/demark.ts. A new setup on the same side restarts a running countdown only if it reaches 22 bars or its true range is 100-200% of the setup before it (Symbolik's published rule; older texts say 18 bars). An opposite setup always replaces it. research/backtest.py holds the same rule for buys. Change both together.
 - Also shown: perfected 9s, "+" where the 13 against 8 rule put off a 13, and a risk level after a 13. Symbolik names the risk level but gives no formula. Ours is one true range beyond the most extreme bar, the commonly used version, not checked against a primary source.
+- Levels on the DeMark chart come from `demarkPlan()`: the latest 9 or 13 still in play (60 days or 26 weeks). Trigger is a finished close beyond the close four bars earlier (a price flip), so it moves each bar until passed. Support (resistance for sells) is the risk level, one true range beyond the extreme, and only a close beyond it fails. Target is the setup's TDST level. DeMark names no target, so this is our choice. With no signal in play, the general daily levels are drawn. Finding: the target was reached about as often as from random days (weekly buy 13s did worse), so always show the record.
+- app/demark-marks.ts draws the counts as a chart primitive, because the library's own markers overlap.
 - lib/record.json "buy" and "warn" are written by research/backtest.py (492 stocks), run from a folder that holds data/*.json. "demark" (daily and weekly, all four signals) is written by research/demark.ts.
 
 ## RSI study
@@ -61,7 +63,7 @@
 ## State (27 Dec 2026)
 - Version 1 is deployed on Vercel (project `ta-dashboard`); pushes to `main` deploy to production.
 - Prices come from Yahoo. BSE listings with under 250 days fall back to the NSE listing of the same company.
-- `npm test` (49 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
+- `npm test` (50 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
 - The log covers stocks someone opens, not the whole market, so its score is not a fair sample until the screener (step 3) logs every stock. Bars logged before 16:00 IST are marked provisional.
 - The owner wants colleagues-only access. First confirm that `APP_PASSWORD` is set in Vercel and that this repository is private.
 

@@ -1,11 +1,11 @@
 import { Bar, sma, ema, rsi, adx, cmf, atrSeries, weekly } from "./engine/indicators";
-import { demark } from "./engine/demark";
+import { demark, demarkPlan, PLAN_BARS } from "./engine/demark";
 import { patternSignals, rsiDivergence, Signal } from "./engine/patterns";
 import { readWaves, wave3Signals, pivots, DAILY_SWING, DAILY_FINE, WEEKLY_SWING, WEEKLY_FINE } from "./engine/elliott";
 import { dailyReading, Nested } from "./engine/nesting";
 import { BIG_WINDOW, Big } from "./engine/bigpicture";
 import { chartPatterns, DAILY, WEEKLY, STRONG } from "./engine/shapes";
-import { explainPattern, explainDemark, explainWaves, explainBig, levelRecord, Frame } from "./explain";
+import { explainPattern, explainDemark, planText, noPlanText, explainWaves, explainBig, levelRecord, Frame } from "./explain";
 import { cardLevels, LEVEL_SWING } from "./engine/levels";
 import { rsiStudy } from "./rsi-study";
 import record from "./record.json";
@@ -123,7 +123,13 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
       explain: explainPattern(p, bars, tf),
     };
   });
-  const view = (bars: Bar[], x: ReturnType<typeof frame>, tf: Frame) => ({ patterns: patterns(bars, tf), demark: explainDemark(x.demark, bars, tf, done[tf]), waves: explainWaves(x.counts, bars, tf), big: tf === "daily" ? bigDaily : bigWeekly, rsi: rsiStudy(bars, x.rsiSeries, tf, done[tf]) });
+  // The DeMark signal in play, with its trigger, stop and target.
+  const plan = (bars: Bar[], x: ReturnType<typeof frame>, tf: Frame) => {
+    const p = demarkPlan(x.demark, bars, done[tf], PLAN_BARS[tf]); if (!p) return null;
+    const away = (v: number) => (v / price - 1) * 100;
+    return { ...planText(p, bars, tf, done[tf]), side: p.side, trigger: p.trigger, stop: p.stop, target: p.target, fired: p.fired == null ? null : bars[p.fired].d, bars: bars.length - p.i, away: { target: away(p.target), stop: away(p.stop) } };
+  };
+  const view = (bars: Bar[], x: ReturnType<typeof frame>, tf: Frame) => ({ patterns: patterns(bars, tf), demark: explainDemark(x.demark, bars, tf, done[tf]), plan: plan(bars, x, tf), noPlan: noPlanText(x.demark, bars, tf, done[tf]), waves: explainWaves(x.counts, bars, tf), big: tf === "daily" ? bigDaily : bigWeekly, rsi: rsiStudy(bars, x.rsiSeries, tf, done[tf]) });
   const strip = (x: ReturnType<typeof frame>) => ({
     rsi: x.rsi, macd: x.macd, macdSignal: x.macdSignal, adx: x.adx, cmf: x.cmf, atr: x.atr,
     sma20: x.sma20, sma50: x.sma50, sma200: x.sma200, divergence: x.divergence, counts: x.counts,
@@ -139,6 +145,7 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
   };
 }
 export type Analysis = ReturnType<typeof analyze>;
+export type DemarkLevels = Analysis["views"]["daily"]["plan"];
 export type PatternView = Analysis["views"]["daily"]["patterns"][number];
 export type BigChart = Analysis["views"]["daily"]["big"];
 export type RsiView = Analysis["views"]["daily"]["rsi"];
