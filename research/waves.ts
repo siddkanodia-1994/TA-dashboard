@@ -1,13 +1,14 @@
 // Tests the Elliott counts the dashboard shows: how often price reached the confirmation level before the cancel level,
 // against the odds a random walk would have from the same distances.
 // Run: npx tsx research/waves.ts <folder of Yahoo chart JSON files>. Writes lib/record.json "waves".
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Bar, weekly } from "../lib/engine/indicators";
 import { readWaves, DAILY_SWING, DAILY_FINE, WEEKLY_SWING, WEEKLY_FINE } from "../lib/engine/elliott";
 import { bigPicture, BIG_WINDOW, BIG_LEAST } from "../lib/engine/bigpicture";
 import { dailyReading } from "../lib/engine/nesting";
 import { adjust } from "../lib/data";
+import { files } from "./common";
 
 const dir = process.argv[2]; if (!dir) throw new Error("Give the data folder");
 function load(path: string): Bar[] {
@@ -37,7 +38,7 @@ function follow(into: Record<string, Tally>, key: string, X: Bar[], t: number, w
   }
 }
 let stocks = 0; const fits: Record<string, number> = {};
-for (const file of readdirSync(dir).filter(f => f.endsWith(".json") && !f.startsWith("^"))) {
+for (const file of files(dir)) {
   let D: Bar[]; try { D = load(join(dir, file)); } catch { continue; }
   if (D.length < 361) continue;
   stocks++;

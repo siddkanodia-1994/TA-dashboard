@@ -118,13 +118,17 @@ def simulate(O,H,L,C,i,stop):
     else:
         x=C[j]
     return (x/e-1)-.003, ((x/e-1)-.003)/((e-stop)/e)
+# All NSE and BSE companies above this market cap in Rs crore, as in research/common.ts.
+import pathlib
+ROOT=pathlib.Path(__file__).resolve().parent.parent; MIN_CAP=500
+keep={c[0] for c in json.loads((ROOT/'lib'/'universe.json').read_text())['companies'] if c[2]>=MIN_CAP}
 data={}
-for f in glob.glob('data/*.json'):
+for f in sorted(glob.glob('data/*.json')):
     s=f[5:-5]
+    if s not in keep: continue
     try: B=load(f)
     except Exception: continue
     if len(B)>300: data[s]=B
-data.pop('^NSEI',None)
 # equal-weight universe forward returns by entry date
 base={20:collections.defaultdict(list),60:collections.defaultdict(list)}
 arr={}
@@ -174,8 +178,7 @@ for k,v in sorted(res.items()):
 for h in (20,60):
     v=np.array([base[h][d] for d in base[h]]); print('base',h,'avg',v[:,0].mean(),'win',v[:,2].mean())
 # Write the signal tables shown on the dashboard. The other sections of record.json come from the .ts scripts.
-import pathlib
-path=pathlib.Path(__file__).resolve().parent.parent/'lib'/'record.json'
+path=ROOT/'lib'/'record.json'
 if path.exists():
     rec=json.loads(path.read_text())
     ex=lambda v:round(float(np.nanmean([x['x60'] for x in v]))*100,1)
@@ -184,6 +187,6 @@ if path.exists():
         if '(bearish)' in k: warn[k.replace(' (bearish)','')]=dict(n=len(v),excess60=ex(v)); continue
         P,R=np.array([x['sim'] for x in v]).T
         buy['Random day (benchmark)' if k.startswith('RANDOM') else k]=dict(n=len(v),win=round(float((P>0).mean())*100),avg=round(float(P.mean())*100,1),r=round(float(R.mean()),2),excess60=ex(v))
-    rec['universe']=f'{len(arr):,} NSE and BSE stocks worth over about ₹350 crore today, signals from late 2017'
+    rec['universe']=f'{len(arr):,} NSE and BSE stocks worth over ₹{MIN_CAP} crore today, signals from late 2017'
     rec['buy']=dict(sorted(buy.items(),key=lambda x:-x[1]['r'])); rec['warn']=dict(sorted(warn.items()))
     path.write_text(json.dumps(rec,indent=1,ensure_ascii=False)+'\n')
