@@ -12,6 +12,15 @@
 - lib/record.json: universe backtest (492 current Nifty 500 names, survivorship biased). The TypeScript signals matched the Python backtest on 12 stocks (1,713 signals, no mismatch).
 - Keep the no-look-ahead test passing. If a signal rule changes, rerun the backtest before showing its record.
 
+## Page tabs
+- app/tabs.ts lists the page tabs (Chart, Indicators). app/page.tsx shows the search box and tab bar on every tab, and keeps `?s=` and `?tab=` in the address. To add a tab, add it to `TABS` and render it in page.tsx.
+
+## Indicators section
+- It has its own tab. The Chart tab shows only the daily and weekly summary (`Glance`).
+- lib/panel.ts builds every reading, tag, meaning and rank; app/Indicators.tsx only draws them. No combined buy or sell score, by the owner's choice of scope.
+- Ranks compare a reading with the stock's own past (500 days, 260 weeks). Volume uses the last finished day or week. The readings have not been backtested.
+- Nifty closes come from `nifty()` in lib/data.ts; if that fails, only the "Strength vs Nifty 50" row is empty.
+
 ## Elliott counts
 - lib/engine/elliott.ts. Rules decide if a count exists: wave 2 stays beyond the start of wave 1, wave 3 is never the shortest, wave 4 stays out of wave 1 (except in a diagonal). Ours on top: a wave is done only after price turns by the swing size, a count starts at the extreme of the 30 bars before it, and wave 2 retraces 38.2-78.6%.
 - The Elliott view draws the preferred count from its first wave, with its own confirm, cancel and target levels. "Weak fit" means under half its guidelines are met.
@@ -35,7 +44,7 @@
 ## State (27 Dec 2026)
 - Version 1 is deployed on Vercel (project `ta-dashboard`); pushes to `main` deploy to production.
 - Prices come from Yahoo. BSE listings with under 250 days fall back to the NSE listing of the same company.
-- `npm test` (26 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
+- `npm test` (32 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
 - The log covers stocks someone opens, not the whole market, so its score is not a fair sample until the screener (step 3) logs every stock. Bars logged before 16:00 IST are marked provisional.
 - The owner wants colleagues-only access. First confirm that `APP_PASSWORD` is set in Vercel and that this repository is private.
 

@@ -21,20 +21,45 @@ export function rsi(c: number[], n = 14): number[] {
 export function trueRange(B: Bar[]): number[] {
   return B.map((b, i) => i ? Math.max(b.h - b.l, Math.abs(b.h - B[i - 1].c), Math.abs(b.l - B[i - 1].c)) : b.h - b.l);
 }
-export function adx(B: Bar[], n = 14): number {
+/** Average true range with Wilder's smoothing: a plain average of the first n bars, then (previous x (n - 1) + today) / n. */
+export function atrSeries(B: Bar[], n = 14): number[] {
+  const t = trueRange(B), out = new Array<number>(B.length).fill(NaN); let a = 0;
+  for (let i = 0; i < t.length; i++) { a = i < n ? a + t[i] / n : (a * (n - 1) + t[i]) / n; if (i >= n - 1) out[i] = a; }
+  return out;
+}
+/** ADX with its two direction lines. `value` is NaN until n bars have passed. */
+export function adxSeries(B: Bar[], n = 14): { value: number[]; plus: number[]; minus: number[] } {
+  const nan = () => new Array<number>(B.length).fill(NaN), out = { value: nan(), plus: nan(), minus: nan() };
   let tr = 0, p = 0, m = 0, a = 0, k = 0; const t = trueRange(B);
   for (let i = 1; i < B.length; i++) {
     const up = B[i].h - B[i - 1].h, dn = B[i - 1].l - B[i].l;
     const pdm = up > dn && up > 0 ? up : 0, mdm = dn > up && dn > 0 ? dn : 0;
-    tr = tr - tr / n + t[i]; p = p - p / n + pdm; m = m - m / n + mdm;
-    if (i >= n && tr) { const dx = p + m ? (100 * Math.abs(p - m)) / (p + m) : 0; k++; a = k <= n ? a + (dx - a) / k : (a * (n - 1) + dx) / n; }
+    // Wilder: plain sums of the first n bars, smoothed after that.
+    const keep = i > n ? 1 - 1 / n : 1; tr = tr * keep + t[i]; p = p * keep + pdm; m = m * keep + mdm;
+    if (i >= n && tr) {
+      const dx = p + m ? (100 * Math.abs(p - m)) / (p + m) : 0; k++; a = k <= n ? a + (dx - a) / k : (a * (n - 1) + dx) / n;
+      out.value[i] = a; out.plus[i] = (100 * p) / tr; out.minus[i] = (100 * m) / tr;
+    }
   }
-  return a;
+  return out;
+}
+export function adx(B: Bar[], n = 14): number {
+  return adxSeries(B, n).value.findLast(Number.isFinite) ?? 0;
+}
+export function cmfSeries(B: Bar[], n = 20): number[] {
+  const flow = sma(B.map(b => { const r = b.h - b.l; return r ? (((b.c - b.l) - (b.h - b.c)) / r) * b.v : 0; }), n), vol = sma(B.map(b => b.v), n);
+  return flow.map((x, i) => (vol[i] ? x / vol[i] : NaN));
 }
 export function cmf(B: Bar[], n = 20): number {
   let mf = 0, v = 0;
   for (const b of B.slice(-n)) { const r = b.h - b.l; mf += r ? (((b.c - b.l) - (b.h - b.c)) / r) * b.v : 0; v += b.v; }
   return v ? mf / v : 0;
+}
+/** Bollinger Bands: average plus and minus k population standard deviations. */
+export function bollinger(c: number[], n = 20, k = 2): { mid: number[]; upper: number[]; lower: number[] } {
+  const mid = sma(c, n);
+  const sd = mid.map((m, i) => Number.isFinite(m) ? Math.sqrt(c.slice(i - n + 1, i + 1).reduce((s, x) => s + (x - m) ** 2, 0) / n) : NaN);
+  return { mid, upper: mid.map((m, i) => m + k * sd[i]), lower: mid.map((m, i) => m - k * sd[i]) };
 }
 export function weekly(B: Bar[]): Bar[] {
   const W: Bar[] = [];

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { adx, adxSeries, cmf, cmfSeries, bollinger, weekly } from "../lib/engine/indicators";
+import { indicatorPanel, rankOf, strength, weekFinished } from "../lib/panel";
 import { Bar, rsi, sma } from "../lib/engine/indicators";
 import { pivots, elliott, wave12, splitsInto } from "../lib/engine/elliott";
 import { bigPicture } from "../lib/engine/bigpicture";
@@ -22,6 +24,42 @@ const series = randomWalk(11), walks = [11, 23, 37, 41, 59, 73].map(randomWalk);
 test("basic indicators", () => {
   assert.equal(sma([1, 2, 3, 4], 2)[3], 3.5);
   assert.equal(rsi(Array.from({ length: 30 }, (_, i) => i)).at(-1), 100);
+});
+test("indicator series end on the same values as the single readings", () => {
+  const C = series.map(b => b.c), b = bollinger(C), n = C.length - 1, w = C.slice(-20), m = w.reduce((s, x) => s + x, 0) / 20;
+  assert.ok(Math.abs(cmfSeries(series)[n] - cmf(series)) < 1e-9);
+  assert.equal(adxSeries(series).value[n], adx(series));
+  assert.ok(Math.abs(b.upper[n] - (m + 2 * Math.sqrt(w.reduce((s, x) => s + (x - m) ** 2, 0) / 20))) < 1e-6);
+});
+test("rank counts lower past readings and needs 100 of them", () => {
+  assert.equal(rankOf([...Array.from({ length: 200 }, (_, i) => i), 49.5], 100), 0);
+  assert.equal(rankOf([...Array.from({ length: 200 }, (_, i) => i), 149.5], 100), 50);
+  assert.equal(rankOf([1, 2, 3], 100), null);
+});
+test("strength vs Nifty compares the same dates, and survives a missing or stale index", () => {
+  const bars = series.slice(0, 100).map((b, i) => ({ ...b, c: i < 50 ? 100 : 120 })), index = bars.filter((_, i) => i % 7 !== 3).map((b, i) => ({ d: b.d, c: b.d < bars[50].d ? 1000 : 1100 }));
+  const cell = strength(bars, index, 63, 500, 60, "3 months");
+  assert.equal(cell.value, "+10.0 pts"); assert.equal(cell.tag, "Leading");
+  assert.equal(strength(bars, null, 63, 500, 60, "3 months").tag, "No data");
+  assert.equal(strength(bars, index.slice(0, 60), 63, 500, 60, "3 months").tag, "No data");
+});
+test("volume skips an unfinished day", () => {
+  const bars = series.slice(0, 400).map(b => ({ ...b, v: 100 })), last = bars[399]; bars[398].v = 300; last.v = 5;
+  const daily = (time: string) => indicatorPanel(bars, weekly(bars), `${last.d}T${time}:00Z`, null).groups.find(g => g.title === "Volume")!.rows[0].daily.value;
+  assert.equal(daily("06:00"), "3.00×"); assert.equal(daily("10:00"), "0.05×");
+});
+test("panel has no broken numbers, for long and short histories", () => {
+  for (const n of [60, 130, 300, 1500]) {
+    const bars = series.slice(-n), text = JSON.stringify(indicatorPanel(bars, weekly(bars), "2024-02-08T10:00:00Z", bars.map(b => ({ d: b.d, c: 1000 }))));
+    assert.ok(!/NaN|Infinity|undefined/.test(text) && !/\[null|,null[,\]]/.test(text), `${n} bars`);
+  }
+});
+test("a week ends after Friday's close, or at the weekend when Friday is a holiday", () => {
+  const thu = "2026-12-24", thuClose = "2026-12-24T10:00:00Z", at = (t: string) => Date.parse(t);
+  assert.equal(weekFinished(thu, thuClose, at("2026-12-25T12:00:00Z")), false);
+  assert.equal(weekFinished(thu, thuClose, at("2026-12-26T06:00:00Z")), true);
+  assert.equal(weekFinished("2026-12-18", "2026-12-18T09:00:00Z", at("2026-12-18T09:00:00Z")), false);
+  assert.equal(weekFinished("2026-12-18", "2026-12-18T10:00:00Z", at("2026-12-18T10:00:00Z")), true);
 });
 test("no look-ahead: a signal does not change when later bars arrive", () => {
   const full = allSignals(series);

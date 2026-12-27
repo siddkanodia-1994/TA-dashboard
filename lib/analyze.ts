@@ -1,4 +1,4 @@
-import { Bar, sma, ema, rsi, adx, cmf, trueRange, weekly } from "./engine/indicators";
+import { Bar, sma, ema, rsi, adx, cmf, atrSeries, weekly } from "./engine/indicators";
 import { demark } from "./engine/demark";
 import { patternSignals, forming, rsiDivergence, Signal } from "./engine/patterns";
 import { readWaves, wave3Signals, pivots, DAILY_SWING, DAILY_FINE, WEEKLY_SWING, WEEKLY_FINE } from "./engine/elliott";
@@ -7,7 +7,8 @@ import { chartPatterns, DAILY, WEEKLY } from "./engine/shapes";
 import { explainPattern, explainDemark, explainWaves, explainBig, Frame } from "./explain";
 import { rsiStudy } from "./rsi-study";
 import record from "./record.json";
-import type { History } from "./data";
+import type { Close, History } from "./data";
+import { indicatorPanel } from "./panel";
 
 export const BEARISH = ["Death cross", "Shooting star", "DeMark sell 9", "DeMark sell 13"];
 export function allSignals(B: Bar[]): Signal[] {
@@ -30,7 +31,7 @@ function frame(B: Bar[], sizes: number[]) {
   const r = rsi(C), e26 = ema(C, 26);
   const m = ema(C, 12).map((x, i) => x - e26[i]), sig = ema(m, 9);
   return {
-    rsi: last(r), macd: last(m), macdSignal: last(sig), adx: adx(B), cmf: cmf(B), atr: last(sma(trueRange(B), 14)),
+    rsi: last(r), macd: last(m), macdSignal: last(sig), adx: adx(B), cmf: cmf(B), atr: last(atrSeries(B)),
     sma20: last(sma(C, 20)), sma50: last(sma(C, 50)), sma200: last(sma(C, 200)),
     counts: readWaves(B, sizes), demark: demark(B), divergence: rsiDivergence(B), rsiSeries: r,
   };
@@ -44,7 +45,7 @@ function swingLevels(B: Bar[]) {
   const res = [...highs].sort((a, b) => a - b);
   return { support, resistance: res.length ? res : [Math.max(...year.map(b => b.h))] };
 }
-export function analyze(h: History) {
+export function analyze(h: History, index: Close[] | null = null) {
   const B = h.bars;
   if (B.length < 60) throw new Error("Too little price history to analyse (under 60 days)");
   const W = weekly(B), d = frame(B, [DAILY_SWING, DAILY_FINE]), w = frame(W, [WEEKLY_SWING, WEEKLY_FINE]);
@@ -133,7 +134,7 @@ export function analyze(h: History) {
   return {
     symbol: h.symbol, name: h.name, asOf: h.asOf, lastBar: B[B.length - 1].d, price, change: (price / prev - 1) * 100,
     state, trigger, support, targets: [t1, t2], rr, outlook, warnings, mainCount: main, altCount: alt, waveConflict,
-    daily: strip(d), weekly: strip(w), forming: forming(B), recent, history,
+    daily: strip(d), weekly: strip(w), panel: indicatorPanel(B, W, h.asOf, index), forming: forming(B), recent, history,
     charts: { daily: chart(B, d, BIG_WINDOW.daily), weekly: chart(W, w, BIG_WINDOW.weekly) },
     views: { daily: view(B, d, "daily"), weekly: view(W, w, "weekly") },
   };
