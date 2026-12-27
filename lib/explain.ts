@@ -4,6 +4,7 @@ import { type DeMark, lastThirteen, REACT } from "./engine/demark";
 import { type Count, DAILY_FINE, WEEKLY_FINE } from "./engine/elliott";
 import type { Big, Legs } from "./engine/bigpicture";
 import { extended } from "./engine/forms";
+import type { Nested } from "./engine/nesting";
 import { type Found, BREAKDOWN, STRONG } from "./engine/shapes";
 import record from "./record.json";
 // Plain-language explanations. Every number is computed; nothing here is written by a model.
@@ -162,7 +163,18 @@ function shapeText(l: Legs, from?: number): string {
 }
 export type BigView = { heading: string; sections: Section[] };
 /** The largest count on the chart, in words. */
-export function explainBig(b: Big, B: Bar[], tf: Frame): BigView {
+export function explainBig(b: Big, B: Bar[], tf: Frame, nested?: Nested): BigView {
+  const view = describeBig(b, B, tf); if (!nested) return view;
+  const { fit, wave, at, five } = nested, end = at ? `the end of weekly wave ${wave} at ${f(at.p)} (${day(B[at.i].d)})` : "";
+  view.sections.unshift({ title: "Fit with the weekly count", text: {
+    fits: `Fits. This count includes ${end}, so it reads as part of the weekly move.${b.dir === nested.week ? "" : ` It points ${b.dir} because weekly wave ${wave} may still be running.`}`,
+    refitted: `Fits. This count was chosen because it starts from ${b.origin.i === at?.i ? end : `${f(b.origin.p)} (${day(B[b.origin.i].d)}), where weekly wave ${wave} seems to have ended after moving sideways from ${f(at?.p ?? 0)}`}. Read alone, the daily chart would favour a different count.`,
+    conflict: `Does not fit. ${five ? `The move into ${f(at!.p)} has five waves, and a correction does not end after only five, so weekly wave ${wave} may not be finished.` : `No valid daily count starts from ${end}.`} Give both counts less weight until price settles it.`,
+    unclear: "The weekly chart has no clear finished correction to fit into, so this count is read from the daily chart alone.",
+  }[fit] });
+  return view;
+}
+function describeBig(b: Big, B: Bar[], tf: Frame): BigView {
   const up = b.dir === "up", price = B[B.length - 1].c, past = up ? "above" : "below", under = up ? "below" : "above", move = up ? "rise" : "fall", before = up ? "fall" : "rise";
   const pt = (p: { i: number; p: number }) => `${f(p.p)} (${day(B[p.i].d)})`, away = (x: number) => signed((x / price - 1) * 100), list = (l: Legs) => l.points.map(p => `${p.label} ${f(p.p)}`).join(", "), shape = (l: Legs) => shapeText(l);
   const usable = b.targets.filter(x => x >= price * 0.4), out: Section[] = [], heading = {

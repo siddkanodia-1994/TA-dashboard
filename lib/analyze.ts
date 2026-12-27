@@ -2,7 +2,8 @@ import { Bar, sma, ema, rsi, adx, cmf, atrSeries, weekly } from "./engine/indica
 import { demark } from "./engine/demark";
 import { patternSignals, forming, rsiDivergence, Signal } from "./engine/patterns";
 import { readWaves, wave3Signals, pivots, DAILY_SWING, DAILY_FINE, WEEKLY_SWING, WEEKLY_FINE } from "./engine/elliott";
-import { bigPicture, BIG_WINDOW, BIG_LEAST, Big } from "./engine/bigpicture";
+import { dailyReading, Nested } from "./engine/nesting";
+import { BIG_WINDOW, Big } from "./engine/bigpicture";
 import { chartPatterns, DAILY, WEEKLY, STRONG } from "./engine/shapes";
 import { explainPattern, explainDemark, explainWaves, explainBig, Frame } from "./explain";
 import { rsiStudy } from "./rsi-study";
@@ -103,14 +104,14 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
     };
   };
   // The bigger count as lines to draw, plus its levels and wording.
-  const bigView = (bars: Bar[], tf: Frame) => {
-    const b: Big | null = bigPicture(bars, tf === "daily" ? DAILY_SWING : WEEKLY_SWING, BIG_WINDOW[tf], BIG_LEAST[tf]); if (!b) return null;
+  const bigView = (b: Big | null, bars: Bar[], tf: Frame, nested?: Nested) => {
+    if (!b) return null;
     const at = (p: { i: number; p: number; label: string }) => ({ time: bars[p.i].d, value: p.p, label: p.label }), leg = (from: { i: number; p: number }, points: { i: number; p: number; label: string }[], name = "") => [{ ...from, label: name }, ...points].map(at);
     const main = [b.origin, b.one, b.two, b.three, b.four].filter(p => p != null), usable = b.targets.filter(t => t >= price * 0.4);
     const next = usable.filter(t => (t - b.best) * (b.dir === "up" ? 1 : -1) > 0), last = b.four ?? (b.stage === "wave 2" || b.stage === "wave 3 possible" ? b.two : null);
     const ahead = last && next.length ? { from: at(last), to: next[0] } : null;
     return {
-      ...explainBig(b, bars, tf), dir: b.dir, stage: b.stage, bars: bars.length - b.start.i, ahead,
+      ...explainBig(b, bars, tf, nested), dir: b.dir, stage: b.stage, bars: bars.length - b.start.i, ahead,
       prior: b.trend ? [] : b.prior.points.length ? leg(b.start, b.prior.points, "Start") : leg(b.start, [{ ...b.origin, label: "" }], "Start"), main: main.map(at),
       priorInner: b.prior.inner ? leg(b.prior.points[1], [...b.prior.inner, { ...b.prior.points[2], label: "" }]) : [],
       insideThree: b.insideThree.kind === "five" ? leg(b.two!, b.insideThree.points) : [], insideFour: b.insideFour.points.length ? leg(b.three!, b.insideFour.points) : [],
@@ -118,10 +119,10 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
       levels: { first: b.first, hurdle: b.hurdle === b.first ? null : b.hurdle, confirm: b.confirm, warning: b.warning, invalid: b.invalid, targets: next },
     };
   };
-  const bigDaily = bigView(B, "daily");
+  const { daily: nested, week: weekBig } = dailyReading(B, W);
+  const bigDaily = bigView(nested.big, B, "daily", nested), bigWeekly = bigView(weekBig, W, "weekly");
   outlook.push(bigDaily ? `Daily Elliott reading: ${bigDaily.heading[0].toLowerCase() + bigDaily.heading.slice(1)}. ${bigDaily.sections.find(s => s.title.startsWith("Level"))!.text}` : "Too little history for an Elliott reading.");
-  const bigWeekly = bigView(W, "weekly");
-  if (bigDaily && bigWeekly && bigDaily.dir !== bigWeekly.dir) outlook.push(`The weekly Elliott reading points ${bigWeekly.dir} and the daily one points ${bigDaily.dir}. When they disagree, give the daily count less weight.`);
+  if (bigDaily && bigWeekly && nested.fit !== "fits" && nested.fit !== "refitted" && bigDaily.dir !== bigWeekly.dir) outlook.push(`The weekly Elliott reading points ${bigWeekly.dir} and the daily one points ${bigDaily.dir}. When they disagree, give the daily count less weight.`);
   const patterns = (bars: Bar[], tf: Frame) => chartPatterns(bars, tf === "daily" ? DAILY : WEEKLY, done[tf]).map(p => {
     const at = (x: { i: number; p: number }) => ({ time: bars[x.i].d, value: x.p }), last = bars.length - 1;
     return {
@@ -133,7 +134,7 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
       explain: explainPattern(p, bars, tf),
     };
   });
-  const view = (bars: Bar[], x: ReturnType<typeof frame>, tf: Frame) => ({ patterns: patterns(bars, tf), demark: explainDemark(x.demark, bars, tf, done[tf]), waves: explainWaves(x.counts, bars, tf), big: bigView(bars, tf), rsi: rsiStudy(bars, x.rsiSeries, tf, done[tf]) });
+  const view = (bars: Bar[], x: ReturnType<typeof frame>, tf: Frame) => ({ patterns: patterns(bars, tf), demark: explainDemark(x.demark, bars, tf, done[tf]), waves: explainWaves(x.counts, bars, tf), big: tf === "daily" ? bigDaily : bigWeekly, rsi: rsiStudy(bars, x.rsiSeries, tf, done[tf]) });
   const strip = (x: ReturnType<typeof frame>) => ({
     rsi: x.rsi, macd: x.macd, macdSignal: x.macdSignal, adx: x.adx, cmf: x.cmf, atr: x.atr,
     sma20: x.sma20, sma50: x.sma50, sma200: x.sma200, divergence: x.divergence, counts: x.counts,

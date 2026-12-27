@@ -5,6 +5,7 @@ import { indicatorPanel, rankOf, strength, weekFinished } from "../lib/panel";
 import { Bar, rsi, sma } from "../lib/engine/indicators";
 import { pivots, elliott, wave12, splitsInto } from "../lib/engine/elliott";
 import { flatKind, triangleKind, diagonalKind, truncated, tripleThree, extended } from "../lib/engine/forms";
+import { nestDaily } from "../lib/engine/nesting";
 import { bigPicture } from "../lib/engine/bigpicture";
 import { demark, lastThirteen } from "../lib/engine/demark";
 import { adjust } from "../lib/data";
@@ -223,6 +224,26 @@ test("the bigger picture reads an unfinished fifth wave and five waves of uneven
   // EPACK Durable: the small early wave 2 needs a finer swing than the later waves.
   const e = bigPicture(legs(500, 480, 500, 480, 500, 480, 670, 316, 415, 340, 390, 196, 303, 214, 270, 150, 175, 135, 138), 0.12, 750)!;
   assert.equal(e.prior.kind, "five"); assert.equal(Math.round(e.prior.points.at(-1)!.p), 135);
+});
+test("the daily count is fitted inside the weekly count, and never forced", () => {
+  // Each step is stretched to 25 days so that the weekly chart has enough bars.
+  const nest = (...p: number[]) => {
+    const D: Bar[] = [];
+    for (let k = 1; k < p.length; k++) for (let j = 1; j <= 25; j++) {
+      const a = p[k - 1] + ((p[k] - p[k - 1]) * (j - 1)) / 25, b = p[k - 1] + ((p[k] - p[k - 1]) * j) / 25;
+      D.push({ d: new Date(Date.UTC(2020, 0, 6) + D.length * 864e5).toISOString().slice(0, 10), o: a, c: b, h: Math.max(a, b), l: Math.min(a, b), v: 1e5 });
+    }
+    const W = weekly(D), week = bigPicture(W, 0.22, 520, 40); return { week, n: nestDaily(D, W, week), own: bigPicture(D, 0.12, 750) };
+  };
+  const climb = (a: number, b: number, n: number) => Array.from({ length: n }, (_, k) => a + ((b - a) * (k + 1)) / n);
+  const rise = [130, 100, ...climb(100, 200, 3), 140, ...climb(140, 610, 14), 450, ...climb(450, 950, 26)];
+  // Tips Music: weekly wave (2) ended at 481, so the daily count starts there although the daily chart alone starts at the top.
+  const tips = nest(...rise, 551, 718, 600, 481, 741, 616, 850, 717, 775);
+  assert.equal(tips.week!.dir, "up"); assert.ok(tips.n.fit === "refitted" || tips.n.fit === "fits"); assert.equal(tips.n.big!.dir, "up"); assert.equal(Math.round(tips.n.big!.origin.p), 481);
+  // Five waves down cannot be a finished correction, so the conflict is stated and the daily count is left alone.
+  const infy = nest(...rise, 640, 820, 500, 560, 440, 560, 520);
+  if (infy.n.five) { assert.equal(infy.n.fit, "conflict"); assert.deepEqual(infy.n.big, infy.own); }
+  assert.ok(infy.n.five, `got ${infy.n.fit}`);
 });
 test("every finished wave 1 and 2 appears on the stock page", () => {
   let seen = 0;
