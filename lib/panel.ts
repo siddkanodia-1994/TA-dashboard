@@ -215,18 +215,19 @@ const direction = (cells: Cell[]): Direction => {
   const up = cells.some(c => c.dir > 0), down = cells.some(c => c.dir < 0);
   return up && down ? "Mixed" : up ? "Up" : down ? "Down" : "Neutral";
 };
-/** The last bar is unfinished while its own trading session is still open (NSE and BSE close at 15:30 IST). */
-export function sessionOpen(lastBar: string, asOf: string): boolean {
+/** The last bar is unfinished while its own trading session is still open (NSE and BSE close at 15:30 IST). The feed time is the last trade, which can stay just before 15:30 for good, so the clock ends the session at 16:00. */
+export function sessionOpen(lastBar: string, asOf: string, now: number): boolean {
+  if (now >= Date.parse(`${lastBar}T16:00:00+05:30`)) return false;
   const ist = new Date(Date.parse(asOf) + 19800e3).toISOString();
   return ist.slice(0, 10) === lastBar && ist.slice(11, 16) < "15:30";
 }
 /** A week is finished after Friday's close, or once the weekend starts if Friday was a holiday. */
 export function weekFinished(lastBar: string, asOf: string, now: number): boolean {
   const last = Date.parse(lastBar + "T00:00:00Z"), day = new Date(last).getUTCDay();
-  return !sessionOpen(lastBar, asOf) && (day === 5 || day === 6 || now + 19800e3 >= last + (6 - day) * 864e5);
+  return !sessionOpen(lastBar, asOf, now) && (day === 5 || day === 6 || now + 19800e3 >= last + (6 - day) * 864e5);
 }
 export function indicatorPanel(B: Bar[], W: Bar[], asOf: string, index: Close[] | null, now = Date.now()): Panel {
-  const last = B[B.length - 1].d, open = sessionOpen(last, asOf), weekDone = weekFinished(last, asOf, now);
+  const last = B[B.length - 1].d, open = sessionOpen(last, asOf, now), weekDone = weekFinished(last, asOf, now);
   const side = (X: Bar[], tf: Frame, done: number) => {
     const C = X.map(b => b.c), dm = demark(X), [position, width] = bandCells(C, tf);
     return {
@@ -260,7 +261,7 @@ export function indicatorPanel(B: Bar[], W: Bar[], asOf: string, index: Close[] 
     if (x.width.tag === "Squeeze") standouts.push(`${name} Bollinger Bands are narrower than ${100 - x.width.rank!}% of past readings. A larger move often follows, in either direction.`);
     const s = x.dm.buySetup || x.dm.sellSetup, name9 = x.dm.buySetup ? "buy" : "sell";
     if (s >= 7 && s < 9) standouts.push(`${name} DeMark ${name9} setup is at ${s}, ${plural(9 - s, tf)} short of a completed 9.`);
-    else if (s >= 9 && s <= 12) standouts.push(`${name} DeMark ${name9} setup ${s === 9 ? `completed its 9 this ${tf}` : `completed its 9 ${plural(s - 9, tf)} ago`}.`);
+    else if (s >= 9 && s <= 12) standouts.push(`${name} DeMark ${name9} setup ${s === 9 ? `completed its 9 this ${tf}` : `reached 9 and completed ${plural(s - 9, tf)} ago`}.`);
     const t = lastThirteen(x.dm, name === "Daily" ? B : W);
     if (t && t.age <= REACT && t.broken == null) standouts.push(`${name} DeMark ${t.side} 13 completed ${t.age ? `${plural(t.age, tf)} ago` : `this ${tf}`}.`);
     if (x.dm.countdown && x.dm.countdown.n >= 10) standouts.push(`${name} DeMark ${x.dm.countdown.side} countdown is at ${x.dm.countdown.n} of 13.`);

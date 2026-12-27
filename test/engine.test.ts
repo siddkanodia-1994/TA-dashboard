@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { adx, adxSeries, cmf, cmfSeries, bollinger, weekly, supertrend, ichimoku } from "../lib/engine/indicators";
-import { indicatorPanel, rankOf, strength, weekFinished } from "../lib/panel";
+import { indicatorPanel, rankOf, strength, weekFinished, sessionOpen } from "../lib/panel";
 import { Bar, rsi, sma } from "../lib/engine/indicators";
 import { pivots, elliott, wave12, splitsInto } from "../lib/engine/elliott";
 import { flatKind, triangleKind, diagonalKind, truncated, tripleThree, extended } from "../lib/engine/forms";
@@ -65,7 +65,7 @@ test("strength vs Nifty compares the same dates, and survives a missing or stale
 });
 test("volume skips an unfinished day", () => {
   const bars = series.slice(0, 400).map(b => ({ ...b, v: 100 })), last = bars[399]; bars[398].v = 300; last.v = 5;
-  const daily = (time: string) => indicatorPanel(bars, weekly(bars), `${last.d}T${time}:00Z`, null).groups.find(g => g.title === "Volume")!.rows[0].daily.value;
+  const daily = (time: string) => indicatorPanel(bars, weekly(bars), `${last.d}T${time}:00Z`, null, Date.parse(`${last.d}T${time}:00Z`)).groups.find(g => g.title === "Volume")!.rows[0].daily.value;
   assert.equal(daily("06:00"), "3.00×"); assert.equal(daily("10:00"), "0.05×");
 });
 test("panel has no broken numbers, for long and short histories", () => {
@@ -73,6 +73,12 @@ test("panel has no broken numbers, for long and short histories", () => {
     const bars = series.slice(-n), text = JSON.stringify(indicatorPanel(bars, weekly(bars), "2024-02-08T10:00:00Z", bars.map(b => ({ d: b.d, c: 1000 }))));
     assert.ok(!/NaN|Infinity|undefined/.test(text) && !/\[null|,null[,\]]/.test(text), `${n} bars`);
   }
+});
+test("a last trade just before 15:30 does not keep the day open", () => {
+  const day = "2026-12-24", trade = "2026-12-24T09:59:54Z";
+  assert.equal(sessionOpen(day, trade, Date.parse("2026-12-24T10:05:00Z")), true);
+  assert.equal(sessionOpen(day, trade, Date.parse("2026-12-24T10:30:00Z")), false);
+  assert.equal(sessionOpen(day, "2026-12-24T10:00:00Z", Date.parse("2026-12-24T10:05:00Z")), false);
 });
 test("a week ends after Friday's close, or at the weekend when Friday is a holiday", () => {
   const thu = "2026-12-24", thuClose = "2026-12-24T10:00:00Z", at = (t: string) => Date.parse(t);

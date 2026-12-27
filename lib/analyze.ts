@@ -51,7 +51,7 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
   if (B.length < 60) throw new Error("Too little price history to analyse (under 60 days)");
   const W = weekly(B), d = frame(B, [DAILY_SWING, DAILY_FINE]), w = frame(W, [WEEKLY_SWING, WEEKLY_FINE]);
   // Signals are confirmed by closes, so an unfinished day or week cannot confirm one.
-  const open = sessionOpen(B[B.length - 1].d, h.asOf), done = { daily: B.length - (open ? 1 : 0), weekly: W.length - (weekFinished(B[B.length - 1].d, h.asOf, now) ? 0 : 1) };
+  const open = sessionOpen(B[B.length - 1].d, h.asOf, now), done = { daily: B.length - (open ? 1 : 0), weekly: W.length - (weekFinished(B[B.length - 1].d, h.asOf, now) ? 0 : 1) };
   const price = B[B.length - 1].c, prev = B[B.length - 2].c;
   const above = (x: number) => Number.isFinite(x) && price > x;
   const score = [above(d.sma50), above(d.sma200), above(w.sma20), d.sma50 > d.sma200, d.macd > d.macdSignal].filter(Boolean).length;
