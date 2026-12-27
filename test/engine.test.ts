@@ -255,6 +255,18 @@ test("the bigger picture reads an unfinished fifth wave and five waves of uneven
   const e = bigPicture(legs(500, 480, 500, 480, 500, 480, 670, 316, 415, 340, 390, 196, 303, 214, 270, 150, 175, 135, 138), 0.12, 750)!;
   assert.equal(e.prior.kind, "five"); assert.equal(Math.round(e.prior.points.at(-1)!.p), 135);
 });
+test("three legs up that passed every earlier price are waves (1) to (3), not A-B-C", () => {
+  // Quality Power, daily: the listing high of 431 was passed long ago, and there is no real pullback from 1,788 yet.
+  const swings = [420, 431, 340, 365, 268, 379, 330, 931, 703, 1082, 644, 862, 581, 1441, 970, 1681, 1243, 1788], q = bigPicture(legs(...swings, 1650), 0.12, 750)!;
+  assert.equal(q.stage, "wave 3"); assert.equal(q.dir, "up"); assert.ok(q.trend);
+  assert.deepEqual([q.origin, q.one!, q.two!, q.three!].map(x => Math.round(x.p)), [268, 1082, 581, 1788]);
+  assert.deepEqual([q.confirm, q.warning, q.invalid].map(x => Math.round(x!)), [1082, 581, 268]); assert.equal(Math.round(q.targets[1]), 1898); assert.equal(Math.round(q.turn!), 1243);
+  // Wave (3) reads as a diagonal, and the page has to say that this is not a clean impulse.
+  assert.equal(q.insideThree.form, "diagonal");
+  // A larger fall came first and has not been recovered, so the same legs can be a correction and stay A-B-C.
+  const c = bigPicture(legs(...Array(40).fill(0).map((_, k) => 2600 - 40 * k), ...swings.slice(2), 1650), 0.12, 160)!;
+  assert.equal(c.stage, "turning"); assert.deepEqual(c.prior.points.map(p => p.label), ["A", "B", "C"]);
+});
 test("the daily count is fitted inside the weekly count, and never forced", () => {
   // Each step is stretched to 25 days so that the weekly chart has enough bars.
   const nest = (...p: number[]) => {

@@ -106,7 +106,7 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
       priorInner: b.prior.inner ? leg(b.prior.points[1], [...b.prior.inner, { ...b.prior.points[2], label: "" }]) : [],
       insideThree: b.insideThree.kind === "five" ? leg(b.two!, b.insideThree.points) : [], insideFour: b.insideFour.points.length ? leg(b.three!, b.insideFour.points) : [],
       insideOne: b.insideOne.points.length ? leg(b.origin, b.insideOne.points) : [], insideTwo: b.one && b.insideTwo.points.length ? leg(b.one, b.insideTwo.points) : [],
-      levels: { first: b.first, hurdle: b.hurdle === b.first ? null : b.hurdle, confirm: b.confirm, warning: b.warning, invalid: b.invalid, targets: next },
+      levels: { first: b.first, hurdle: b.hurdle === b.first ? null : b.hurdle, turn: b.turn, confirm: b.confirm, warning: b.warning, invalid: b.invalid, targets: next },
     };
   };
   const { daily: nested, week: weekBig } = dailyReading(B, W);

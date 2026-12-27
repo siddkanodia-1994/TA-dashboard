@@ -1,7 +1,7 @@
 // Backtests the summary card's levels with the dashboard's own code and writes them to "levels" in lib/record.json.
 // "confirmed": closes above the confirmation level, followed for 60 days. "support": the level seen on every 20th day.
 // Prints the same tables with no room (the rule before 27 Dec 2026) and with 2 ATRs, for all years and in two halves.
-// Usage: npx tsx research/levels.ts <folder of Yahoo files from download.py>
+// Usage: npx tsx research/levels.ts <folder of Yahoo files from universe.py>
 import { Bar, atrSeries } from "../lib/engine/indicators";
 import { pivots } from "../lib/engine/elliott";
 import { cardLevels, LEVEL_SWING, ROOM } from "../lib/engine/levels";

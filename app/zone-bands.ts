@@ -7,7 +7,7 @@ const RGB = { support: "36,110,120", resistance: "176,108,20", "at price": "110,
 export class ZoneBands implements ISeriesPrimitive<Time> {
   private at: SeriesAttachedParameter<Time> | null = null;
   private views: IPrimitivePaneView[];
-  constructor(private zones: Zone[]) {
+  constructor(private zones: Zone[], private lastBar: string, private short: boolean) {
     this.views = [{ zOrder: () => "bottom", renderer: () => ({ draw: target => target.useMediaCoordinateSpace(({ context, mediaSize }) => this.draw(context, mediaSize.width)) }) }];
   }
   attached(p: SeriesAttachedParameter<Time>) { this.at = p; }
@@ -22,8 +22,10 @@ export class ZoneBands implements ISeriesPrimitive<Time> {
       c.fillStyle = `rgba(${rgb},${z.touches.length > 1 ? 0.16 : 0.08})`; c.fillRect(x, y - h / 2, width - x, h);
       c.fillStyle = `rgba(${rgb},0.9)`;
       for (const t of z.touches) { const tx = time.timeToCoordinate(t.time as Time), ty = series.priceToCoordinate(t.value); if (tx != null && ty != null) { c.beginPath(); c.arc(tx, ty, 2.5, 0, 2 * Math.PI); c.fill(); } }
-      const text = `${z.role === "at price" ? "Zone at price" : z.role === "support" ? "Support" : "Resistance"}${z.touches.length > 1 ? ` ×${z.touches.length}` : ""}`;
-      c.lineWidth = 3; c.strokeStyle = "rgba(255,255,255,0.85)"; c.strokeText(text, x + 6, y); c.fillText(text, x + 6, y);
+      // The names sit in the empty space after the last bar, clear of the candles.
+      const name = z.role === "at price" ? "Zone" : z.role === "support" ? "Support" : "Resistance", text = `${this.short ? name[0] : name}${z.touches.length > 1 ? ` ×${z.touches.length}` : ""}`;
+      const end = time.timeToCoordinate(this.lastBar as Time); if (end == null || end > width) continue;
+      c.lineWidth = 3; c.strokeStyle = "rgba(255,255,255,0.85)"; c.strokeText(text, end + 8, y); c.fillText(text, end + 8, y);
     }
     c.restore();
   }

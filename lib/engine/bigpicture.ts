@@ -9,6 +9,7 @@ export type Legs = { kind: "five" | "three" | "none"; form?: Form; points: Point
 /**
  * "turning": the major extreme is recent and no wave (1) stands out yet. "wave 1": the first leg is still running.
  * "wave 2": wave (2) is still moving. "wave 3 possible": price has turned from wave (2). "wave 3": the move has passed wave (1).
+ * With `trend`, "wave 3" means that the largest move itself reads as waves (1) to (3), so far without a real pullback.
  * "deep": the pullback gave back more than a usual wave (2).
  * "wave 4": the largest move reads as waves (1) to (3) and the move since then as wave (4). "wave 5 possible": price has turned from wave (4).
  */
@@ -20,6 +21,7 @@ export type Big = {
   /** Share of wave (1) given back, or of wave (3) when wave (4) is the latest, 0 to 1. */ back: number;
   /** Levels in the order price would meet them. `first` is the b wave inside wave (2), if there is one. `hurdle` is the last swing against us that price has not passed. */
   first: number | null; hurdle: number | null; confirm: number | null; warning: number | null; invalid: number; targets: number[]; /** Best price since wave (2). */ best: number;
+  /** The last swing inside wave (3) against its direction. A close past it is the first sign that wave (3) has ended. */ turn: number | null;
   /** Other valid readings of the same swings, start point first. */ running: Point[] | null; truncated: Point[] | null;
 };
 export const BIG_WINDOW = { daily: 750, weekly: 520 };
@@ -120,7 +122,7 @@ export function bigPicture(all: Bar[], swing: number, window: number, least = BI
         stage, trend: true, dir: up ? "down" : "up", prior: { kind: "none", points: [] }, priorPct: 0, start: { ...start, label: "0" }, origin: { ...start, label: "0" },
         one: { ...origin, label: "(1)" }, two: { ...two, label: stage === "wave 3 possible" ? "(2)" : "(2)?" }, three: null, four: null, insideThree: NONE, insideFour: NONE, insideOne: { ...prior, points: prior.points.map((p, k) => ({ ...p, label: FIVE[k] })) }, insideTwo, back,
         first: b != null && (price - b) * s > 0 ? b : null, hurdle: swings(origin.i, two.i, against).filter(x => (price - x.p) * s > 0).at(-1)?.p ?? null,
-        confirm: origin.p, warning: stage === "wave 3 possible" ? two.p : null, invalid: start.p, targets: [1, 1.618].map(k => two.p + k * size), best: turned ? turn.p : price, running: null, truncated: null,
+        confirm: origin.p, warning: stage === "wave 3 possible" ? two.p : null, invalid: start.p, targets: [1, 1.618].map(k => two.p + k * size), best: turned ? turn.p : price, turn: null, running: null, truncated: null,
       };
     }
   }
@@ -134,9 +136,21 @@ export function bigPicture(all: Bar[], swing: number, window: number, least = BI
         stage, trend: true, dir: up ? "down" : "up", prior: NONE, priorPct: 0, start: { ...start, label: "0" }, origin: { ...start, label: "0" },
         one: { ...a, label: "(1)" }, two: { ...b, label: "(2)" }, three: { ...origin, label: "(3)" }, four: { ...four, label: stage === "wave 4" ? "(4)?" : "(4)" },
         insideOne: NONE, insideTwo: NONE, insideThree: split(all, b, origin), insideFour, back, first: level != null && (price - level) * s > 0 ? level : null, hurdle: null,
-        confirm: origin.p, warning: four.p, invalid: a.p, targets: [0.618, 1, 1.618].map(k => four.p - s * k * first).filter(t => (origin.p - t) * s > 0).slice(0, 2), best: turned ? turn.p : price, running: null, truncated: null,
+        confirm: origin.p, warning: four.p, invalid: a.p, targets: [0.618, 1, 1.618].map(k => four.p - s * k * first).filter(t => (origin.p - t) * s > 0).slice(0, 2), best: turned ? turn.p : price, turn: null, running: null, truncated: null,
       };
     }
+  }
+  // The same three legs with no real pullback yet: wave (3) is still running or has only just ended.
+  // A-B-C would be a correction inside a larger move the other way, so the move must have passed every earlier price.
+  // A first leg without a clear five (common on weekly bars, which hide small swings) is stated in the text, as it is once wave (4) begins.
+  if (!anchor && prior.kind === "three" && prior.points.length === 3) {
+    const [a, b] = prior.points, first = Math.abs(a.p - start.p), third = Math.abs(origin.p - b.p), r = Math.abs(a.p - b.p) / first, insideOne = split(all, start, a);
+    const far = origin.i < n - 1 ? Math.abs(extreme(with_, origin.i + 1).p - origin.p) / third : 0, passed = all.slice(0, start.i).every(x => up ? x.l > origin.p : x.h < origin.p);
+    if (third > first && r >= RETRACE[0] && r <= RETRACE[1] && far < 0.236 && passed) return {
+      stage: "wave 3", trend: true, dir: up ? "down" : "up", prior: NONE, priorPct: 0, start: { ...start, label: "0" }, origin: { ...start, label: "0" },
+      one: { ...a, label: "(1)" }, two: { ...b, label: "(2)" }, three: { ...origin, label: "(3)?" }, four: null, insideOne, insideTwo: split(all, a, b), insideThree: split(all, b, origin), insideFour: NONE, back: r,
+      first: null, hurdle: null, confirm: a.p, warning: b.p, invalid: start.p, targets: [1, 1.618].map(k => b.p - s * k * first), best: origin.p, turn: swings(b.i, origin.i, with_).filter(x => (x.p - price) * s > 0).at(-1)?.p ?? null, running: null, truncated: null,
+    };
   }
   const hurdle = swings(start.i, origin.i, with_).filter(x => (x.p - price) * s > 0).at(-1)?.p ?? null;
   /** Expanded flat: price passed the top of wave (1), then fell below the first pullback. The higher top is then the b wave of wave (2). */
@@ -146,7 +160,7 @@ export function bigPicture(all: Bar[], swing: number, window: number, least = BI
     if (!(ratio > 1 && ratio <= 1.618 && (a.p - two.p) * s > 0 && r >= RETRACE[0] && r <= RETRACE[1])) return null;
     return { one: { i: h.i, p: h.p, label: "" }, inside: { kind: "three", form: "expanded flat", points: [a, one, two].map((p, k) => ({ i: p.i, p: p.p, label: ABC[k] })) } };
   };
-  const base = { trend: false, hurdle, dir: up ? "up" as const : "down" as const, prior, priorPct: origin.p / start.p - 1, start, origin: { ...origin, label: "0" }, one: null, two: null, three: null, four: null, insideThree: NONE, insideFour: NONE, insideOne: split(all, origin, origin), insideTwo: split(all, origin, origin), back: 0, first: null, confirm: null, warning: null, invalid: origin.p, targets: [], best: price, running: null, truncated: null };
+  const base = { trend: false, hurdle, dir: up ? "up" as const : "down" as const, prior, priorPct: origin.p / start.p - 1, start, origin: { ...origin, label: "0" }, one: null, two: null, three: null, four: null, insideThree: NONE, insideFour: NONE, insideOne: split(all, origin, origin), insideTwo: split(all, origin, origin), back: 0, first: null, turn: null, confirm: null, warning: null, invalid: origin.p, targets: [], best: price, running: null, truncated: null };
   if (origin.i >= n - 2) return { ...base, stage: "turning" };
   const one = extreme(with_, origin.i + 1), size = (one.p - origin.p) * s;
   if (Math.abs(one.p / origin.p - 1) < 1.5 * swing) return { ...base, stage: "turning" };
@@ -159,7 +173,7 @@ export function bigPicture(all: Bar[], swing: number, window: number, least = BI
     if (a && b && r >= RETRACE[0] && r <= RETRACE[1]) {
       const legs = split(all, origin, a), f = legs.kind === "five" ? null : flat(a, b), top = f?.one ?? a, wave = (top.p - origin.p) * s;
       return {
-        ...base, stage: "wave 3", one: { ...top, label: "(1)" }, two: { ...b, label: "(2)" }, three: { ...one, label: "(3)?" }, insideOne: f ? split(all, origin, top) : legs, insideTwo: f?.inside ?? split(all, a, b),
+        ...base, stage: "wave 3", one: { ...top, label: "(1)" }, two: { ...b, label: "(2)" }, three: { ...one, label: "(3)?" }, insideThree: split(all, b, one), turn: swings(b.i, one.i, against).filter(x => (price - x.p) * s > 0).at(-1)?.p ?? null, insideOne: f ? split(all, origin, top) : legs, insideTwo: f?.inside ?? split(all, a, b),
         back: ((top.p - b.p) * s) / wave, confirm: top.p, warning: b.p, targets: project(b.p, wave), best: one.p,
       };
     }

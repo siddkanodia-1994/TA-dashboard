@@ -24,7 +24,7 @@ const patternRecord = { daily: record.patterns.records, weekly: record.patterns.
 export const FOLLOWED: Record<Frame, string> = { daily: "60 trading days", weekly: "26 weeks" };
 const { confirmed: cr, support: sr } = record.levels;
 /** How the summary card's levels did in the past, for the card itself. */
-export const levelRecord = `Past record (${record.levels.stocks} stocks): after a close above confirmation, target 1 came before the stop ${cr.hit1}% of the time, against ${cr.randomHit1}% from random days. After a close below support, price was back above it within 10 days ${sr.back10}% of the time. Use these as reference levels, not as an edge.`;
+export const levelRecord = `Past record (${record.levels.stocks.toLocaleString("en-IN")} stocks): after a close above confirmation, target 1 came before the stop ${cr.hit1}% of the time, against ${cr.randomHit1}% from random days. After a close below support, price was back above it within 10 days ${sr.back10}% of the time. Use these as reference levels, not as an edge.`;
 /** Fewer tested cases than this get a warning beside the record. */
 export const FEW = 100;
 
@@ -88,7 +88,7 @@ export function noPlanText(d: DeMark, B: Bar[], tf: Frame, done = B.length): str
 export function planText(p: DeMarkPlan, B: Bar[], tf: Frame, done = B.length) {
   const buy = p.side === "buy", s = span(tf), on = (i: number) => `${tf === "daily" ? "" : "week of "}${day(B[i].d)}`;
   return {
-    heading: `${buy ? "Buy" : "Sell"} ${p.n}, ${on(p.i)}`,
+    heading: `${tf === "daily" ? "Daily" : "Weekly"} ${p.side} ${p.n}, ${on(p.i)}`,
     status: p.fired != null ? `Triggered ${tf === "daily" ? "on" : "in the"} ${on(p.fired)}.${slipped(p, B) ? ` Price has since slipped back ${buy ? "below" : "above"} the trigger, which weakens the signal.` : ""}` : `Waiting for a close ${buy ? "above" : "below"} ${f(p.trigger)}.${p.i >= done ? ` The ${p.n} is not final until the ${s} ends.` : ""}`,
   };
 }
@@ -154,7 +154,7 @@ function waveRecord(c: Count, tf: Frame, done: boolean): string {
 function recordText(r: WaveRecord | undefined, side: "up" | "down", good: string, bad: string): string {
   if (!r || r.decided < 100) return "Too few past cases to judge.";
   const noise = Math.max(5, 200 * Math.sqrt((r.reached / 100) * (1 - r.reached / 100) / r.decided)), gap = r.reached - r.chance;
-  return `In ${r.decided.toLocaleString("en-IN")} past cases that were settled, price reached ${good} before ${bad} ${r.reached}% of the time. Chance alone would give about ${r.chance}%, so this reading has done ${gap > noise ? `somewhat better than chance${side === "up" ? ", helped by a rising market and by testing only today's index members" : ""}` : gap < -noise ? "worse than chance" : "about the same as chance"}.`;
+  return `In ${r.decided.toLocaleString("en-IN")} past cases that were settled, price reached ${good} before ${bad} ${r.reached}% of the time. Chance alone would give about ${r.chance}%, so this reading has done ${gap > noise ? `somewhat better than chance${side === "up" ? ", helped by a rising market and by testing only companies that are worth over ₹500 crore today" : ""}` : gap < -noise ? "worse than chance" : "about the same as chance"}.`;
 }
 export function explainWaves(counts: Count[], B: Bar[], tf: Frame): CountView[] {
   const price = B[B.length - 1].c;
@@ -201,6 +201,13 @@ function shapeText(l: Legs, from?: number): string {
   }
 }
 export type BigView = { heading: string; sections: Section[] };
+/** Wave (3) has to be an impulse. Any other shape is stated, because it weakens the count. */
+function insideThree(b: Big): string {
+  const l = b.insideThree, list = l.points.map(p => `${p.label} ${f(p.p)}`).join(", "), open = b.stage === "wave 3", other = `${open ? "Either wave (3) is unfinished, or the" : "The"} move ${open ? "is" : "could instead be"} the last leg of a three-part correction (A-B-C), which weakens this count.`;
+  if (l.kind === "five" && l.form === "impulse") return `Wave (3) splits into five smaller waves that pass the rules (${list}), which supports the count.${open ? " It may be close to its end." : ""}`;
+  if (l.kind === "five") return `Wave (3) has to be a clean five-wave move (an impulse). Its swings${open ? " so far" : ""} overlap and read as a diagonal (${list}), a shape that belongs in wave 5 or C. ${other}`;
+  return `Wave (3) has to be a clean five-wave move (an impulse), and its swings do not form one${open ? " so far" : ""}. ${other}`;
+}
 /** The largest count on the chart, in words. */
 export function explainBig(b: Big, B: Bar[], tf: Frame, nested?: Nested): BigView {
   const view = describeBig(b, B, tf); if (!nested) return view;
@@ -224,13 +231,14 @@ function describeBig(b: Big, B: Bar[], tf: Frame): BigView {
     const usual = b.back <= 0.55 ? "" : ", which is deep for a wave (4)";
     out.push({ title: "The larger move", text: `From ${pt(b.start)}, wave (1) ran to ${pt(b.one!)}, wave (2) to ${pt(b.two!)} and wave (3) to ${pt(b.three!)}. Wave (3) is longer than wave (1), and the move since then has stayed out of wave (1), so the rules allow a fifth wave.` });
     out.push({ title: "Where it is now", text: `Wave (4) ${b.stage === "wave 4" ? "has so far reached" : "may have ended at"} ${pt(b.four)}, giving back ${(b.back * 100).toFixed(0)}% of wave (3)${usual}.` });
-    out.push({ title: "Inside the waves", text: `${b.insideThree.kind === "five" ? `Wave (3) splits into five smaller waves that pass the rules (${list(b.insideThree)}), which supports the count.` : `Wave (3) does not split into a valid five. The move could instead be a three-part correction that ended at ${f(b.three!.p)}, which weakens this count.`}${b.insideFour.kind === "three" ? ` Wave (4) reads as ${list(b.insideFour)}: ${shape(b.insideFour)}.` : ""}` });
+    out.push({ title: "Inside the waves", text: `${insideThree(b)}${b.insideFour.kind === "three" ? ` Wave (4) reads as ${list(b.insideFour)}: ${shape(b.insideFour)}.` : ""}` });
     out.push({ title: "Levels to watch", text: [b.first != null && `First confirmation: a close ${past} ${f(b.first)} (${away(b.first)}).`, `Full confirmation: a close ${past} the wave (3) end at ${f(b.confirm!)} (${away(b.confirm!)}).`, `Warning: a move ${under} ${f(b.warning!)} (${away(b.warning!)}), which would mean wave (4) is not finished.`, `Count fails: a move ${under} the wave (1) end at ${f(b.invalid)} (${away(b.invalid)}).`].filter(Boolean).join(" ") });
     out.push({ title: "Targets if confirmed", text: usable.length ? `${usable.map(t => { const k = Math.abs(t - b.four!.p) / Math.abs(b.one!.p - b.start.p); return `${f(t)} (${(up ? b.best >= t : b.best <= t) ? "already reached" : away(t)}) if wave (5) is ${Math.abs(k - 1) < 0.01 ? "as long as" : `${k.toFixed(3)} times`} wave (1)`; }).join(", and ")}. These move if wave (4) goes further.` : b.targets.length ? "None shown. A measured target would be more than 60% below the price." : "None shown. Measured from wave (4), wave (5) would not pass the wave (3) end." });
     out.push({ title: "Past record", text: recordText((record.waves.big[tf] as Record<string, WaveRecord | undefined>)[`${b.stage}|${b.dir}`], b.dir, "full confirmation", "the level where the count fails") });
     return { heading, sections: out };
   }
-  if (b.trend) out.push({ title: "The larger move", text: `The largest move on this chart, from ${pt(b.start)} to ${pt(b.one!)}, splits into five waves that pass the rules. It is therefore read as wave (1) itself, not as a correction.` });
+  if (b.trend && b.three) out.push({ title: "The larger move", text: `The largest move on this chart, from ${pt(b.start)} to ${pt(b.three)}, has three legs and has not had a real pullback yet. It is read as waves (1) to (3), because wave (2) held the start of wave (1), wave (3) is longer than wave (1), and price has passed every earlier ${up ? "high" : "low"} in this price history.` });
+  else if (b.trend) out.push({ title: "The larger move", text: `The largest move on this chart, from ${pt(b.start)} to ${pt(b.one!)}, splits into five waves that pass the rules. It is therefore read as wave (1) itself, not as a correction.` });
   else out.push({ title: "The move before", text: `Price went from ${pt(b.start)} to ${pt(b.origin)}, a ${before} of ${Math.abs(b.priorPct * 100).toFixed(0)}%. ${b.prior.kind === "three" ? `It splits into ${b.prior.points.length === 5 ? "five overlapping" : "three"} waves (${list(b.prior)}): ${shape(b.prior)}.` : b.prior.kind === "five" ? `It splits into five waves (${list(b.prior)}), the shape of a full trend move. The ${move} since then could therefore be only a correction.` : "It does not split into a clear three or five waves."}` });
   if (!b.one) {
     const done = b.prior.kind === "five" ? ` After five waves, a correction often returns to the end of wave 4, here ${f(b.prior.points[3].p)}.` : "";
@@ -242,16 +250,20 @@ function describeBig(b: Big, B: Bar[], tf: Frame): BigView {
   out.push({ title: "Where it is now", text: `Wave (1) ran from ${pt(b.origin)} to ${pt(b.one)}. ${!b.two ? "There has been no real pullback yet." : `Wave (2) ${b.stage === "wave 2" || b.stage === "deep" ? "has so far reached" : "ended at"} ${pt(b.two)} and ${gave}${b.stage === "deep" ? ". That is more than the usual 38% to 79%, so this count is weak" : b.back < 0.382 ? ", less than the usual 38% to 79%" : " (usual: 38% to 79%)"}.`}${b.three ? ` Price has since passed wave (1) and reached ${pt(b.three)}.` : ""}` });
   out.push({ title: "Inside wave (1)", text: b.insideOne.kind === "five" ? `It splits into five smaller waves that pass the rules (${list(b.insideOne)}): ${shapeText(b.insideOne, b.origin.p)}. This supports the count.`
     : b.insideOne.kind === "three" ? `It splits into only ${b.insideOne.points.length === 5 ? "a triple correction" : "three smaller waves"} (${list(b.insideOne)}), not a valid five. The ${move} could therefore be a three-part correction, which makes wave (3) less certain.` : "Its smaller swings do not form a valid five waves, which makes wave (3) less certain." });
-  if (b.two) out.push({ title: "Inside wave (2)", text: b.insideTwo.kind === "three" ? `It splits into ${b.insideTwo.points.length === 5 ? "five overlapping" : "three"} smaller waves (${list(b.insideTwo)}): ${shape(b.insideTwo)}.` : b.insideTwo.kind === "five" ? `It splits into five smaller waves (${list(b.insideTwo)}). A correction rarely stops after five, so it may go further.` : "Its smaller swings do not split clearly." });
-  const other = [b.running && `Wave (1) may have ended earlier, at ${f(b.running[0].p)}, with a running flat after it (a ${f(b.running[1].p)}, b ${f(b.running[2].p)}, c ${f(b.running[3].p)}). Running flats are rare.`,
+  if (b.two) out.push({ title: "Inside wave (2)", text: b.insideTwo.kind === "three" ? `It splits into ${b.insideTwo.points.length === 5 ? "five overlapping" : "three"} smaller waves (${list(b.insideTwo)}): ${shape(b.insideTwo)}.` : b.insideTwo.kind === "five" ? `It splits into five smaller waves (${list(b.insideTwo)}). ${b.three ? "A correction should not have five, which weakens this count." : "A correction rarely stops after five, so it may go further."}` : "Its smaller swings do not split clearly." });
+  if (b.three) out.push({ title: "Inside wave (3)", text: insideThree(b) });
+  const other = [b.trend && b.three && `The same three legs can be a correction: A ${f(b.one!.p)}, B ${f(b.two!.p)}, C ${f(b.three.p)}. That would fit only inside a larger ${up ? "fall" : "rise"} that this price history does not show.`,
+    b.running && `Wave (1) may have ended earlier, at ${f(b.running[0].p)}, with a running flat after it (a ${f(b.running[1].p)}, b ${f(b.running[2].p)}, c ${f(b.running[3].p)}). Running flats are rare.`,
     b.truncated && `The ${move} can also be five waves with a truncated fifth (${b.truncated.slice(1).map(p => `${p.label} ${f(p.p)}`).join(", ")}). Truncation is rare.`].filter(Boolean);
   if (other.length) out.push({ title: "Other valid readings", text: other.join(" ") });
-  const near = [b.first != null && { at: b.first, text: `First confirmation: a close ${past} ${f(b.first)} (${away(b.first)}).` }, b.hurdle != null && b.hurdle !== b.first && { at: b.hurdle, text: `Next hurdle: a close ${past} ${f(b.hurdle)} (${away(b.hurdle)}), the last swing ${up ? "high" : "low"} of the ${b.trend ? "pullback" : `earlier ${before}`}.` }].filter(x => !!x).sort((x, y) => Math.abs(x.at - price) - Math.abs(y.at - price)).map(x => x.text);
-  const levels = [...near, b.confirm != null && (b.stage === "wave 3" ? `Wave (1) end, already passed: ${f(b.confirm)} (${away(b.confirm)}).` : `Full confirmation: a close ${past} the wave (1) end at ${f(b.confirm)} (${away(b.confirm)}).`),
+  const near = [b.turn != null && { at: b.turn, text: `First sign that wave (3) has ended: a close ${under} ${f(b.turn)} (${away(b.turn)}), its last swing ${up ? "low" : "high"}.` }, b.first != null && { at: b.first, text: `First confirmation: a close ${past} ${f(b.first)} (${away(b.first)}).` }, b.hurdle != null && b.hurdle !== b.first && { at: b.hurdle, text: `Next hurdle: a close ${past} ${f(b.hurdle)} (${away(b.hurdle)}), the last swing ${up ? "high" : "low"} of the ${b.trend ? "pullback" : `earlier ${before}`}.` }].filter(x => !!x).sort((x, y) => Math.abs(x.at - price) - Math.abs(y.at - price)).map(x => x.text);
+  const levels = [...near, b.confirm != null && (b.stage === "wave 3" ? `Wave (1) end, already passed: ${f(b.confirm)} (${away(b.confirm)}). Once wave (3) ends, a move ${under} it would rule this count out, because wave (4) has to stay out of wave (1).` : `Full confirmation: a close ${past} the wave (1) end at ${f(b.confirm)} (${away(b.confirm)}).`),
     b.warning != null && `Warning: a move ${under} ${f(b.warning)} (${away(b.warning)}), ${b.warning === b.two?.p ? "which would mean wave (2) is not finished" : "the last swing inside wave (1)"}.`, `Count fails: a move ${under} ${f(b.invalid)} (${away(b.invalid)}).`];
   out.push({ title: "Levels to watch", text: levels.filter(Boolean).join(" ") });
   if (b.targets.length) out.push({ title: b.stage === "wave 3" ? "Targets for wave (3)" : "Targets if confirmed", text: usable.length ? `${usable.map((t, k) => `${f(t)} (${(up ? b.best >= t : b.best <= t) ? "already reached" : away(t)}) if wave (3) is ${k ? "1.618 times" : "as long as"} wave (1)`).join(", and ")}.` : "None shown. Wave (1) is so large that a measured target would be more than 60% below the price." });
   const r = (record.waves.big[tf] as Record<string, WaveRecord | undefined>)[`${b.stage}|${b.dir}`];
+  const running = record.waves.running[tf] as Record<string, WaveRecord | undefined>;
+  if (b.stage === "wave 3" && b.trend) out.push({ title: "Past record", text: recordText(running[b.dir], b.dir, `a new ${up ? "high" : "low"}`, "the wave (1) end") });
   if (b.stage !== "wave 1" && b.stage !== "wave 3") out.push({ title: "Past record", text: recordText(r, b.dir, "full confirmation", "the level where the count fails") });
   return { heading, sections: out };
 }

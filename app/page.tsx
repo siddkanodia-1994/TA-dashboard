@@ -72,9 +72,10 @@ export default function Page() {
   ] : big ? [
     ...(big.levels.first != null ? [{ price: big.levels.first, label: "first confirmation", color: "#137a43" }] : []),
     ...(big.levels.confirm != null ? [{ price: big.levels.confirm, label: big.stage === "wave 4" || big.stage === "wave 5 possible" ? "wave (3) end" : "wave (1) end", color: "#2456c7" }] : []),
-    ...(big.levels.hurdle != null ? [{ price: big.levels.hurdle, label: "next hurdle", color: "#6b4fa0" }] : []),
+    ...(big.levels.hurdle != null ? [{ price: big.levels.hurdle, label: big.stage === "turning" ? "first sign of a turn" : "next hurdle", color: "#6b4fa0" }] : []),
+    ...(big.levels.turn != null ? [{ price: big.levels.turn, label: "wave (3) may have ended", color: "#6b4fa0" }] : []),
     ...(big.levels.warning != null ? [{ price: big.levels.warning, label: "warning", color: "#d98200" }] : []),
-    { price: big.levels.invalid, label: "count fails", color: "#b3261e" },
+    { price: big.levels.invalid, label: big.stage === "turning" ? `${big.dir === "up" ? "fall" : "rise"} continues` : "count fails", color: big.stage === "turning" ? "#2456c7" : "#b3261e" },
     ...big.levels.targets.slice(0, big.stage === "wave 3" ? 2 : 1).map((t, k) => ({ price: t, label: k ? "target 2" : "target", color: "#137a43" })),
   ] : view === "waves" && count ? [
     { price: count.trigger, label: "confirms", color: count.bias === "up" ? "#137a43" : "#b3261e" }, { price: count.invalidation, label: "cancels", color: "#8a5a00" },
@@ -84,6 +85,16 @@ export default function Page() {
     { price: data.targets[0], label: "target 1", color: "#2456c7" },
   ], [data, view, plan, pattern, divergence, count, big]);
   const x = data?.[tf];
+  const action = zones && <section className="card">
+            <h2>Price action ({tf})</h2>
+            <Sections items={zones.action} />
+            <h3>At the zones, last 20 {tf === "daily" ? "trading days" : "weeks"}</h3>
+            {zones.events.length === 0 ? <p>Price has not tested or broken a zone.</p> :
+              <table><thead><tr><th>What happened</th><th>Date</th><th>Followed through</th></tr></thead><tbody>
+                {zones.events.map(e => <tr key={e.name + e.date + e.text}><td><b className={e.side === "up" ? "up" : "dn"}>{e.name}</b><div>{e.text}</div></td><td style={{ whiteSpace: "nowrap" }}>{day(e.date)}</td><td>{e.record}</td></tr>)}
+              </tbody></table>}
+            <div className="mute">&ldquo;Followed through&rdquo; is how often price then went two normal {tf === "daily" ? "days'" : "weeks'"} ranges the expected way before going that far the other way. Zones are worked out afresh each {tf === "daily" ? "day" : "week"}, so an event can name slightly different prices from the zones listed now.</div>
+  </section>;
 
   return (
     <main>
@@ -123,14 +134,14 @@ export default function Page() {
             {view === "patterns" && <label className="control end"><input type="checkbox" checked={bands} onChange={e => setBands(e.target.checked)} />Shade support and resistance</label>}
           </div>
           {view === "demark" && <div className="plan">
-            <div><b>{plan ? plan.heading : "No 9 or 13 is in play"}</b> <span className="mute">{plan ? plan.status : `${data.views[tf].noPlan} The general levels from the daily chart are drawn instead.`}</span></div>
+            <div><b>{plan ? plan.heading : `No ${tf} 9 or 13 is in play`}</b> <span className="mute">{plan ? plan.status : `${data.views[tf].noPlan} The general levels from the daily chart are drawn instead.`}</span></div>
             <div className="levels">{[...levels].sort((a, b) => b.price - a.price).map(l => <div key={l.label} style={{ borderLeft: `3px solid ${l.color}`, paddingLeft: 10 }}>{l.label[0].toUpperCase() + l.label.slice(1)}<b style={{ color: l.color }}>₹{f(l.price)}</b></div>)}</div>
           </div>}
           <Chart data={data.charts[tf]} view={view} plan={plan} pattern={pattern} zones={shaded} divergence={divergence} trendline={data.views[tf].rsi.trendline} waveBars={big ? big.bars : count?.bars ?? 0} big={big} levels={levels} />
-          <div className="mute">Grey 20, blue 50, purple 200 period average. Lower panel: RSI (14). {view === "demark" ? `Green under the bars: buy count, 1 to 9. Red above the bars: sell count. A filled circle is a completed 9. Blue: the countdown from 8 on, with its 13 in a circle and + where a 13 was put off.${plan ? " Levels belong to the signal named above the chart." : ""}` : view === "patterns" ? `${pattern ? "Dashed levels belong to the pattern drawn." : ""}${shaded.length ? " Shaded bands: orange is resistance, teal is support, grey is a zone price is in now. A dot marks each turn, and ×3 means three turns." : ""}` : view === "rsi" && divergence ? `${divergence.live ? "Levels belong to the divergence drawn." : "This divergence has ended, so its levels are not drawn."}${study?.trendline.length ? " Dashed blue line: RSI trendline." : ""}` : big ? `Red: the move before. Blue: the main count. Dotted and dashed: smaller waves inside it.${big.ahead ? " Dashed green is a scenario, and its timing is not a forecast." : ""}` : view === "waves" && count ? `Levels belong to the ${data.views[tf].waves.length > 1 ? "preferred " : ""}count drawn.` : "Levels are from the daily chart."}</div>
+          <div className="mute">Grey 20, blue 50, purple 200 period average. Lower panel: RSI (14). {view === "demark" ? `Green under the bars: buy count, 1 to 9. Red above the bars: sell count. A filled circle is a completed 9. Blue: the countdown, 1 to 13, with the 13 in a circle and + where a 13 was put off. A run that breaks before 9 is not drawn. Drag the chart to see older counts, and drag the date axis to zoom.${plan ? " Levels belong to the signal named above the chart." : ""}` : view === "patterns" ? `${pattern ? "Dashed levels belong to the pattern drawn." : ""}${shaded.length ? " Shaded bands: orange is resistance, teal is support, grey is a zone price is in now. A dot marks each turn, and ×3 means three turns." : ""}` : view === "rsi" && divergence ? `${divergence.live ? "Levels belong to the divergence drawn." : "This divergence has ended, so its levels are not drawn."}${study?.trendline.length ? " Dashed blue line: RSI trendline." : ""}` : big ? `Red: the move before. Blue: the main count. Dotted and dashed: smaller waves inside it.${big.ahead ? " Dashed green is a scenario, and its timing is not a forecast." : ""}` : view === "waves" && count ? `Levels belong to the ${data.views[tf].waves.length > 1 ? "preferred " : ""}count drawn.` : "Levels are from the daily chart."}</div>
         </section>
         <div className="two">
-          <section className="card">
+          <div><section className="card">
             {view === "waves" && <>
               <h2>Elliott wave ({tf})</h2>
               <div className="tabs">{([["big", "Bigger picture"], ["recent", "Latest swings"]] as const).map(([v, label]) => <button key={v} aria-pressed={degree === v} onClick={() => setDegree(v)}>{label}</button>)}</div>
@@ -164,24 +175,20 @@ export default function Page() {
                 </tbody></table>}
               <div className="mute">RSI uses 14 periods and closing prices. A divergence compares two swings, each standing out from 5 bars on both sides, with RSI at least 3 points apart. The latest bar can change until the market closes.</div>
             </>}
-          </section>
-          {view === "patterns" && zones && <section className="card">
+          </section>{view === "patterns" && !pattern && action}</div>
+          {view === "patterns" && zones && <div>
+            <section className="card">
             <h2>Support and resistance ({tf})</h2>
             <table className="zones"><thead><tr><th>Zone</th><th>From price</th><th>Why it counts</th></tr></thead><tbody>
               {zones.list.map(z => <tr key={z.lo}><td><b>{f(z.lo) === f(z.hi) ? `₹${f(z.lo)}` : `₹${f(z.lo)} to ${f(z.hi)}`}</b><div className={z.role === "support" ? "sup" : z.role === "resistance" ? "res" : "mute"}>{z.role === "at price" ? "price is here" : z.role}</div></td><td>{z.role === "at price" ? "–" : pct(z.away)}</td><td>{z.text[0].toUpperCase() + z.text.slice(1)}.</td></tr>)}
             </tbody></table>
             {zones.list.length === 0 && <p>No turning points were found in this price history.</p>}
             <Sections items={zones.sections.slice(0, 1)} />
-            <h2>Price action ({tf})</h2>
-            <Sections items={zones.action} />
-            <h3>At the zones, last 20 {tf === "daily" ? "trading days" : "weeks"}</h3>
-            {zones.events.length === 0 ? <p>Price has not tested or broken a zone.</p> :
-              <table><thead><tr><th>What happened</th><th>Date</th><th>Followed through</th></tr></thead><tbody>
-                {zones.events.map(e => <tr key={e.name + e.date + e.text}><td><b className={e.side === "up" ? "up" : "dn"}>{e.name}</b><div>{e.text}</div></td><td style={{ whiteSpace: "nowrap" }}>{day(e.date)}</td><td>{e.record}</td></tr>)}
-              </tbody></table>}
             <Sections items={zones.sections.slice(1)} />
-            <div className="mute">A zone is a price band where swings of at least {tf === "daily" ? 6 : 10}% turned two or more times in the last {tf === "daily" ? "500 trading days" : "260 weeks"}. &ldquo;Followed through&rdquo; is how often price then went two normal {tf === "daily" ? "days'" : "weeks'"} ranges the expected way before going that far the other way. Only finished {tf === "daily" ? "days" : "weeks"} count.</div>
-          </section>}
+              <div className="mute">A zone is a price band where swings of at least {tf === "daily" ? 6 : 10}% turned two or more times in the last {tf === "daily" ? "500 trading days" : "260 weeks"}. Only finished {tf === "daily" ? "days" : "weeks"} count.</div>
+            </section>
+            {pattern && action}
+          </div>}
         </div>
         <Glance panel={data.panel} onOpen={() => open("indicators")} />
         <section className="card">

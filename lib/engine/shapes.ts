@@ -25,6 +25,12 @@ export const WEEKLY: Scale = { thr: [0.08, 0.12], k: 1.6, min: 40, flags: false,
 export const WAIT = 40; // bars a finished shape may wait for its breakout, or half its own length if that is longer
 /** Breakouts on at least this many times normal volume are called strong. Lighter ones still count. */
 export const STRONG = 1.5;
+/** A broadening pattern must already be this wide at its start, as a share of its end. Lines that open from a point run away from price. */
+const OPEN = 0.15;
+/** Widening lines are followed until the gap between them is this many times what it was at the last turn. */
+const RUNAWAY = 1.35;
+/** A forming pattern with its breakout level further from price than this (times the scale's k) is not listed. In practice only widening lines get there. */
+const REACH = 0.2;
 const GAP = 20, RECENT = 60, TREND = 60, LONG = 260;
 
 const lineAt = (s: Shape, i: number) => s.line.p + s.line.slope * (i - s.line.i);
@@ -98,7 +104,7 @@ function channel(B: Bar[], q: Pivot[], k: number): Shape[] {
   const ws = U.at(start) - D.at(start), we = U.at(end) - D.at(end), mid = (U.at(start) + D.at(start)) / 2;
   if (!(ws > 0 && we > 0)) return [];
   const uc = (U.at(end) - U.at(start)) / mid / k, dc = (D.at(end) - D.at(start)) / mid / k, tight = we <= 0.7 * ws;
-  const name = Math.abs(uc) <= 0.03 && Math.abs(dc) <= 0.03 ? "Rectangle" : we >= 1.4 * ws && uc >= 0.03 && dc <= -0.03 ? "Broadening pattern" : !tight ? ""
+  const name = Math.abs(uc) <= 0.03 && Math.abs(dc) <= 0.03 ? "Rectangle" : we >= 1.4 * ws && ws >= OPEN * we && uc >= 0.03 && dc <= -0.03 ? "Broadening pattern" : !tight ? ""
     : Math.abs(dc) <= 0.025 && uc <= -0.05 ? "Descending triangle" : Math.abs(uc) <= 0.025 && dc >= 0.05 ? "Ascending triangle"
     : uc <= -0.03 && dc >= 0.03 ? "Symmetrical triangle" : uc <= -0.06 && dc < -0.025 ? "Falling wedge" : dc >= 0.06 && uc > 0.025 ? "Rising wedge" : "";
   const height = name === "Rectangle" ? (ws + we) / 2 : name === "Broadening pattern" ? we : ws;
@@ -117,11 +123,12 @@ function channel(B: Bar[], q: Pivot[], k: number): Shape[] {
   if (name === "Rectangle" || name === "Symmetrical triangle" || name === "Broadening pattern") return [make(true, name), make(false, name + BREAKDOWN)];
   return [make(name !== "Descending triangle" && name !== "Rising wedge", name)];
 }
-/** Last bar on which a shape may still break out: the waiting limit, or where converging lines meet. */
+/** Last bar on which a shape may still break out: the waiting limit, or where converging lines meet, or where widening lines have run too far. */
 function expiry(s: Shape, last: number) {
   const wait = Math.max(WAIT, (last - s.start) / 2);
   if (s.outline.length < 2) return last + wait;
   const [u, d] = s.outline, g0 = u[0].p - d[0].p, g1 = u[1].p - d[1].p;
+  if (g1 > g0 * 1.4) return Math.min(last + wait, u[1].i + ((RUNAWAY - 1) * g1 * (u[1].i - u[0].i)) / (g1 - g0));
   return g1 < g0 * 0.7 ? Math.min(last + wait, u[0].i + (g0 * (u[1].i - u[0].i)) / (g0 - g1)) : last + wait;
 }
 type Kind = "triangle" | "flag" | "bear" | "cup" | "round";
@@ -259,7 +266,7 @@ export function slipBack(B: Bar[], e: Event): number | null {
 export function chartPatterns(B: Bar[], scale: Scale = DAILY, done = B.length): Found[] {
   // Only the first `done` bars are finished. An unfinished one can hit a stop or target, but its close cannot confirm a breakout.
   const { events, waiting } = scan(B.slice(0, done), scale), n = B.length, price = B[n - 1].c, alive = (e: Event) => B.slice(done).every(b => (e.side === "up" ? b.l >= e.stop : b.h <= e.stop));
-  const forming = waiting.filter(alive), twin = (e: Event) => forming.find(x => x.name === e.name + BREAKDOWN && x.start === e.start && x.line.i === e.line.i);
+  const forming = waiting.filter(e => alive(e) && Math.abs(e.level / price - 1) <= REACH * scale.k), twin = (e: Event) => forming.find(x => x.name === e.name + BREAKDOWN && x.start === e.start && x.line.i === e.line.i);
   // While it forms, a shape that can break either way is shown once, with its lower level attached.
   const paired = new Set(forming.map(twin)), out: Found[] = forming.filter(e => !paired.has(e)).map(e => ({ ...e, stage: "forming", hit1: false, back: false, below: twin(e)?.level }));
   for (const e of events) {

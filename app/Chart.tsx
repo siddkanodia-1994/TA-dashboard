@@ -76,7 +76,7 @@ export default function Chart({ data, view, plan, pattern, zones, divergence, tr
     }
     const last = data.bars[data.bars.length - 1].close, near = zones.filter(z => Math.abs(z.away) < 12).flatMap(z => [z.lo, z.hi]);
     if (view === "patterns" && zones.length) {
-      candles.attachPrimitive(new ZoneBands(zones));
+      candles.attachPrimitive(new ZoneBands(zones, data.bars[data.bars.length - 1].time, narrow));
       if (!pattern) keep([last, ...near]);
     }
     if (view === "patterns" && pattern) {
@@ -107,9 +107,20 @@ export default function Chart({ data, view, plan, pattern, zones, divergence, tr
     const room = view === "waves" && big ? Math.max(big.ahead ? 42 : 25, Math.round(waveBars * Math.min(0.5, 170 / (ref.current!.clientWidth - 70)))) : 25;
     if (view === "demark") {
       // Fewer, wider bars than the other views, so each number has its own space, plus empty bars under the level names.
-      const px = narrow ? 6 : 10, gap = Math.round(Math.min(170, wide * 0.4) / px);
-      chart.timeScale().setVisibleLogicalRange({ from: n - Math.max(Math.round(wide / px) - gap, plan && !narrow ? plan.bars + 12 : 0), to: n + gap });
-    } else chart.timeScale().setVisibleLogicalRange({ from: n - Math.max(160, view === "patterns" ? Math.max(pattern ? pattern.bars + 20 : 0, zones.length ? 250 : 0) : 0, drawn ? drawn.bars + 20 : 0, view === "waves" ? Math.min(waveBars + 15, n) : 0), to: n + ((view === "patterns" && pattern) || (view === "waves" && waveBars > 0) || (drawn && levels.length) ? room : 5) });
+      // The view reaches back to the last completed 9 or 13 if the numbers stay readable, because runs that broke early are not drawn.
+      const room = Math.min(170, wide * 0.4), last = data.demark.findLast(m => !m.plus && (m.n === 13 || (m.kind === "setup" && m.n === 9))), since = last ? n - data.bars.findIndex(b => b.time === last.time) + 12 : 0;
+      const usual = (wide - room) / (narrow ? 6 : 10), most = (wide - room) / 6, wanted = Math.max(since, plan ? plan.bars + 12 : 0);
+      const shown = Math.round(wanted > usual && wanted <= most ? wanted : usual), gap = Math.round((shown * room) / (wide - room));
+      // Scrolling the page over the chart used to zoom it out until the 1 to 8 vanished. Zoom is now on the date axis only, and stops while they still fit.
+      chart.applyOptions({ handleScale: { mouseWheel: false }, timeScale: { minBarSpacing: 5 } });
+      chart.timeScale().setVisibleLogicalRange({ from: n - shown, to: n + gap });
+    } else {
+      if (view === "patterns") chart.applyOptions({ handleScale: { mouseWheel: false } });
+      const shown = Math.max(160, view === "patterns" ? Math.max(pattern ? pattern.bars + 20 : 0, zones.length ? 250 : 0) : 0, drawn ? drawn.bars + 20 : 0, view === "waves" ? Math.min(waveBars + 15, n) : 0);
+      // Zone names need their own space beside the level names.
+      const names = view === "patterns" && zones.length ? Math.min((narrow ? 30 : 90) + (pattern ? 125 : 0), wide * 0.45) : 0, after = Math.round((shown * names) / (wide - names));
+      chart.timeScale().setVisibleLogicalRange({ from: n - shown, to: n + Math.max(after, (view === "patterns" && pattern) || (view === "waves" && waveBars > 0) || (drawn && levels.length) ? room : 5) });
+    }
     return () => chart.remove();
   }, [data, view, plan, pattern, zones, divergence, trendline, waveBars, big, levels]);
   return <div ref={ref} style={{ height: view === "rsi" ? 600 : 520 }} />;
