@@ -3,7 +3,8 @@ import { demark } from "./engine/demark";
 import { patternSignals, forming, rsiDivergence, Signal } from "./engine/patterns";
 import { elliott, wave3Signals, pivots } from "./engine/elliott";
 import record from "./record.json";
-import type { History } from "./data";
+import type { Close, History } from "./data";
+import { indicatorPanel } from "./panel";
 
 export const BEARISH = ["Death cross", "Shooting star", "DeMark sell 9", "DeMark sell 13"];
 export function allSignals(B: Bar[]): Signal[] {
@@ -40,7 +41,7 @@ function swingLevels(B: Bar[]) {
   const res = [...highs].sort((a, b) => a - b);
   return { support, resistance: res.length ? res : [Math.max(...year.map(b => b.h))] };
 }
-export function analyze(h: History) {
+export function analyze(h: History, index: Close[] | null = null) {
   const B = h.bars;
   if (B.length < 60) throw new Error("Too little price history to analyse (under 60 days)");
   const W = weekly(B), d = frame(B, 0.1), w = frame(W, 0.22);
@@ -102,7 +103,7 @@ export function analyze(h: History) {
   return {
     symbol: h.symbol, name: h.name, asOf: h.asOf, lastBar: B[B.length - 1].d, price, change: (price / prev - 1) * 100,
     state, trigger, support, targets: [t1, t2], rr, outlook, warnings, mainCount: main, altCount: alt,
-    daily: strip(d), weekly: strip(w), forming: forming(B), recent, history,
+    daily: strip(d), weekly: strip(w), panel: indicatorPanel(B, W, h.asOf, index), forming: forming(B), recent, history,
     charts: { daily: chart(B, d, 500), weekly: chart(W, w, 260) },
   };
 }

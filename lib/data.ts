@@ -1,6 +1,7 @@
 import { Bar } from "./engine/indicators";
 // The only file that knows where prices come from. A licensed or broker feed replaces it.
 const UA = { "User-Agent": "Mozilla/5.0" };
+export type Close = { d: string; c: number };
 export type History = { symbol: string; name: string; bars: Bar[]; asOf: string; adjustments: string[] };
 export async function search(q: string): Promise<{ symbol: string; name: string; exchange: string }[]> {
   const u = `https://query2.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=20&newsCount=0`;
@@ -39,6 +40,20 @@ async function fetchHistory(symbol: string): Promise<History> {
     symbol, name: res.meta.longName || res.meta.shortName || symbol, bars,
     asOf: new Date(res.meta.regularMarketTime * 1000).toISOString(), adjustments: adjust(bars),
   };
+}
+/** Nifty 50 closes, for relative strength. Kept separate because index volume is often missing, and null on failure so a stock still loads. */
+export async function nifty(): Promise<Close[] | null> {
+  try {
+    const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/%5ENSEI?range=10y&interval=1d", { headers: UA, next: { revalidate: 900 }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) return null;
+    const res = (await r.json()).chart.result?.[0], out: Close[] = [];
+    (res?.timestamp ?? []).forEach((t: number, k: number) => {
+      const c = res.indicators.quote[0].close[k], d = new Date((t + 19800) * 1000).toISOString().slice(0, 10);
+      if (!(c > 0)) return;
+      if (out.length && out[out.length - 1].d === d) out[out.length - 1].c = c; else out.push({ d, c });
+    });
+    return out.length ? out : null;
+  } catch { return null; }
 }
 /** Back-adjusts splits and bonuses the feed missed: an overnight gap that matches a simple ratio. */
 export function adjust(bars: Bar[]): string[] {

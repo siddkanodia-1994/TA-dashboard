@@ -11,10 +11,15 @@
 - lib/record.json: universe backtest (477 current Nifty 500 names, survivorship biased). The TypeScript signals matched the Python backtest on 12 stocks (1,713 signals, no mismatch).
 - Keep the no-look-ahead test passing. If a signal rule changes, rerun the backtest before showing its record.
 
+## Indicators section
+- lib/panel.ts builds every reading, tag, meaning and rank; app/Indicators.tsx only draws them. No combined buy or sell score, by the owner's choice of scope.
+- Ranks compare a reading with the stock's own past (500 days, 260 weeks). Volume uses the last finished day or week. The readings have not been backtested.
+- Nifty closes come from `nifty()` in lib/data.ts; if that fails, only the "Strength vs Nifty 50" row is empty.
+
 ## State (27 Dec 2026)
 - Version 1 is deployed on Vercel (project `ta-dashboard`); pushes to `main` deploy to production.
 - Prices come from Yahoo. BSE listings with under 250 days fall back to the NSE listing of the same company.
-- `npm test` (8 tests) and `npm run build` pass. No database or environment variables are required yet.
+- `npm test` (14 tests) and `npm run build` pass. No database or environment variables are required yet.
 - The owner wants colleagues-only access. First confirm that `APP_PASSWORD` is set in Vercel and that this repository is private.
 
 ## Next

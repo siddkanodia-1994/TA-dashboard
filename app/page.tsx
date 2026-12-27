@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Chart from "./Chart";
+import Indicators from "./Indicators";
 import record from "@/lib/record.json";
 import type { Analysis } from "@/lib/analyze";
 
@@ -79,17 +80,8 @@ export default function Page() {
             {x.counts.map((c, k) => <p key={c.title}><b>{k === 0 ? "Preferred" : "Alternative"}: {c.title}.</b> Confirms beyond ₹{f(c.trigger)}, fails beyond ₹{f(c.invalidation)}, then ₹{f(c.targets[0])} / {f(c.targets[1])}. <span className="mute">{c.note}</span></p>)}
             <div className="mute">Automated counts are one interpretation. Analysts often disagree.</div>
           </section>
-          <section className="card">
-            <h2>Indicators</h2>
-            <table><thead><tr><th></th><th>Daily</th><th>Weekly</th></tr></thead><tbody>
-              {([["RSI (14)", "rsi"], ["MACD", "macd"], ["MACD signal", "macdSignal"], ["ADX", "adx"], ["Money flow (CMF)", "cmf"], ["ATR", "atr"], ["20 average", "sma20"], ["50 average", "sma50"], ["200 average", "sma200"]] as const).map(([l, k]) =>
-                <tr key={k}><td>{l}</td><td>{k === "cmf" ? data.daily[k].toFixed(2) : f(data.daily[k])}</td><td>{k === "cmf" ? data.weekly[k].toFixed(2) : f(data.weekly[k])}</td></tr>)}
-              <tr><td>DeMark setup</td>{[data.daily, data.weekly].map((y, i) => <td key={i}>{y.demark.buySetup ? `buy ${y.demark.buySetup}` : y.demark.sellSetup ? `sell ${y.demark.sellSetup}` : "–"}</td>)}</tr>
-              <tr><td>DeMark countdown</td>{[data.daily, data.weekly].map((y, i) => <td key={i}>{y.demark.countdown ? `${y.demark.countdown.side} ${y.demark.countdown.n}/13` : "–"}</td>)}</tr>
-              <tr><td>RSI divergence</td><td>{data.daily.divergence ?? "–"}</td><td>{data.weekly.divergence ?? "–"}</td></tr>
-            </tbody></table>
-          </section>
         </div>
+        <Indicators panel={data.panel} />
         <section className="card">
           <h2>Patterns and signals, last 15 trading days</h2>
           {data.forming.map(p => <p key={p.name}><b>{p.name} forming</b> at ₹{f(p.level)}. <span className="mute">{p.note}</span></p>)}
