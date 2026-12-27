@@ -5,6 +5,7 @@ import { indicatorPanel, rankOf, strength, weekFinished } from "../lib/panel";
 import { Bar, rsi, sma } from "../lib/engine/indicators";
 import { pivots, elliott, wave12, splitsInto } from "../lib/engine/elliott";
 import { bigPicture } from "../lib/engine/bigpicture";
+import { setups, pickRows, FRESH } from "../lib/wave3";
 import { demark } from "../lib/engine/demark";
 import { adjust } from "../lib/data";
 import { scan, follow, chartPatterns, DAILY, WEEKLY } from "../lib/engine/shapes";
@@ -249,4 +250,21 @@ test("regular bullish divergence goes from forming to confirmed to triggered, an
 test("bullish failure swing: oversold, bounce, higher RSI dip, then a break of the bounce high", () => {
   const r = [...Array(60).fill(50), 35, 25, 32, 40, 36, 34, 38, 41, 45];
   assert.deepEqual(rsiEvents(r).filter(e => e.name.includes("failure")), [{ name: "Bullish failure swing", side: "up", i: 67 }]);
+});
+test("wave 3 list: each setup matches the shared rules, and the market cap limit and stale breakouts are applied", () => {
+  let seen = 0;
+  for (const w of walks) for (let n = 260; n <= w.length; n += 7) {
+    const B = w.slice(0, n), price = B[n - 1].c;
+    for (const s of setups(B)) {
+      seen++;
+      assert.ok(s.stop < s.breakout && s.targets[0] < s.targets[1] && s.back > 0);
+      if (s.days == null) { if (s.method !== "big") assert.equal(wave12(B, s.method === "swing12" ? 0.12 : 0.08)?.started, null); }
+      else assert.ok(price > s.breakout && s.days <= FRESH && B[n - 1 - s.days].c > s.breakout && B[n - 1 - s.days].d === s.since);
+    }
+  }
+  assert.ok(seen > 0);
+  const setup = { method: "swing12" as const, days: null, since: null, breakout: 110, stop: 90, targets: [120, 140] as [number, number], back: 50 };
+  const row = (symbol: string, mcap: number | null, extra = {}) => ({ symbol, name: symbol, price: 100, bar: "2026-01-01", mcap, setups: [{ ...setup, ...extra }] });
+  const rows = [row("A", 999), row("B", 1000), row("C", null), row("D", 5000, { days: 3 }), row("E", 5000, { method: "swing8" })], got = pickRows(rows, "swing12", 1000);
+  assert.deepEqual([got.about.map(r => r.symbol), got.started.map(r => r.symbol), got.unknownCap], [["B"], ["D"], 1]);
 });
