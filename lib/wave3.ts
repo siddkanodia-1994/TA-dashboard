@@ -69,3 +69,8 @@ export function pickRows(rows: Row[], method: Method, minCap: number, dir: "up" 
   about.sort((a, b) => a.away - b.away); started.sort((a, b) => a.setup.days! - b.setup.days! || b.mcap - a.mcap);
   return { about, started };
 }
+/** As on the stock page, a target more than 60% below the price is not shown. */
+export const usable = (target: number, price: number) => target >= price * 0.4;
+/** Percent from the price to the average of the two targets, or null when either target is not shown. */
+export const targetMove = ({ price, setup: { targets } }: Pick<Line, "price" | "setup">): number | null =>
+  targets.every(t => usable(t, price)) ? 100 * ((targets[0] + targets[1]) / 2 / price - 1) : null;

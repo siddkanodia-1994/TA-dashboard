@@ -8,7 +8,7 @@ import { cardLevels, LEVEL_SWING } from "../lib/engine/levels";
 import { flatKind, triangleKind, diagonalKind, truncated, tripleThree, extended } from "../lib/engine/forms";
 import { dailyReading, nestDaily } from "../lib/engine/nesting";
 import { bigPicture } from "../lib/engine/bigpicture";
-import { setups, pickRows, read, collect, FRESH } from "../lib/wave3";
+import { setups, pickRows, read, collect, targetMove, FRESH } from "../lib/wave3";
 import { demark, lastThirteen } from "../lib/engine/demark";
 import { adjust } from "../lib/data";
 import { scan, follow, chartPatterns, DAILY, WEEKLY, STRONG } from "../lib/engine/shapes";
@@ -445,6 +445,9 @@ test("wave 3 list: each setup matches the shared rules, and the market cap limit
   assert.deepEqual(names(1000), [["B"], ["D"]]);
   assert.deepEqual(names(0), [["A", "B"], ["D"]], "nothing below the size the scan covers");
   assert.deepEqual(names(1000, "down"), [["G", "F"], []], "nearest first");
+  const move = (price: number, targets: [number, number]) => targetMove({ price, setup: { ...setup, targets } });
+  assert.ok(Math.abs(move(100, [120, 140])! - 30) < 1e-9 && Math.abs(move(100, [80, 60])! + 30) < 1e-9);
+  assert.equal(move(100, [70, 30]), null, "one target is too far below the price to show");
 });
 test("wave 3 list: market cap follows the price, and only stocks that traded on the list's day are included", () => {
   const B = walks.flatMap(w => Array.from({ length: 40 }, (_, k) => w.slice(0, 900 + 15 * k))).find(x => setups(x).length)!, n = B.length;
