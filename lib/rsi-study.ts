@@ -67,9 +67,9 @@ function overview(B: Bar[], r: number[], tf: Frame): Section[] {
   if (k > 15) out.push({ title: "50 line", text: `RSI has been ${now > 50 ? "above" : "at or below"} 50 for ${plural(n - 1 - k)}, since ${on(k + 1)}.` });
   return out;
 }
-export function rsiStudy(B: Bar[], r: number[], tf: Frame) {
+export function rsiStudy(B: Bar[], r: number[], tf: Frame, done = B.length) {
   const n = B.length, price = B[n - 1].c, s200 = n >= 200 ? B.slice(-200).reduce((s, b) => s + b.c, 0) / 200 : NaN;
-  const list = divergences(B, r).filter(d => d.b.i >= n - LOOK).reverse().slice(0, KEEP).map(d => ({
+  const list = divergences(B, r, done).filter(d => d.b.i >= n - LOOK).reverse().slice(0, KEEP).map(d => ({
     key: `${d.kind}|${B[d.b.i].d}`, kind: d.kind, side: d.side, stage: LABEL[d.status], live: d.ended == null, hit1: d.hit1, date: B[d.b.i].d,
     trigger: d.trigger, stop: d.stop, targets: d.targets, upside: d.targets.map(t => (t / price - 1) * 100), bars: n - 1 - d.a.i,
     points: [d.a, d.b].map(p => ({ time: B[p.i].d, price: p.c, rsi: p.r })), fired: d.triggered == null ? null : B[d.triggered].d,
@@ -82,7 +82,7 @@ export function rsiStudy(B: Bar[], r: number[], tf: Frame) {
     : `RSI broke ${t.side === "up" ? "above its falling" : "below its rising"} trendline on ${tf === "daily" ? "" : "the week of "}${day(B[t.broken].d)}, an early sign that momentum is turning ${t.side}.` });
   const events = rsiEvents(r).filter(e => e.i >= n - LOOK / 2).reverse().map(e => {
     const x = REC.events[e.name];
-    return { name: e.name, side: e.side, date: B[e.i].d, record: tf === "weekly" ? "Not tested on weekly charts" : !x ? "Not tested" : `${count(x.n)} cases; next 60 days ${signed(x.excess60)} vs average stock: ${edge(x, e.side)}` };
+    return { name: e.name, side: e.side, date: B[e.i].d, provisional: e.i >= done, record: tf === "weekly" ? "Not tested on weekly charts" : !x ? "Not tested" : `${count(x.n)} cases; next 60 days ${signed(x.excess60)} vs average stock: ${edge(x, e.side)}` };
   });
   return { list, sections: weekly(sections), events, trendline: t ? [t.a.i, end].map(i => ({ time: B[i].d, value: t.a.r + t.slope * (i - t.a.i) })) : [] };
 }

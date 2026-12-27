@@ -181,8 +181,10 @@ export function follow(B: Bar[], e: { at: number; side: "up" | "down"; stop: num
   return { hit1, hit2: false, stopped: false };
 }
 /** Forming patterns and live breakouts from the last 60 bars, clearest first, one per name and stage. */
-export function chartPatterns(B: Bar[], scale: Scale = DAILY): Found[] {
-  const { events, waiting } = scan(B, scale), n = B.length, out: Found[] = waiting.map(e => ({ ...e, stage: "forming", hit1: false }));
+export function chartPatterns(B: Bar[], scale: Scale = DAILY, done = B.length): Found[] {
+  // Only the first `done` bars are finished. An unfinished one can hit a stop or target, but its close cannot confirm a breakout.
+  const { events, waiting } = scan(B.slice(0, done), scale), n = B.length, alive = (e: Event) => B.slice(done).every(b => (e.side === "up" ? b.l >= e.stop : b.h <= e.stop));
+  const out: Found[] = waiting.filter(alive).map(e => ({ ...e, stage: "forming", hit1: false }));
   for (const e of events) {
     if (e.at < n - RECENT) continue;
     const f = follow(B, e);

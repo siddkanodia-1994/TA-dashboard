@@ -8,7 +8,7 @@ import { explainPattern, explainDemark, explainWaves, explainBig, Frame } from "
 import { rsiStudy } from "./rsi-study";
 import record from "./record.json";
 import type { Close, History } from "./data";
-import { indicatorPanel } from "./panel";
+import { indicatorPanel, sessionOpen, weekFinished } from "./panel";
 
 export const BEARISH = ["Death cross", "Shooting star", "DeMark sell 9", "DeMark sell 13"];
 export function allSignals(B: Bar[]): Signal[] {
@@ -45,25 +45,28 @@ function swingLevels(B: Bar[]) {
   const res = [...highs].sort((a, b) => a - b);
   return { support, resistance: res.length ? res : [Math.max(...year.map(b => b.h))] };
 }
-export function analyze(h: History, index: Close[] | null = null) {
+export function analyze(h: History, index: Close[] | null = null, now = Date.now()) {
   const B = h.bars;
   if (B.length < 60) throw new Error("Too little price history to analyse (under 60 days)");
   const W = weekly(B), d = frame(B, [DAILY_SWING, DAILY_FINE]), w = frame(W, [WEEKLY_SWING, WEEKLY_FINE]);
+  // Signals are confirmed by closes, so an unfinished day or week cannot confirm one.
+  const open = sessionOpen(B[B.length - 1].d, h.asOf), done = { daily: B.length - (open ? 1 : 0), weekly: W.length - (weekFinished(B[B.length - 1].d, h.asOf, now) ? 0 : 1) };
   const price = B[B.length - 1].c, prev = B[B.length - 2].c;
   const above = (x: number) => Number.isFinite(x) && price > x;
   const score = [above(d.sma50), above(d.sma200), above(w.sma20), d.sma50 > d.sma200, d.macd > d.macdSignal].filter(Boolean).length;
   const state = score >= 4 ? "Uptrend" : score <= 1 ? "Downtrend" : "Mixed / basing";
   const { support, resistance } = swingLevels(B);
-  const trigger = resistance[0], stop = support * 0.995, risk = price - stop;
+  const trigger = resistance[0], stop = support * 0.995;
   const further = resistance.filter(x => x > trigger * 1.03);
   const t1 = further[0] ?? trigger + (trigger - support);
   const t2 = further.find(x => x > t1 * 1.03) ?? t1 + (trigger - support);
-  const rr = risk > 0 ? (t1 - price) / risk : 0;
+  // Measured from the confirmation level, where the plan starts. From today's price the ratio balloons when the stop is just below it.
+  const [rr, rr2] = [t1, t2].map(t => (t - trigger) / (trigger - stop));
 
   const sigs = allSignals(B);
   const recent = sigs.filter(s => s.i >= B.length - 15).map(s => {
     const buy = !BEARISH.includes(s.name);
-    return { name: s.name, date: B[s.i].d, close: B[s.i].c, stop: s.stop, bearish: !buy,
+    return { name: s.name, date: B[s.i].d, provisional: s.i >= done.daily, close: B[s.i].c, stop: s.stop, bearish: !buy,
       record: buy ? (record.buy as any)[s.name] ?? null : (record.warn as any)[s.name] ?? null };
   }).reverse();
   const own: Record<string, { n: number; wins: number; sum: number }> = {};
@@ -119,7 +122,7 @@ export function analyze(h: History, index: Close[] | null = null) {
   outlook.push(bigDaily ? `Daily Elliott reading: ${bigDaily.heading[0].toLowerCase() + bigDaily.heading.slice(1)}. ${bigDaily.sections.find(s => s.title.startsWith("Level"))!.text}` : "Too little history for an Elliott reading.");
   const bigWeekly = bigView(W, "weekly");
   if (bigDaily && bigWeekly && bigDaily.dir !== bigWeekly.dir) outlook.push(`The weekly Elliott reading points ${bigWeekly.dir} and the daily one points ${bigDaily.dir}. When they disagree, give the daily count less weight.`);
-  const patterns = (bars: Bar[], tf: Frame) => chartPatterns(bars, tf === "daily" ? DAILY : WEEKLY).map(p => {
+  const patterns = (bars: Bar[], tf: Frame) => chartPatterns(bars, tf === "daily" ? DAILY : WEEKLY, done[tf]).map(p => {
     const at = (x: { i: number; p: number }) => ({ time: bars[x.i].d, value: x.p }), last = bars.length - 1;
     return {
       name: p.name, side: p.side, stage: p.stage, hit1: p.hit1, level: p.level, stop: p.stop, targets: p.targets,
@@ -130,7 +133,7 @@ export function analyze(h: History, index: Close[] | null = null) {
       explain: explainPattern(p, bars, tf),
     };
   });
-  const view = (bars: Bar[], x: ReturnType<typeof frame>, tf: Frame) => ({ patterns: patterns(bars, tf), demark: explainDemark(x.demark, bars, tf), waves: explainWaves(x.counts, bars, tf), big: bigView(bars, tf), rsi: rsiStudy(bars, x.rsiSeries, tf) });
+  const view = (bars: Bar[], x: ReturnType<typeof frame>, tf: Frame) => ({ patterns: patterns(bars, tf), demark: explainDemark(x.demark, bars, tf, done[tf]), waves: explainWaves(x.counts, bars, tf), big: bigView(bars, tf), rsi: rsiStudy(bars, x.rsiSeries, tf, done[tf]) });
   const strip = (x: ReturnType<typeof frame>) => ({
     rsi: x.rsi, macd: x.macd, macdSignal: x.macdSignal, adx: x.adx, cmf: x.cmf, atr: x.atr,
     sma20: x.sma20, sma50: x.sma50, sma200: x.sma200, divergence: x.divergence, counts: x.counts,
@@ -138,8 +141,8 @@ export function analyze(h: History, index: Close[] | null = null) {
   });
   return {
     symbol: h.symbol, name: h.name, asOf: h.asOf, lastBar: B[B.length - 1].d, price, change: (price / prev - 1) * 100,
-    state, trigger, support, targets: [t1, t2], rr, outlook, warnings, mainCount: main, altCount: alt, waveConflict,
-    daily: strip(d), weekly: strip(w), panel: indicatorPanel(B, W, h.asOf, index), forming: forming(B), recent, history,
+    state, trigger, support, targets: [t1, t2], rr, rr2, outlook, warnings, mainCount: main, altCount: alt, waveConflict,
+    daily: strip(d), weekly: strip(w), panel: indicatorPanel(B, W, h.asOf, index, now), forming: forming(B), recent, history,
     charts: { daily: chart(B, d, BIG_WINDOW.daily), weekly: chart(W, w, BIG_WINDOW.weekly) },
     views: { daily: view(B, d, "daily"), weekly: view(W, w, "weekly") },
   };

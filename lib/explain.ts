@@ -45,7 +45,7 @@ export function explainPattern(p: Found, B: Bar[], tf: Frame): Section[] {
     { title: "Why it qualifies here", text: `Since ${day(B[p.start].d)}, ${p.facts.join(", and ")}.` },
     { title: "Status", text: confirmed
       ? `Confirmed. Price closed ${beyond} ${f(p.level)} on ${tf === "daily" ? "" : "the week of "}${day(B[p.at].d)} and is now ${f(price)}.${(up ? price < p.level : price > p.level) ? ` It has slipped back ${against} the ${up ? "breakout" : "breakdown"} level, which weakens the signal.` : ""}${p.hit1 ? " Target 1 has already been reached." : ""}`
-      : `Still forming. It is confirmed only by a close ${beyond} ${f(p.level)}, which is ${away(p.level)} from the current price.${sloped}` },
+      : `Still forming. It is confirmed only by a close ${beyond} ${f(p.level)}, which is ${away(p.level)} from the current price.${sloped}${(up ? price > p.level : price < p.level) ? ` Price is ${beyond} it now, but the ${s} has not finished.` : ""}` },
     { title: "Volume", text: !up ? "The breakdown does not need high volume, because prices can fall without heavy selling."
       : confirmed ? `The breakout came on ${(B[p.at].v / v20[p.at - 1]).toFixed(1)} times the 20-${s} average volume. At least 1.5 times is required.`
       : `The breakout needs at least 1.5 times the 20-${s} average volume. The latest ${s} has ${(B[B.length - 1].v / v20[v20.length - 2]).toFixed(1)} times.` },
@@ -59,17 +59,17 @@ function buyText(name: string, label: string) {
   const r = buyRecord[name], base = buyRecord["Random day (benchmark)"]!;
   return r ? `${label}: ${r.n.toLocaleString("en-IN")} cases, ${r.win}% winners, average ${signed(r.avg)} per trade (random entry: ${signed(base.avg)}).` : `${label}: not tested.`;
 }
-export function explainDemark(d: DeMark, B: Bar[], tf: Frame): Section[] {
+export function explainDemark(d: DeMark, B: Bar[], tf: Frame, done = B.length): Section[] {
   const n = B.length, price = B[n - 1].c, s = span(tf), out: Section[] = [];
   const side = d.buySetup ? "buy" : d.sellSetup ? "sell" : null, count = d.buySetup || d.sellSetup, below = side === "buy";
   out.push({ title: "What it measures", text: "DeMark counts look for a move that is running out of steam. A buy count builds while price falls and a sell count builds while price rises. A 9 warns of a pause or a turn, and a 13 is the later, stronger warning." });
   out.push({ title: "Setup now (count to 9)", text: !side ? "No setup is running." :
-    `${count >= 9 ? `The ${side} setup is complete, and closes have kept going the same way for ${count} ${s}s` : `${side === "buy" ? "Buy" : "Sell"} setup at ${count} of 9`}. Each count needs a close ${below ? "below" : "above"} the close four ${s}s earlier. The next ${s} must close ${below ? "below" : "above"} ${f(B[n - 4].c)} to ${count >= 9 ? "extend the run" : "keep it going, otherwise it resets"}.` });
+    `${count >= 9 ? `The ${side} setup is complete, and closes have kept going the same way for ${count} ${s}s` : `${side === "buy" ? "Buy" : "Sell"} setup at ${count} of 9`}. Each count needs a close ${below ? "below" : "above"} the close four ${s}s earlier. The next ${s} must close ${below ? "below" : "above"} ${f(B[n - 4].c)} to ${count >= 9 ? "extend the run" : "keep it going, otherwise it resets"}.${done < n ? ` This ${s} has not finished, so its count can still change.` : ""}` });
   const c = d.countdown;
   out.push({ title: "Countdown now (count to 13)", text: !c ? "No countdown is running. One starts when a setup reaches 9." :
     `${c.side === "buy" ? "Buy" : "Sell"} countdown at ${c.n} of 13. The next count needs a close at or ${c.side === "buy" ? `below ${f(B[n - 2].l)}, the low` : `above ${f(B[n - 2].h)}, the high`} two ${s}s before it.${c.n === 12 ? ` The 13 also needs a ${c.side === "buy" ? "low at or below" : "high at or above"} ${f(c.c8)}, the close of count 8.` : ""} It is cancelled if a whole ${s} trades ${c.side === "buy" ? "above" : "below"} ${f(c.tdst)} or a ${c.side === "buy" ? "sell" : "buy"} setup completes. A new ${c.side} setup restarts it only if it reaches 22 ${s}s, or if its price range is one to two times that of the ${c.side} setup before it.` });
   const last = d.events[d.events.length - 1];
-  if (last) out.push({ title: "Last completed signal", text: `${last.name} on ${tf === "daily" ? "" : "the week of "}${day(B[last.i].d)} at ${f(B[last.i].c)}. Price has moved ${signed((price / B[last.i].c - 1) * 100)} since.` });
+  if (last) out.push({ title: "Last completed signal", text: `${last.name} on ${tf === "daily" ? "" : "the week of "}${day(B[last.i].d)}${last.i >= done ? ` (not final until the ${s} ends)` : ""} at ${f(B[last.i].c)}. Price has moved ${signed((price / B[last.i].c - 1) * 100)} since.` });
   const lv: string[] = [];
   if (d.tdstResistance != null) lv.push(`Resistance from the last buy setup is ${f(d.tdstResistance)}, and price is ${price > d.tdstResistance ? "above it, so that decline has been fully reversed" : "still below it"}.`);
   if (d.tdstSupport != null) lv.push(`Support from the last sell setup is ${f(d.tdstSupport)}, and price is ${price < d.tdstSupport ? "below it, so that rise has been fully reversed" : "still above it"}.`);

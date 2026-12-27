@@ -197,6 +197,23 @@ test("unadjusted 1:1 bonus is detected", () => {
   b[25].o = b[24].c / 2;
   assert.equal(adjust(b).length, 1);
 });
+test("a demerger is adjusted without touching volume, and a crash that recovers the same day is left alone", () => {
+  const cut = (close: number) => { const b = series.slice(0, 50).map(x => ({ ...x })), last = b[24].c; for (let i = 25; i < 50; i++) Object.assign(b[i], { o: last * 0.374, h: last * 0.99, l: last * 0.37, c: last * close }); return b; };
+  const b = cut(0.38), v = b[0].v, c = b[0].c, notes = adjust(b);
+  assert.match(notes[0], /63% overnight fall looks like a demerger/); assert.equal(b[0].v, v); assert.ok(Math.abs(b[0].c / c - 0.374) < 1e-9);
+  assert.equal(adjust(cut(0.86)).length, 0);
+});
+test("an unfinished bar cannot confirm a breakout or a divergence", () => {
+  const B = path([[0, 100], [230, 130], [260, 100], [280, 115], [300, 101], [313, 114], [314, 114]]);
+  B.push({ d: "2021-01-01", o: 114, h: 117.5, l: 114, c: 117, v: 3000 });
+  const stage = (done: number) => chartPatterns(B, DAILY, done).find(p => p.name === "Double bottom")!.stage;
+  assert.equal(stage(B.length), "confirmed"); assert.equal(stage(B.length - 1), "forming");
+  for (const w of walks) for (const d of divergences(w, undefined, 1400)) assert.ok((d.seen ?? 0) < 1400 && (d.triggered ?? 0) < 1400);
+});
+test("reward to risk is measured from the confirmation level", () => {
+  const a = analyze({ symbol: "T", name: "T", bars: series, asOf: "2030-01-01T00:00:00Z", adjustments: [] });
+  assert.ok(Math.abs(a.rr - (a.targets[0] - a.trigger) / (a.trigger - a.support * 0.995)) < 1e-9 && a.rr2 > a.rr);
+});
 test("stop hit returns a loss of one risk unit plus cost", () => {
   const flat = Array.from({ length: 70 }, (_, i) => ({ d: String(i), o: 100, h: 101, l: i === 3 ? 80 : 99, c: 100, v: 1 }));
   const r = simulate(flat, 0, 90)!; assert.ok(r.ret < -0.09 && r.ret > -0.12);
