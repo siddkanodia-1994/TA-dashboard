@@ -1,6 +1,6 @@
 import type { Bar } from "./engine/indicators";
 import { sma } from "./engine/indicators";
-import { type DeMark, lastThirteen, REACT } from "./engine/demark";
+import { type DeMark, type DeMarkPlan, demarkPlan, followPlan, lastThirteen, PLAN_BARS, REACT } from "./engine/demark";
 import { type Count, DAILY_FINE, WEEKLY_FINE } from "./engine/elliott";
 import type { Big, Legs } from "./engine/bigpicture";
 import { extended } from "./engine/forms";
@@ -70,12 +70,42 @@ function buyText(name: string, label: string) {
   const r = buyRecord[name], base = buyRecord["Random day (benchmark)"]!;
   return r ? `${label}: ${r.n.toLocaleString("en-IN")} cases, ${r.win}% winners, average ${signed(r.avg)} per trade (random entry: ${signed(base.avg)}).` : `${label}: not tested.`;
 }
+type LevelRecord = { n: number; fired: number; hit: number; random: number };
+const slipped = (p: DeMarkPlan, B: Bar[]) => { const c = B[B.length - 1].c; return p.fired != null && (p.side === "buy" ? c < p.trigger : c > p.trigger); };
+/** Why no DeMark levels are drawn: what became of the latest 9 or 13. */
+export function noPlanText(d: DeMark, B: Bar[], tf: Frame, done = B.length): string {
+  const e = d.events.at(-1); if (!e) return "None has completed yet.";
+  const p = followPlan(e, B, done), old = e.i < B.length - 1 - PLAN_BARS[tf];
+  return `The latest, a ${p.side} ${p.n} ${tf === "daily" ? "on" : "in the week of"} ${day(B[e.i].d)}, ${p.state === "failed" ? "failed: price closed beyond its risk level." : p.state === "reached" ? "has already reached its target." : old ? "is too old to use." : "has no room left to its target."}`;
+}
+/** The line above the DeMark chart: which signal the levels belong to and where it stands. */
+export function planText(p: DeMarkPlan, B: Bar[], tf: Frame, done = B.length) {
+  const buy = p.side === "buy", s = span(tf), on = (i: number) => `${tf === "daily" ? "" : "week of "}${day(B[i].d)}`;
+  return {
+    heading: `${buy ? "Buy" : "Sell"} ${p.n}, ${on(p.i)}`,
+    status: p.fired != null ? `Triggered ${tf === "daily" ? "on" : "in the"} ${on(p.fired)}.${slipped(p, B) ? ` Price has since slipped back ${buy ? "below" : "above"} the trigger, which weakens the signal.` : ""}` : `Waiting for a close ${buy ? "above" : "below"} ${f(p.trigger)}.${p.i >= done ? ` The ${p.n} is not final until the ${s} ends.` : ""}`,
+  };
+}
+function explainPlan(d: DeMark, B: Bar[], tf: Frame, done: number): Section[] {
+  const p = demarkPlan(d, B, done, PLAN_BARS[tf]);
+  if (!p) return [{ title: "Trigger, support and target", text: `No completed 9 or 13 is in play. ${noPlanText(d, B, tf, done)} The lines on the chart are the general levels from the daily chart, not DeMark levels.` }];
+  const buy = p.side === "buy", s = span(tf), price = B[B.length - 1].c, away = (x: number) => `${f(x)} (${signed((x / price - 1) * 100)})`;
+  const r = (record.demark[tf] as Record<string, { levels: LevelRecord } | undefined>)[`DeMark ${p.side} ${p.n}`]?.levels;
+  const noise = r ? Math.max(4, 200 * Math.sqrt((r.hit / 100) * (1 - r.hit / 100) / r.n)) : 0, edge = r ? r.hit - r.random : 0;
+  return [
+    { title: buy ? "Trigger, support and target" : "Trigger, resistance and target", text: `These belong to the ${p.side} ${p.n}. ${p.fired != null
+      ? `Trigger: passed ${tf === "daily" ? "on" : "in the week of"} ${day(B[p.fired].d)}, when price closed ${buy ? "above" : "below"} ${f(p.trigger)}.${slipped(p, B) ? ` Price has since slipped back ${buy ? "below" : "above"} it, which weakens the signal.` : ""}`
+      : `Trigger: a close ${buy ? "above" : "below"} ${away(p.trigger)}, the close four ${s}s earlier. It moves each ${s} until it is passed.`} ${buy ? "Support" : "Resistance"}: ${away(p.stop)}, one bar's range ${buy ? "below the lowest" : "above the highest"} point of the move. A close ${buy ? "below" : "above"} it means the signal has failed. Target: ${away(p.target)}, the ${buy ? "highest" : "lowest"} point of the 9-count behind the signal (its TDST level). DeMark sets no price target of its own, so this level is used as the first hurdle for a ${buy ? "bounce" : "pullback"}.` },
+    { title: "Record of these levels", text: !r ? "Not tested." : `In past ${p.side} ${p.n}s on ${tf} charts, ${r.fired}% triggered with room left to the target. Of those ${r.n.toLocaleString("en-IN")} cases, ${r.hit}% reached the target before failing, within ${FOLLOWED[tf]}. Random days with the same distances managed ${r.random}%, so the levels have done ${edge > noise ? "somewhat better than" : edge < -noise ? "worse than" : "about the same as"} chance.` },
+  ];
+}
 export function explainDemark(d: DeMark, B: Bar[], tf: Frame, done = B.length): Section[] {
   const n = B.length, price = B[n - 1].c, s = span(tf), out: Section[] = [];
   const side = d.buySetup ? "buy" : d.sellSetup ? "sell" : null, count = d.buySetup || d.sellSetup, below = side === "buy";
   out.push({ title: "What it measures", text: "DeMark counts look for a move that is running out of steam. A buy count builds while price falls and a sell count builds while price rises. A 9 warns of a pause or a turn, and a 13 is the later, stronger warning." });
   out.push({ title: "Setup now (count to 9)", text: !side ? "No setup is running." :
     `${count >= 9 ? `The ${side} setup is complete, and closes have kept going the same way for ${count} ${s}s` : `${side === "buy" ? "Buy" : "Sell"} setup at ${count} of 9`}. Each count needs a close ${below ? "below" : "above"} the close four ${s}s earlier. The next ${s} must close ${below ? "below" : "above"} ${f(B[n - 4].c)} to ${count >= 9 ? "extend the run" : "keep it going, otherwise it resets"}.${done < n ? ` This ${s} has not finished, so its count can still change.` : ""}` });
+  out.push(...explainPlan(d, B, tf, done));
   const c = d.countdown;
   out.push({ title: "Countdown now (count to 13)", text: !c ? "No countdown is running. One starts when a setup reaches 9." :
     `${c.side === "buy" ? "Buy" : "Sell"} countdown at ${c.n} of 13. The next count needs a close at or ${c.side === "buy" ? `below ${f(B[n - 2].l)}, the low` : `above ${f(B[n - 2].h)}, the high`} two ${s}s before it.${c.n === 12 ? ` The 13 also needs a ${c.side === "buy" ? "low at or below" : "high at or above"} ${f(c.c8)}, the close of count 8.` : ""} It is cancelled if a whole ${s} trades ${c.side === "buy" ? "above" : "below"} ${f(c.tdst)} or a ${c.side === "buy" ? "sell" : "buy"} setup completes. A new ${c.side} setup restarts it only if it reaches 22 ${s}s, or if its price range is one to two times that of the ${c.side} setup before it.` });

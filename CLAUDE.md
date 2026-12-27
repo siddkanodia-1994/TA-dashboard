@@ -13,7 +13,7 @@
 - Keep the no-look-ahead test passing. If a signal rule changes, rerun the backtest before showing its record.
 
 ## Page tabs
-- app/tabs.ts lists the page tabs (Chart, Indicators). app/page.tsx shows the search box and tab bar on every tab, and keeps `?s=` and `?tab=` in the address. To add a tab, add it to `TABS` and render it in page.tsx.
+- app/tabs.ts lists the page tabs (Chart, Indicators, Wave 3 stocks). app/page.tsx shows the search box and tab bar on every tab, and keeps `?s=` and `?tab=` in the address. To add a tab, add it to `TABS` and render it in page.tsx.
 
 ## Indicators section
 - It has its own tab. The Chart tab shows only the daily and weekly summary (`Glance`).
@@ -36,6 +36,15 @@
 - lib/engine/nesting.ts fits the daily count inside the weekly one: the weekly count is read first, and the daily count must contain the end of the weekly correction (wave (2) or (4)) and point the same way, unless that correction is still open. If the daily chart's own count fails this, one starting at the weekly turning point is used. It is never forced: five waves into that point, or no valid count, is shown as a conflict. Always get the daily count from `dailyReading()`, not from `bigPicture()` alone. In 2,338 past cases where the two methods differed, weekly-first reached confirmation 72% (chance 66%) against 52% (chance 58%).
 - lib/record.json "waves" is written by research/waves.ts (492 stocks). Rerun it when a rule changes. Finding: counts reach their confirmation level about as often as chance, so always show the record.
 
+## Wave 3 stocks tab
+- The owner's choices (27 Dec): all NSE and BSE stocks above ₹500 crore, one refresh a day after the close, 20 trading days on the list after wave 3 starts, rising and falling stocks in separate lists, and a default limit of ₹1,000 crore that the browser remembers. They approved the scheduled job and its table.
+- `COLUMNS` in app/Wave3.tsx defines every column. The Columns menu hides them, and the browser remembers it; `START_HIDDEN` lists those hidden at first. The owner wants this tab tidy: one row of controls, the past record in one line, and explanations under "How to read this list". "Target upside" is the average of the two targets against the price (`targetMove()`).
+- lib/wave3.ts: rules and filtering. The list opens on `dailyReading()` from lib/engine/nesting.ts, the same daily "Bigger picture" reading a stock's page shows first, with the weekly reading and whether the daily count fits inside it. `wave12()` at 12% and 8% are the other two views. app/Wave3.tsx draws the tab. If a wave rule changes, rerun research/wave3.ts.
+- Finding: falling counts reached their level less often than chance (67% against 71%), so the tab says so. Keep that line while it is true. Stocks outside the Nifty 500 were never tested.
+- lib/universe.json is written by research/universe.py: each company's market cap on a reference day, which `read()` moves by the price since. NSE and NSE SME stocks use NSE's daily market cap file, BSE-only stocks AMFI's half-year average. Rerun it every quarter, or new listings and share issues are missed, and update the AMFI file name every half year. About 50 BSE-only companies are skipped because Yahoo has too little history to size them.
+- lib/scan.ts is the daily scan, called at app/api/scan by the schedule in vercel.json (17:00 IST, weekdays, production only). It saves one row per day in `wave3_scans` and never changes it. It does nothing if the day is saved or the market is open, and saves nothing if over 10% of price requests fail. A preview runs the scan without saving. The middleware leaves this address open; set `CRON_SECRET` in Vercel to refuse other callers.
+- The tab shows the latest saved list, or lib/wave3.json (from research/wave3.ts) if there is none or it is newer.
+
 ## Chart patterns
 - lib/engine/shapes.ts: seventeen shapes with outline, stop and targets (62% and 100% of the measured move). Rectangles, symmetrical triangles and broadening patterns can break either way: the downside twin is named "... breakdown" and is shown once with the other while forming. lib/explain.ts: text for the panel that follows the chart toggle.
 - Any volume confirms a breakout. Under 1.5 times the average is labelled light. Do not bring the volume rule back: it hid 41% of daily breakouts, and light ones did about as well. The signals in patterns.ts still need volume, because they must match research/backtest.py.
@@ -51,6 +60,8 @@
 ## DeMark
 - lib/engine/demark.ts. A new setup on the same side restarts a running countdown only if it reaches 22 bars or its true range is 100-200% of the setup before it (Symbolik's published rule; older texts say 18 bars). An opposite setup always replaces it. research/backtest.py holds the same rule for buys. Change both together.
 - Also shown: perfected 9s, "+" where the 13 against 8 rule put off a 13, and a risk level after a 13. Symbolik names the risk level but gives no formula. Ours is one true range beyond the most extreme bar, the commonly used version, not checked against a primary source.
+- Levels on the DeMark chart come from `demarkPlan()`: the latest 9 or 13 still in play (60 days or 26 weeks). Trigger is a finished close beyond the close four bars earlier (a price flip), so it moves each bar until passed. Support (resistance for sells) is the risk level, one true range beyond the extreme, and only a close beyond it fails. Target is the setup's TDST level. DeMark names no target, so this is our choice. With no signal in play, the general daily levels are drawn. Finding: the target was reached about as often as from random days (weekly buy 13s did worse), so always show the record.
+- app/demark-marks.ts draws the counts as a chart primitive, because the library's own markers overlap.
 - lib/record.json "buy" and "warn" are written by research/backtest.py (492 stocks), run from a folder that holds data/*.json. "demark" (daily and weekly, all four signals) is written by research/demark.ts.
 
 ## RSI study
@@ -61,7 +72,7 @@
 ## State (27 Dec 2026)
 - Version 1 is deployed on Vercel (project `ta-dashboard`); pushes to `main` deploy to production.
 - Prices come from Yahoo. BSE listings with under 250 days fall back to the NSE listing of the same company.
-- `npm test` (50 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
+- `npm test` (56 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
 - The log covers stocks someone opens, not the whole market, so its score is not a fair sample until the screener (step 3) logs every stock. Bars logged before 16:00 IST are marked provisional.
 - The owner wants colleagues-only access. First confirm that `APP_PASSWORD` is set in Vercel and that this repository is private.
 

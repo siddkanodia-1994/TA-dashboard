@@ -10,3 +10,5 @@ export function middleware(req: NextRequest) {
   }
   return new NextResponse("Password required", { status: 401, headers: { "WWW-Authenticate": 'Basic realm="TA dashboard"' } });
 }
+// The daily scan is called by Vercel, which cannot send this password. It has its own check.
+export const config = { matcher: "/((?!api/scan$).*)" };
