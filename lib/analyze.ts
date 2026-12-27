@@ -5,7 +5,7 @@ import { readWaves, wave3Signals, pivots, DAILY_SWING, DAILY_FINE, WEEKLY_SWING,
 import { dailyReading, Nested } from "./engine/nesting";
 import { BIG_WINDOW, Big } from "./engine/bigpicture";
 import { chartPatterns, DAILY, WEEKLY, STRONG } from "./engine/shapes";
-import { explainPattern, explainDemark, planText, noPlanText, explainWaves, explainBig, Frame } from "./explain";
+import { explainPattern, explainDemark, planText, noPlanText, explainWaves, explainBig, rupees as f, Frame } from "./explain";
 import { cardLevels, LEVEL_SWING } from "./engine/levels";
 import { rsiStudy } from "./rsi-study";
 import record from "./record.json";
@@ -49,9 +49,8 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
   const score = [above(d.sma50), above(d.sma200), above(w.sma20), d.sma50 > d.sma200, d.macd > d.macdSignal].filter(Boolean).length;
   const state = score >= 4 ? "Uptrend" : score <= 1 ? "Downtrend" : "Mixed / basing";
   const swings = pivots(B, LEVEL_SWING), { support, near, trigger, targets: [t1, t2], stop } = cardLevels(B, swings, d.atr);
-  // The day of the swing behind each level, for the small chart. Null when the level is not a swing, such as a projected target.
-  const setOn = (t: "H" | "L", level: number) => { const p = swings.findLast(p => p.t === t && p.p === level); return p ? B[p.i].d : null; };
-  const levelDates = { trigger: setOn("H", trigger), support: setOn("L", support), targets: [setOn("H", t1), setOn("H", t2)] };
+  // A target with no past high at its price is projected from the gap between support and confirmation.
+  const projected = (t: number) => (swings.some(p => p.t === "H" && p.p === t) ? "" : " (projected)");
   // Measured from the confirmation level, where the plan starts. From today's price the ratio balloons when the stop is just below it.
   const [rr, rr2] = [t1, t2].map(t => (t - trigger) / (trigger - stop));
 
@@ -74,12 +73,14 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
 
   const main = d.counts[0] ?? null, alt = d.counts[1] ?? null, big = w.counts[0] ?? null;
   const waveConflict = main && big && main.bias !== big.bias ? `The daily count points ${main.bias} but the weekly count points ${big.bias}, so treat both with caution.` : null;
-  const f = (x: number) => "₹" + x.toFixed(x < 100 ? 2 : 0);
-  const outlook = [
-    `${state}. Price ${f(price)} is ${above(d.sma200) ? "above" : "below"} the 200-day average, daily RSI is ${d.rsi.toFixed(0)} and weekly RSI is ${Number.isFinite(w.rsi) ? w.rsi.toFixed(0) : "n/a"}.`,
-    `Main scenario: a close above ${f(trigger)} opens ${f(t1)}, then ${f(t2)}.`,
-    `Other scenario: a close below ${f(support)} cancels this view.${near ? ` The nearer low at ${f(near)} is within one normal day's movement (${f(d.atr)}), so a dip below it alone does not.` : ""}`,
+  const trend = Number.isFinite(d.sma200) ? `${above(d.sma200) ? "Above" : "Below"} the 200-day average. ` : "";
+  // The short notes under the summary card's chart. The levels themselves are in its table.
+  const notes = [
+    { title: "Trend", text: `${trend}RSI is ${d.rsi.toFixed(0)} daily${Number.isFinite(w.rsi) ? ` and ${w.rsi.toFixed(0)} weekly` : ""}.` },
+    { title: `If it closes above ${f(trigger)}`, text: `Opens ${f(t1)}${projected(t1)}, then ${f(t2)}${projected(t2)}.` },
+    { title: `If it closes below ${f(support)}`, text: `The view fails.${near ? ` A dip below the nearer low at ${f(near)} is within a normal day's movement (${f(d.atr)}).` : ""}` },
   ];
+  const elliott: string[] = [];
   const warnings = [...h.adjustments];
   if (turnover < 2e7) warnings.push("Thinly traded (under ₹2 crore a day): signals are less reliable and exits can be hard.");
   if (B.length < 250) warnings.push("Less than one year of history: long averages and track record are incomplete.");
@@ -112,8 +113,8 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
   };
   const { daily: nested, week: weekBig } = dailyReading(B, W);
   const bigDaily = bigView(nested.big, B, "daily", nested), bigWeekly = bigView(weekBig, W, "weekly");
-  outlook.push(bigDaily ? `Daily Elliott reading: ${bigDaily.heading[0].toLowerCase() + bigDaily.heading.slice(1)}. ${bigDaily.sections.find(s => s.title.startsWith("Level"))!.text}` : "Too little history for an Elliott reading.");
-  if (bigDaily && bigWeekly && nested.fit !== "fits" && nested.fit !== "refitted" && bigDaily.dir !== bigWeekly.dir) outlook.push(`The weekly Elliott reading points ${bigWeekly.dir} and the daily one points ${bigDaily.dir}. When they disagree, give the daily count less weight.`);
+  elliott.push(bigDaily ? `${bigDaily.heading}. ${bigDaily.sections.find(s => s.title.startsWith("Level"))!.text}` : "Too little history for an Elliott reading.");
+  if (bigDaily && bigWeekly && nested.fit !== "fits" && nested.fit !== "refitted" && bigDaily.dir !== bigWeekly.dir) elliott.push(`The weekly Elliott reading points ${bigWeekly.dir} and the daily one points ${bigDaily.dir}. When they disagree, give the daily count less weight.`);
   const patterns = (bars: Bar[], tf: Frame) => chartPatterns(bars, tf === "daily" ? DAILY : WEEKLY, done[tf]).map(p => {
     const at = (x: { i: number; p: number }) => ({ time: bars[x.i].d, value: x.p }), last = bars.length - 1;
     return {
@@ -140,7 +141,7 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
   const views = { daily: view(B, d, "daily"), weekly: view(W, w, "weekly") };
   return {
     symbol: h.symbol, name: h.name, asOf: h.asOf, lastBar: B[B.length - 1].d, price, change: (price / prev - 1) * 100,
-    state, trigger, support, targets: [t1, t2], levelDates, rr, rr2, outlook, warnings, mainCount: main, altCount: alt, waveConflict,
+    state, trigger, support, targets: [t1, t2], rr, rr2, notes, elliott, warnings, mainCount: main, altCount: alt, waveConflict,
     daily: strip(d), weekly: strip(w), panel: indicatorPanel(B, W, h.asOf, index, now), forming: views.daily.patterns.filter(p => p.stage === "forming").map(p => ({ name: p.name, level: p.level, note: `Confirmed only by a close ${p.side === "up" ? "above" : "below"} this level.` })), recent, history,
     charts: { daily: chart(B, d, BIG_WINDOW.daily), weekly: chart(W, w, BIG_WINDOW.weekly) },
     views,

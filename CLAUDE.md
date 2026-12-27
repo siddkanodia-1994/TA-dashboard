@@ -26,7 +26,7 @@
 - lib/engine/levels.ts. Swings are 6%. Confirmation is the nearest swing high above the price, and targets are the next ones up. Support is the latest swing low at least 1 ATR (`ROOM`) below the price. A closer low is named in the text but does not cancel the view.
 - Support is worked out afresh each day, so it can move to a lower swing low as price nears it, before any close below it.
 - lib/record.json "levels" is written by research/levels.ts. Rerun it when a rule in levels.ts changes. Finding: the room halved closes below support within 5 days (15% to 8% on the first 492 stocks), but neither the old nor the new levels did better than random days. The owner had the record sentence taken off the card (27 Dec), so do not add it back.
-- app/LevelsChart.tsx is the small chart beside the card (Chart tab only). It shows the card's own levels and nothing else. `levelDates` in lib/analyze.ts gives the swing behind each level, or null for a projected target.
+- app/Summary.tsx draws the card: price at the top right, app/LevelsChart.tsx (closing prices and the card's own levels, nothing else), a table of levels, three short notes, and the Elliott text folded away. The owner asked for a clean, professional look (27 Dec), so give each number one place and do not add paragraphs.
 
 ## Elliott counts
 - lib/engine/elliott.ts. Rules decide if a count exists: wave 2 stays beyond the start of wave 1, wave 3 is never the shortest, wave 4 stays out of wave 1 (except in a diagonal). Ours on top: a wave is done only after price turns by the swing size, a count starts at the extreme of the 30 bars before it, and wave 2 retraces 38.2-78.6%.

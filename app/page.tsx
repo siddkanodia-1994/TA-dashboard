@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Chart, { View } from "./Chart";
-import LevelsChart from "./LevelsChart";
+import Summary from "./Summary";
 import Indicators, { Glance } from "./Indicators";
 import Wave3 from "./Wave3";
 import { TABS, Tab, toTab } from "./tabs";
@@ -102,22 +102,7 @@ export default function Page() {
       {tab !== "wave3" && busy && <div className="card">Loading {symbol}…</div>}
       {tab !== "wave3" && err && <div className="card dn">{err}</div>}
       {tab !== "wave3" && data && x && <>
-        <div className={tab === "chart" ? "summary" : undefined}>
-        {tab === "chart" && <LevelsChart data={data} />}
-        <section className="card">
-          <h1>{data.name} <span className="mute" style={{ fontSize: 14 }}>{data.symbol}</span></h1>
-          <div><b style={{ fontSize: 20 }}>₹{f(data.price)}</b> <span className={data.change >= 0 ? "up" : "dn"}>{pct(data.change)}</span> <span className="mute">· last bar {data.lastBar} · feed time {new Date(data.asOf).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST</span></div>
-          <div className="levels">
-            <div>State<b className={data.state === "Uptrend" ? "up" : data.state === "Downtrend" ? "dn" : ""}>{data.state}</b></div>
-            <div>Confirmation above<b>₹{f(data.trigger)}</b></div>
-            <div>Support / view fails<b>₹{f(data.support)}</b></div>
-            <div>Targets if confirmed<b>₹{f(data.targets[0])} / {f(data.targets[1])}</b></div>
-            <div title="Entry at the confirmation level, stop just under support">Reward : risk if confirmed<b>{data.rr.toFixed(1)} / {data.rr2.toFixed(1)}</b></div>
-          </div>
-          {tab === "chart" && data.outlook.map(t => <p key={t} style={{ marginBottom: 0 }}>{t}</p>)}
-          {data.warnings.map(t => <p key={t} className="warn">{t}</p>)}
-        </section>
-        </div>
+        <Summary data={data} full={tab === "chart"} />
         {tab === "indicators" && <Indicators panel={data.panel} />}
         {tab === "chart" && <>
         <section className="card">
