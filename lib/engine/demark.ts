@@ -7,43 +7,62 @@ export type DeMark = {
   tdstSupport: number | null; tdstResistance: number | null;
   events: { name: string; i: number; stop: number | null }[];
 };
+/** A setup this long restarts a running countdown. */
+const LONG_RUN = 22;
+/** One run of setup closes. hi and lo are true highs and lows, low is the lowest traded price. */
+type Run = { bars: number[]; count: number; hi: number; lo: number; low: number };
+type Countdown = { side: "buy" | "sell"; n: number; c8: number; tdst: number; lo: number; run: Run; marks: Mark[] };
+/**
+ * TD Sequential. A new setup on the same side restarts a running countdown only if it reaches 22 bars, or if its true
+ * range is 100-200% of the setup before it (https://help.symbolik.com/hc/en-us/articles/37782822323987).
+ * Otherwise the countdown carries on. An opposite setup always replaces it.
+ */
 export function demark(B: Bar[]): DeMark {
   const n = B.length, C = B.map(b => b.c);
   const TH = (j: number) => Math.max(B[j].h, j ? C[j - 1] : B[j].h);
   const TL = (j: number) => Math.min(B[j].l, j ? C[j - 1] : B[j].l);
-  let bs = 0, ss = 0, sup: number | null = null, res: number | null = null;
-  let runB: number[] = [], runS: number[] = [];
-  let cd: { side: "buy" | "sell"; n: number; c8: number; tdst: number; lo: number } | null = null;
+  const fresh = (): Run => ({ bars: [], count: 0, hi: -Infinity, lo: Infinity, low: Infinity });
+  const now = { buy: fresh(), sell: fresh() }, before: { buy: number | null; sell: number | null } = { buy: null, sell: null };
+  let sup: number | null = null, res: number | null = null, cd: Countdown | null = null;
   const marks: Mark[] = [], events: DeMark["events"] = [];
   for (let i = 4; i < n; i++) {
-    bs = C[i] < C[i - 4] ? bs + 1 : 0; ss = C[i] > C[i - 4] ? ss + 1 : 0;
-    if (bs === 1) runB = []; if (ss === 1) runS = [];
-    if (bs >= 1 && bs <= 9) runB.push(i); if (ss >= 1 && ss <= 9) runS.push(i);
-    for (const [side, run, count] of [["buy", runB, bs], ["sell", runS, ss]] as const) {
-      if (count !== 9) continue;
-      run.forEach((j, k) => marks.push({ i: j, n: k + 1, kind: "setup", side }));
-      const tdst = side === "buy" ? Math.max(...run.map(TH)) : Math.min(...run.map(TL));
-      if (side === "buy") res = tdst; else sup = tdst;
-      const lo = Math.min(...B.slice(i - 8, i + 1).map(b => b.l));
-      events.push(side === "buy" ? { name: "DeMark buy 9", i, stop: lo } : { name: "DeMark sell 9", i, stop: null });
-      cd = { side, n: 0, c8: 0, tdst, lo };
+    for (const side of ["buy", "sell"] as const) {
+      if (!(side === "buy" ? C[i] < C[i - 4] : C[i] > C[i - 4])) {
+        if (now[side].count >= 9) before[side] = now[side].hi - now[side].lo;
+        if (now[side].count) now[side] = fresh();
+        continue;
+      }
+      const run = now[side]; run.count++;
+      run.hi = Math.max(run.hi, TH(i)); run.lo = Math.min(run.lo, TL(i)); run.low = Math.min(run.low, B[i].l);
+      if (run.count <= 9) run.bars.push(i);
+      if (run.count < 9) continue;
+      if (run.count === 9) {
+        run.bars.forEach((j, k) => marks.push({ i: j, n: k + 1, kind: "setup", side }));
+        if (side === "buy") res = run.hi; else sup = run.lo;
+        events.push(side === "buy" ? { name: "DeMark buy 9", i, stop: run.low } : { name: "DeMark sell 9", i, stop: null });
+      }
+      const size = run.hi - run.lo, last = before[side];
+      const similar: boolean = cd?.run !== run && last != null && size >= last && size <= 2 * last;
+      if (cd?.side === side ? similar || run.count === LONG_RUN : run.count === 9)
+        cd = { side, n: 0, c8: 0, tdst: (side === "buy" ? res : sup)!, lo: run.low, run, marks: [] };
     }
     if (cd) {
       cd.lo = Math.min(cd.lo, B[i].l);
-      const buy = cd.side === "buy";
+      const buy: boolean = cd.side === "buy";
       if (buy ? TL(i) > cd.tdst : TH(i) < cd.tdst) cd = null;
       else if (buy ? C[i] <= B[i - 2].l : C[i] >= B[i - 2].h) {
         if (cd.n === 12) {
           if (buy ? B[i].l <= cd.c8 : B[i].h >= cd.c8) {
-            marks.push({ i, n: 13, kind: "countdown", side: cd.side });
+            // Counts are drawn only for a finished or running countdown. A cancelled one is removed.
+            marks.push(...cd.marks, { i, n: 13, kind: "countdown", side: cd.side });
             events.push({ name: buy ? "DeMark buy 13" : "DeMark sell 13", i, stop: buy ? cd.lo : null });
             cd = null;
           }
-        } else { cd.n++; if (cd.n === 8) cd.c8 = C[i]; marks.push({ i, n: cd.n, kind: "countdown", side: cd.side }); }
+        } else { cd.n++; if (cd.n === 8) cd.c8 = C[i]; cd.marks.push({ i, n: cd.n, kind: "countdown", side: cd.side }); }
       }
     }
   }
-  if (bs > 0 && bs < 9) runB.forEach((j, k) => marks.push({ i: j, n: k + 1, kind: "setup", side: "buy" }));
-  if (ss > 0 && ss < 9) runS.forEach((j, k) => marks.push({ i: j, n: k + 1, kind: "setup", side: "sell" }));
-  return { marks, buySetup: bs, sellSetup: ss, countdown: cd ? { side: cd.side, n: cd.n, c8: cd.c8, tdst: cd.tdst } : null, tdstSupport: sup, tdstResistance: res, events };
+  if (cd) marks.push(...cd.marks);
+  for (const side of ["buy", "sell"] as const) if (now[side].count < 9) now[side].bars.forEach((j, k) => marks.push({ i: j, n: k + 1, kind: "setup", side }));
+  return { marks, buySetup: now.buy.count, sellSetup: now.sell.count, countdown: cd ? { side: cd.side, n: cd.n, c8: cd.c8, tdst: cd.tdst } : null, tdstSupport: sup, tdstResistance: res, events };
 }

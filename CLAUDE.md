@@ -9,12 +9,16 @@
 ## Layout
 - lib/engine: indicators, DeMark, patterns, Elliott. lib/analyze.ts assembles a stock view.
 - lib/calls.ts: permanent log of calls (tables `calls` and `signals`, created on first use). Raise `RULES_VERSION` when a signal or level rule changes.
-- lib/record.json: universe backtest (477 current Nifty 500 names, survivorship biased). The TypeScript signals matched the Python backtest on 12 stocks (1,713 signals, no mismatch).
+- lib/record.json: universe backtest (492 current Nifty 500 names, survivorship biased). The TypeScript signals matched the Python backtest on 12 stocks (1,713 signals, no mismatch).
 - Keep the no-look-ahead test passing. If a signal rule changes, rerun the backtest before showing its record.
 
 ## Chart patterns
 - lib/engine/shapes.ts: eleven chart patterns with outline, stop and targets (62% and 100% of the measured move). lib/explain.ts: text for the panel that follows the chart toggle.
 - lib/record.json "patterns" is written by research/patterns.ts, which runs the dashboard's own code on 492 stocks. Rerun it when a rule in shapes.ts or patterns.ts changes. Finding: targets were reached about as often as from random days, so always show the record beside the targets.
+
+## DeMark
+- lib/engine/demark.ts. A new setup on the same side restarts a running countdown only if it reaches 22 bars or its true range is 100-200% of the setup before it (Symbolik's published rule; older texts say 18 bars). An opposite setup always replaces it. research/backtest.py holds the same rule for buys. Change both together.
+- lib/record.json "buy" and "warn" are written by research/backtest.py (492 stocks). Run it from a folder that holds data/*.json.
 
 ## RSI study
 - lib/engine/rsi.ts: regular and hidden divergences (closing prices, swings held 5 bars, RSI at least 3 points apart, trigger, stop, targets at 1 and 2 times risk), failure swings, 50-line crosses, spells, range and RSI trendlines. lib/rsi-study.ts: text and drawing data for the RSI view. RSI is fixed at 14 periods. The Indicators "RSI divergence" row uses the same rules.
@@ -23,7 +27,7 @@
 ## State (27 Dec 2026)
 - Version 1 is deployed on Vercel (project `ta-dashboard`); pushes to `main` deploy to production.
 - Prices come from Yahoo. BSE listings with under 250 days fall back to the NSE listing of the same company.
-- `npm test` (19 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
+- `npm test` (20 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
 - The log covers stocks someone opens, not the whole market, so its score is not a fair sample until the screener (step 3) logs every stock. Bars logged before 16:00 IST are marked provisional.
 - The owner wants colleagues-only access. First confirm that `APP_PASSWORD` is set in Vercel and that this repository is private.
 

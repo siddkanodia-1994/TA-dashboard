@@ -1,8 +1,8 @@
 import { Client } from "pg";
 import type { Analysis } from "./analyze";
 // Permanent log of what the dashboard said, so calls can be scored later. Rows are never updated or deleted.
-/** Raise this when a signal or level rule changes, so old and new calls are scored separately. */
-export const RULES_VERSION = 1;
+/** Raise this when a signal or level rule changes, so old and new calls are scored separately. 2: DeMark countdown restarts. */
+export const RULES_VERSION = 2;
 
 const SCHEMA = `
 create table if not exists calls (
