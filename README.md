@@ -13,3 +13,6 @@ The deployment should stay behind Vercel Authentication. For colleagues outside 
 
 ## Data
 Yahoo Finance (unofficial, delayed; private prototype only). `lib/data.ts` is the only file to replace for a licensed or broker feed. Public display of exchange data needs a licence, and publishing recommendations may need SEBI research analyst registration.
+
+## Call log
+When `DATABASE_URL` (any Postgres) is set in production, each stock opened is saved once per trading day before 16:00 IST (provisional) and once after (final), with its levels, trend state and recent signals. Rows are never changed. See `lib/calls.ts`.
