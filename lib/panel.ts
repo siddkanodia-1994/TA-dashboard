@@ -1,5 +1,5 @@
-import { Bar, sma, ema, rsi, adxSeries, cmfSeries, atrSeries, bollinger } from "./engine/indicators";
-import { demark, DeMark } from "./engine/demark";
+import { Bar, sma, ema, rsi, adxSeries, cmfSeries, atrSeries, bollinger, supertrend, ichimoku } from "./engine/indicators";
+import { demark, DeMark, lastThirteen, REACT } from "./engine/demark";
 import { rsiDivergence } from "./engine/patterns";
 import type { Close } from "./data";
 // The Indicators section: each reading with a tag, a plain meaning, a trend line and its rank in the stock's own history.
@@ -55,6 +55,29 @@ function trendStrength(B: Bar[], tf: Frame): Cell {
     value: v.toFixed(1), tag: strong ? (up ? "Strong up" : "Strong down") : v >= 20 ? "Weak trend" : "No trend", tone: strong ? (up ? "good" : "bad") : "flat", dir: strong ? (up ? 1 : -1) : 0,
     note: strong ? `a strong ${up ? "up" : "down"}trend is in place.` : v >= 20 ? `a trend may be forming, with ${up ? "buyers" : "sellers"} ahead.` : "no real trend, so average crossovers are more prone to false starts.",
     rank: rankOf(x.value, LOOKBACK[tf]), spark: spark(x.value, SPARK[tf]),
+  };
+}
+function supertrendCell(B: Bar[], tf: Frame): Cell {
+  const { line, dir } = supertrend(B), n = B.length - 1;
+  // The first line has no history to trail, so give it time to settle.
+  if (n < 30) return none(`Needs 31 ${tf}s of history.`);
+  const up = dir[n] > 0; let k = n; while (k > 0 && dir[k - 1] === dir[n]) k--;
+  const since = dir[k - 1] ? `It turned ${up ? "up" : "down"} ${k === n ? `this ${tf}` : `${plural(n - k, tf)} ago`}.` : "It has not changed side in the history shown.";
+  return {
+    value: num(line[n]), detail: `price ${signed((B[n].c / line[n] - 1) * 100)}%`, tag: up ? "Uptrend" : "Downtrend", tone: up ? "good" : "bad", dir: up ? 1 : -1,
+    note: `the line trails ${up ? "below" : "above"} price as ${up ? "support" : "resistance"}, and a close ${up ? "below" : "above"} ₹${num(line[n])} would flip it. ${since}`,
+    rank: null, spark: spark(line.map((x, i) => (B[i].c / x - 1) * 100), SPARK[tf]),
+  };
+}
+function ichimokuCell(B: Bar[], tf: Frame): Cell {
+  const x = ichimoku(B), n = B.length - 1, c = B[n].c, a = x.spanA[n], b = x.spanB[n];
+  if (!ok(a) || !ok(b)) return none(`Needs 78 ${tf}s of history.`);
+  const top = Math.max(a, b), low = Math.min(a, b), dir = c > top ? 1 : c < low ? -1 : 0, [t, k] = [x.conversion[n], x.base[n]];
+  const place = dir > 0 ? "above the cloud, which is read as an uptrend" : dir < 0 ? "below the cloud, which is read as a downtrend" : "inside the cloud, so the trend is unclear";
+  return {
+    value: dir > 0 ? "Above cloud" : dir < 0 ? "Below cloud" : "Inside cloud", detail: `cloud ₹${num(low)} to ₹${num(top)}`, tag: dir > 0 ? "Uptrend" : dir < 0 ? "Downtrend" : "Unclear", tone: dir > 0 ? "good" : dir < 0 ? "bad" : "flat", dir,
+    note: `price is ${place}. The conversion line (₹${num(t)}) is ${t > k ? "above" : t < k ? "below" : "level with"} the base line (₹${num(k)})${t === k ? "" : `, so short-term momentum is ${t > k ? "up" : "down"}`}. The cloud 26 ${tf}s ahead is ${x.aheadA >= x.aheadB ? "bullish" : "bearish"}.`,
+    rank: null, spark: spark(B.map((y, i) => (y.c / ((x.spanA[i] + x.spanB[i]) / 2) - 1) * 100), SPARK[tf]),
   };
 }
 function rsiCell(C: number[], tf: Frame): Cell {
@@ -144,8 +167,14 @@ function setupCell(d: DeMark, tf: Frame): Cell {
   if (n >= 9) return { ...base, value: `${side} 9`, tag: n === 9 ? "Just completed" : `Completed ${plural(n - 9, tf)} ago`, tone: "caution", note: `a completed 9 warns that ${tired} may be tiring.` };
   return { ...base, value: `${side} ${n} of 9`, tag: `${9 - n} to go`, tone: n >= 7 ? "caution" : "flat", note: `${plural(9 - n, `more ${buy ? "lower" : "higher"} close`)} (against four ${tf}s earlier) would complete it. A break in the run resets it.` };
 }
-function countdownCell(d: DeMark): Cell {
-  const c = d.countdown, base = { dir: 0 as const, rank: null, spark: [] };
+function countdownCell(d: DeMark, B: Bar[], tf: Frame): Cell {
+  const c = d.countdown, base = { dir: 0 as const, rank: null, spark: [] }, t = lastThirteen(d, B);
+  // A completed 13 matters more than an early new count, so it stays until its reaction time is over.
+  if (t && t.age <= REACT && !(c && c.n >= 10)) {
+    const buy = t.side === "buy", ago = t.age ? `${plural(t.age, tf)} ago` : `this ${tf}`;
+    return { ...base, value: `${buy ? "Buy" : "Sell"} 13`, detail: `risk level ₹${num(t.risk)}`, tag: t.broken != null ? "Failed" : `Completed ${ago}`, tone: t.broken != null ? "flat" : "caution",
+      note: t.broken != null ? `a ${t.side} 13 completed ${ago}, but price then closed ${buy ? "below" : "above"} its risk level.` : `a completed 13 warns that the ${buy ? "decline" : "rise"} may be exhausted. It fails on a close ${buy ? "below" : "above"} the risk level.` };
+  }
   if (!c) return { ...base, value: "None", tag: "None", tone: "flat", note: "no countdown is running." };
   return {
     ...base, value: `${c.side === "buy" ? "Buy" : "Sell"} ${c.n} of 13`, tag: `${13 - c.n} to go`, tone: c.n >= 10 ? "caution" : "flat",
@@ -186,30 +215,31 @@ const direction = (cells: Cell[]): Direction => {
   const up = cells.some(c => c.dir > 0), down = cells.some(c => c.dir < 0);
   return up && down ? "Mixed" : up ? "Up" : down ? "Down" : "Neutral";
 };
-/** The last bar is unfinished while its own trading session is still open (NSE and BSE close at 15:30 IST). */
-export function sessionOpen(lastBar: string, asOf: string): boolean {
+/** The last bar is unfinished while its own trading session is still open (NSE and BSE close at 15:30 IST). The feed time is the last trade, which can stay just before 15:30 for good, so the clock ends the session at 16:00. */
+export function sessionOpen(lastBar: string, asOf: string, now: number): boolean {
+  if (now >= Date.parse(`${lastBar}T16:00:00+05:30`)) return false;
   const ist = new Date(Date.parse(asOf) + 19800e3).toISOString();
   return ist.slice(0, 10) === lastBar && ist.slice(11, 16) < "15:30";
 }
 /** A week is finished after Friday's close, or once the weekend starts if Friday was a holiday. */
 export function weekFinished(lastBar: string, asOf: string, now: number): boolean {
   const last = Date.parse(lastBar + "T00:00:00Z"), day = new Date(last).getUTCDay();
-  return !sessionOpen(lastBar, asOf) && (day === 5 || day === 6 || now + 19800e3 >= last + (6 - day) * 864e5);
+  return !sessionOpen(lastBar, asOf, now) && (day === 5 || day === 6 || now + 19800e3 >= last + (6 - day) * 864e5);
 }
 export function indicatorPanel(B: Bar[], W: Bar[], asOf: string, index: Close[] | null, now = Date.now()): Panel {
-  const last = B[B.length - 1].d, open = sessionOpen(last, asOf), weekDone = weekFinished(last, asOf, now);
+  const last = B[B.length - 1].d, open = sessionOpen(last, asOf, now), weekDone = weekFinished(last, asOf, now);
   const side = (X: Bar[], tf: Frame, done: number) => {
     const C = X.map(b => b.c), dm = demark(X), [position, width] = bandCells(C, tf);
     return {
-      a20: average(C, 20, tf), a50: average(C, 50, tf), a200: average(C, 200, tf), adx: trendStrength(X, tf), rsi: rsiCell(C, tf), macd: macdCell(C, tf), divergence: divergenceCell(X, tf),
-      volume: volumeCell(X, done, tf), flow: flowCell(X, tf), atr: atrCell(X, tf), position, width, setup: setupCell(dm, tf), countdown: countdownCell(dm), dm,
+      a20: average(C, 20, tf), a50: average(C, 50, tf), a200: average(C, 200, tf), adx: trendStrength(X, tf), supertrend: supertrendCell(X, tf), ichimoku: ichimokuCell(X, tf), rsi: rsiCell(C, tf), macd: macdCell(C, tf), divergence: divergenceCell(X, tf),
+      volume: volumeCell(X, done, tf), flow: flowCell(X, tf), atr: atrCell(X, tf), position, width, setup: setupCell(dm, tf), countdown: countdownCell(dm, X, tf), dm,
     };
   };
   const d = side(B, "day", B.length - (open ? 2 : 1)), w = side(W, "week", W.length - (weekDone ? 1 : 2));
   const row = (label: string, k: Exclude<keyof typeof d, "dm">): Row => ({ label, daily: d[k], weekly: w[k] });
   const groups = [
     { title: "Trend", rows: [
-      row("20-period average", "a20"), row("50-period average", "a50"), row("200-period average", "a200"), row("Trend strength (ADX)", "adx"),
+      row("20-period average", "a20"), row("50-period average", "a50"), row("200-period average", "a200"), row("Trend strength (ADX)", "adx"), row("Supertrend (10, 3)", "supertrend"), row("Ichimoku cloud (9, 26, 52)", "ichimoku"),
       { label: "Distance from 52-week high", daily: highCell(B), weekly: null },
       { label: "Strength vs Nifty 50", daily: strength(B, index, 63, LOOKBACK.day, SPARK.day, "3 months"), weekly: strength(B, index, 250, 1250, 250, "12 months") },
     ] },
@@ -231,7 +261,9 @@ export function indicatorPanel(B: Bar[], W: Bar[], asOf: string, index: Close[] 
     if (x.width.tag === "Squeeze") standouts.push(`${name} Bollinger Bands are narrower than ${100 - x.width.rank!}% of past readings. A larger move often follows, in either direction.`);
     const s = x.dm.buySetup || x.dm.sellSetup, name9 = x.dm.buySetup ? "buy" : "sell";
     if (s >= 7 && s < 9) standouts.push(`${name} DeMark ${name9} setup is at ${s}, ${plural(9 - s, tf)} short of a completed 9.`);
-    else if (s >= 9 && s <= 12) standouts.push(`${name} DeMark ${name9} setup ${s === 9 ? `completed its 9 this ${tf}` : `completed its 9 ${plural(s - 9, tf)} ago`}.`);
+    else if (s >= 9 && s <= 12) standouts.push(`${name} DeMark ${name9} setup ${s === 9 ? `completed its 9 this ${tf}` : `reached 9 and completed ${plural(s - 9, tf)} ago`}.`);
+    const t = lastThirteen(x.dm, name === "Daily" ? B : W);
+    if (t && t.age <= REACT && t.broken == null) standouts.push(`${name} DeMark ${t.side} 13 completed ${t.age ? `${plural(t.age, tf)} ago` : `this ${tf}`}.`);
     if (x.dm.countdown && x.dm.countdown.n >= 10) standouts.push(`${name} DeMark ${x.dm.countdown.side} countdown is at ${x.dm.countdown.n} of 13.`);
     if (x.divergence.tone === "caution") standouts.push(`${name} RSI divergence is ${x.divergence.value.toLowerCase()}: ${x.divergence.note}`);
     if (x.volume.tag.startsWith("High")) standouts.push(`${name} volume was ${x.volume.value} its average on a ${x.volume.tone === "good" ? "rise" : "fall"}.`);

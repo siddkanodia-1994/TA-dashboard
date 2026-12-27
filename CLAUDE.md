@@ -18,6 +18,7 @@
 ## Indicators section
 - It has its own tab. The Chart tab shows only the daily and weekly summary (`Glance`).
 - lib/panel.ts builds every reading, tag, meaning and rank; app/Indicators.tsx only draws them. No combined buy or sell score, by the owner's choice of scope.
+- Supertrend (10, 3) and Ichimoku (9, 26, 52, cloud shifted 26 bars) are the only extra indicators the owner wants. They left out Stochastic, MFI and more candlesticks (27 Dec). Both match the hand analyses of seven stocks to within a rupee, apart from weekly charts where those analyses counted an extra bar.
 - Ranks compare a reading with the stock's own past (500 days, 260 weeks). Volume uses the last finished day or week. The readings have not been backtested.
 - Nifty closes come from `nifty()` in lib/data.ts; if that fails, only the "Strength vs Nifty 50" row is empty.
 
@@ -38,21 +39,31 @@
 - The owner has been asked about coverage, refresh, listing period and falling stocks. Do not add the scheduled job or its table before the owner approves them.
 
 ## Chart patterns
-- lib/engine/shapes.ts: eleven chart patterns with outline, stop and targets (62% and 100% of the measured move). lib/explain.ts: text for the panel that follows the chart toggle.
-- lib/record.json "patterns" is written by research/patterns.ts, which runs the dashboard's own code on 492 stocks. Rerun it when a rule in shapes.ts or patterns.ts changes. Finding: targets were reached about as often as from random days, so always show the record beside the targets.
+- lib/engine/shapes.ts: seventeen shapes with outline, stop and targets (62% and 100% of the measured move). Rectangles, symmetrical triangles and broadening patterns can break either way: the downside twin is named "... breakdown" and is shown once with the other while forming. lib/explain.ts: text for the panel that follows the chart toggle.
+- Any volume confirms a breakout. Under 1.5 times the average is labelled light. Do not bring the volume rule back: it hid 41% of daily breakouts, and light ones did about as well. The signals in patterns.ts still need volume, because they must match research/backtest.py.
+- Cups and rounding bottoms cover 7 to 65 weeks. Flags exist on daily charts only, because they last under three weeks.
+- lib/record.json "patterns" (records = daily, weekly) is written by research/patterns.ts. Rerun it when a rule in shapes.ts or patterns.ts changes. Finding: targets were reached about as often as from random days, so always show the record beside the targets.
+
+## Unfinished bars and demergers
+- An unfinished day or week (`done` in lib/analyze.ts) can hit a stop or target but cannot confirm a pattern or a divergence. Signals on it carry `provisional`.
+- `adjust()` in lib/data.ts scales prices before a fall of over 30% overnight that holds to the close: a simple ratio is a split or bonus, anything else is treated as a demerger, with a warning. Smaller demergers are not detected.
+- Yahoo's own weekly bars add a duplicate live bar. Always build weeks with `weekly()`.
+- Reward to risk is measured from the confirmation level, not from today's price.
 
 ## DeMark
 - lib/engine/demark.ts. A new setup on the same side restarts a running countdown only if it reaches 22 bars or its true range is 100-200% of the setup before it (Symbolik's published rule; older texts say 18 bars). An opposite setup always replaces it. research/backtest.py holds the same rule for buys. Change both together.
-- lib/record.json "buy" and "warn" are written by research/backtest.py (492 stocks). Run it from a folder that holds data/*.json.
+- Also shown: perfected 9s, "+" where the 13 against 8 rule put off a 13, and a risk level after a 13. Symbolik names the risk level but gives no formula. Ours is one true range beyond the most extreme bar, the commonly used version, not checked against a primary source.
+- lib/record.json "buy" and "warn" are written by research/backtest.py (492 stocks), run from a folder that holds data/*.json. "demark" (daily and weekly, all four signals) is written by research/demark.ts.
 
 ## RSI study
 - lib/engine/rsi.ts: regular and hidden divergences (closing prices, swings held 5 bars, RSI at least 3 points apart, trigger, stop, targets at 1 and 2 times risk), failure swings, 50-line crosses, spells, range and RSI trendlines. lib/rsi-study.ts: text and drawing data for the RSI view. RSI is fixed at 14 periods. The Indicators "RSI divergence" row uses the same rules.
-- lib/record.json "rsi" is written by research/rsi.ts (492 stocks, daily only). Rerun it when a rule in rsi.ts changes. Finding: no clear edge except a small one for hidden bearish divergence, so keep the record beside the levels.
+- lib/record.json "rsi" (daily and weekly) is written by research/rsi.ts. Rerun it when a rule in rsi.ts changes. `held` is the share of divergences seen on their first bar that go on to confirm (25%). Finding: no clear edge except a small one for hidden bearish divergence on daily charts, so keep the record beside the levels.
+- research/common.ts holds the shared loader and benchmarks: 60 days ahead on daily charts, 26 weeks on weekly.
 
 ## State (27 Dec 2026)
 - Version 1 is deployed on Vercel (project `ta-dashboard`); pushes to `main` deploy to production.
 - Prices come from Yahoo. BSE listings with under 250 days fall back to the NSE listing of the same company.
-- `npm test` (37 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
+- `npm test` (48 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
 - The log covers stocks someone opens, not the whole market, so its score is not a fair sample until the screener (step 3) logs every stock. Bars logged before 16:00 IST are marked provisional.
 - The owner wants colleagues-only access. First confirm that `APP_PASSWORD` is set in Vercel and that this repository is private.
 
