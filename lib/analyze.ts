@@ -61,7 +61,7 @@ export function analyze(h: History) {
   const sigs = allSignals(B);
   const recent = sigs.filter(s => s.i >= B.length - 15).map(s => {
     const buy = !BEARISH.includes(s.name);
-    return { name: s.name, date: B[s.i].d, stop: s.stop, bearish: !buy,
+    return { name: s.name, date: B[s.i].d, close: B[s.i].c, stop: s.stop, bearish: !buy,
       record: buy ? (record.buy as any)[s.name] ?? null : (record.warn as any)[s.name] ?? null };
   }).reverse();
   const own: Record<string, { n: number; wins: number; sum: number }> = {};
