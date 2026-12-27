@@ -90,8 +90,10 @@ function split(B: Bar[], a: Point, b: Point, names = { five: FIVE, three: ABC, c
   if (valid(joined, s)) return { kind: "five", form: "impulse", points: joined.slice(1).map((x, k) => ({ i: x.i, p: x.p, label: names.five[k] })) };
   return { kind: "three", form: "wxy", points: three.points.map((p, k) => ({ ...p, label: names.combo[k] })), inner: last.points.slice(0, 2).map((p, k) => ({ ...p, label: `${names.combo[2]}:${ABC[k]}` })) };
 }
+/** Turning points taken from the larger chart, used in place of this chart's own extremes. `prior` is given when the end is not the extreme of its move. */
+export type Anchor = { start: Point; origin: Point; prior?: Legs };
 /** `swing` is the size of turn that ends a wave, such as 0.12. */
-export function bigPicture(all: Bar[], swing: number, window: number, least = BIG_LEAST.daily): Big | null {
+export function bigPicture(all: Bar[], swing: number, window: number, least = BIG_LEAST.daily, anchor?: Anchor): Big | null {
   const off = Math.max(0, all.length - window), n = all.length; if (n - off < least) return null;
   const extreme = (t: "H" | "L", from: number, to = n): Point => {
     let k = from; for (let i = from; i < to; i++) if (t === "H" ? all[i].h > all[k].h : all[i].l < all[k].l) k = i;
@@ -99,16 +101,17 @@ export function bigPicture(all: Bar[], swing: number, window: number, least = BI
   };
   let top = extreme("H", off), low = extreme("L", off); if (top.i === low.i) return null;
   // A later move that gave back nearly all of the largest one is the more useful start, even if it stopped just short of the old extreme. It counts once price has turned from it.
-  if (Math.max(top.i, low.i) < n - 2) {
+  if (anchor) { const falls = anchor.origin.p < anchor.start.p; top = falls ? anchor.start : anchor.origin; low = falls ? anchor.origin : anchor.start; }
+  else if (Math.max(top.i, low.i) < n - 2) {
     const falling = top.i > low.i, since = extreme(falling ? "L" : "H", Math.max(top.i, low.i) + 1);
     if (Math.abs(since.p - (falling ? top.p : low.p)) > RETRACE[1] * (top.p - low.p) && Math.abs(extreme(falling ? "H" : "L", since.i).p / since.p - 1) > swing) { if (falling) low = since; else top = since; }
   }
   const up = low.i > top.i, s = up ? 1 : -1, with_ = up ? "H" as const : "L" as const, against = up ? "L" as const : "H" as const;
   const origin = up ? low : top, start = up ? top : low, price = all[n - 1].c;
-  const prior = split(all, start, origin, { five: ["1", "2", "3", "4", "5"], three: ["A", "B", "C"], combo: ["W", "X", "Y", "X2", "Z"] });
+  const prior = anchor?.prior ?? split(all, start, origin, { five: ["1", "2", "3", "4", "5"], three: ["A", "B", "C"], combo: ["W", "X", "Y", "X2", "Z"] });
   const swings = (from: number, to: number, t: "H" | "L") => pivots(all.slice(from, to + 1), swing).filter(x => x.t === t && x.i > 0).map(x => ({ ...x, i: x.i + from }));
   // A largest move in five waves is itself wave (1), if the move since then looks like a wave (2).
-  if (prior.kind === "five" && origin.i < n - 2) {
+  if (!anchor && prior.kind === "five" && origin.i < n - 2) {
     const two = extreme(with_, origin.i + 1), back = Math.abs(two.p - origin.p) / Math.abs(start.p - origin.p);
     if (back >= 0.236 && back <= RETRACE[1]) {
       const insideTwo = split(all, origin, two), turn = extreme(against, two.i), turned = two.i < n - 1 && Math.abs(turn.p / two.p - 1) > swing;
@@ -122,7 +125,7 @@ export function bigPicture(all: Bar[], swing: number, window: number, least = BI
     }
   }
   // Three legs with the third longer than the first can be waves (1) to (3), as long as the move since then stays out of wave (1).
-  if (prior.kind === "three" && origin.i < n - 2) {
+  if (!anchor && prior.kind === "three" && origin.i < n - 2) {
     const [a, b] = prior.points, four = extreme(with_, origin.i + 1), first = Math.abs(a.p - start.p), third = Math.abs(origin.p - b.p), back = Math.abs(four.p - origin.p) / third;
     if (third > first && back >= 0.236 && back <= RETRACE[1] && (a.p - four.p) * s > 0) {
       const turn = extreme(against, four.i), turned = four.i < n - 1 && Math.abs(turn.p / four.p - 1) > swing, faded = turned && Math.abs(turn.p - price) / Math.abs(turn.p - four.p) >= RETRACE[0];

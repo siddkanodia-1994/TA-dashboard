@@ -5,7 +5,8 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Bar, weekly } from "../lib/engine/indicators";
 import { readWaves, DAILY_SWING, DAILY_FINE, WEEKLY_SWING, WEEKLY_FINE } from "../lib/engine/elliott";
-import { bigPicture, BIG_WINDOW } from "../lib/engine/bigpicture";
+import { bigPicture, BIG_WINDOW, BIG_LEAST } from "../lib/engine/bigpicture";
+import { dailyReading } from "../lib/engine/nesting";
 import { adjust } from "../lib/data";
 
 const dir = process.argv[2]; if (!dir) throw new Error("Give the data folder");
@@ -33,7 +34,7 @@ function follow(into: Record<string, Tally>, key: string, X: Bar[], t: number, w
     return;
   }
 }
-let stocks = 0;
+let stocks = 0; const fits: Record<string, number> = {};
 for (const file of readdirSync(dir).filter(f => f.endsWith(".json") && !f.startsWith("^"))) {
   let D: Bar[]; try { D = load(join(dir, file)); } catch { continue; }
   if (D.length < 361) continue;
@@ -42,7 +43,9 @@ for (const file of readdirSync(dir).filter(f => f.endsWith(".json") && !f.starts
     const X = tf === "daily" ? D : weekly(D), sizes = tf === "daily" ? [DAILY_SWING, DAILY_FINE] : [WEEKLY_SWING, WEEKLY_FINE];
     const [first, step, wait] = tf === "daily" ? [300, 25, 60] : [80, 5, 26];
     for (let t = first; t < X.length - 2 * wait; t += step) {
-      const b = bigPicture(X.slice(Math.max(0, t + 1 - BIG_WINDOW[tf]), t + 1), sizes[0], BIG_WINDOW[tf]);
+      const past = X.slice(0, t + 1);
+      // The daily count is the one the page shows, fitted inside the weekly count known on that day.
+      const b = tf === "weekly" ? bigPicture(past, sizes[0], BIG_WINDOW.weekly, BIG_LEAST.weekly) : (() => { const n = dailyReading(past).daily; fits[n.fit] = (fits[n.fit] ?? 0) + 1; return n.big; })();
       if (b?.confirm != null && b.stage !== "wave 3") follow(large[tf], `${b.stage}|${b.dir}`, X, t, 2 * wait, b.dir === "up", b.confirm, b.invalid);
     }
     for (let t = first; t < X.length - wait; t += step) {
@@ -55,4 +58,4 @@ const finish = (t: Record<string, Tally>) => Object.fromEntries(Object.entries(t
 const path = join(import.meta.dirname ?? __dirname, "../lib/record.json"), record = JSON.parse(readFileSync(path, "utf8"));
 record.waves = { stocks, daily: finish(tally.daily), weekly: finish(tally.weekly), big: { daily: finish(large.daily), weekly: finish(large.weekly) } };
 writeFileSync(path, JSON.stringify(record, null, 1) + "\n");
-console.log(stocks, record.waves.big);
+console.log(stocks, fits, record.waves.big);
