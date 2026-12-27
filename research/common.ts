@@ -2,14 +2,22 @@
 import fs from "node:fs";
 import { Bar, weekly } from "../lib/engine/indicators";
 import { follow } from "../lib/engine/shapes";
+import universe from "../lib/universe.json";
 const RECORD = new URL("../lib/record.json", import.meta.url);
 /** ahead: bars followed after a signal. jump: a one-bar move this large makes the bars around it unusable. first: bars of history before the first signal. */
 export const FRAMES = { daily: { ahead: 60, jump: 0.35, first: 210 }, weekly: { ahead: 26, jump: 0.45, first: 60 } } as const;
 export type Tf = keyof typeof FRAMES;
+/** The owner's rule: every past record covers all NSE and BSE companies above this market cap, in Rs crore. */
+export const MIN_CAP = 500;
+/** Price files of those companies. */
+export function files(dir: string): string[] {
+  const keep = new Set((universe.companies as [string, string, number, string][]).filter(c => c[2] >= MIN_CAP).map(c => `${c[0]}.json`));
+  return fs.readdirSync(dir).filter(f => keep.has(f)).sort();
+}
 export function stocks(dir: string): Bar[][] {
   if (!dir) throw new Error("Give the data folder");
   const out: Bar[][] = [];
-  for (const file of fs.readdirSync(dir).filter(f => f.endsWith(".json") && !f.startsWith("^")).sort()) {
+  for (const file of files(dir)) {
     let r: any; try { r = JSON.parse(fs.readFileSync(`${dir}/${file}`, "utf8")).chart.result[0]; } catch { continue; }
     const q = r.indicators.quote[0], B: Bar[] = [];
     r.timestamp.forEach((t: number, k: number) => {
@@ -61,3 +69,5 @@ export function save(key: string, value: unknown) {
   const record = JSON.parse(fs.readFileSync(RECORD, "utf8")); record[key] = value;
   fs.writeFileSync(RECORD, JSON.stringify(record, null, 1) + "\n");
 }
+/** A section of record.json as it is now, for scripts that write one timeframe at a time. */
+export const recorded = (key: string) => JSON.parse(fs.readFileSync(RECORD, "utf8"))[key] ?? {};

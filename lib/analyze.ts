@@ -8,6 +8,7 @@ import { chartPatterns, DAILY, WEEKLY, STRONG } from "./engine/shapes";
 import { explainPattern, explainDemark, planText, noPlanText, explainWaves, explainBig, levelRecord, Frame } from "./explain";
 import { cardLevels, LEVEL_SWING } from "./engine/levels";
 import { rsiStudy } from "./rsi-study";
+import { zoneStudy, inTheWay, band } from "./zone-study";
 import record from "./record.json";
 import type { Close, History } from "./data";
 import { indicatorPanel, sessionOpen, weekFinished } from "./panel";
@@ -112,15 +113,16 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
   const bigDaily = bigView(nested.big, B, "daily", nested), bigWeekly = bigView(weekBig, W, "weekly");
   outlook.push(bigDaily ? `Daily Elliott reading: ${bigDaily.heading[0].toLowerCase() + bigDaily.heading.slice(1)}. ${bigDaily.sections.find(s => s.title.startsWith("Level"))!.text}` : "Too little history for an Elliott reading.");
   if (bigDaily && bigWeekly && nested.fit !== "fits" && nested.fit !== "refitted" && bigDaily.dir !== bigWeekly.dir) outlook.push(`The weekly Elliott reading points ${bigWeekly.dir} and the daily one points ${bigDaily.dir}. When they disagree, give the daily count less weight.`);
-  const patterns = (bars: Bar[], tf: Frame) => chartPatterns(bars, tf === "daily" ? DAILY : WEEKLY, done[tf]).map(p => {
+  const patterns = (bars: Bar[], tf: Frame, zones: ReturnType<typeof zoneStudy>) => chartPatterns(bars, tf === "daily" ? DAILY : WEEKLY, done[tf]).map((p, _, found) => {
+    const way = inTheWay(zones.list, p.side, p.level, p.targets[1]).map(z => ({ band: band(z), near: p.side === "up" ? z.lo : z.hi })), rivals = found.filter(x => x.stage === "confirmed" && !x.back && x.side !== p.side).map(x => x.name.toLowerCase());
     const at = (x: { i: number; p: number }) => ({ time: bars[x.i].d, value: x.p }), last = bars.length - 1;
     return {
-      name: p.name, side: p.side, stage: p.stage, hit1: p.hit1, light: p.stage === "confirmed" && p.volume < STRONG, level: p.level, stop: p.stop, targets: p.targets,
+      name: p.name, side: p.side, stage: p.stage, hit1: p.hit1, back: p.back, light: p.stage === "confirmed" && p.volume < STRONG, level: p.level, stop: p.stop, targets: p.targets,
       upside: p.targets.map(t => (t / price - 1) * 100), breakout: p.stage === "confirmed" ? bars[p.at].d : null, bars: last - p.start,
       points: p.points.map(x => ({ ...at(x), label: x.label, high: x.p >= (bars[x.i].h + bars[x.i].l) / 2 })),
       outline: p.outline.map(l => l.filter((x, k) => !k || x.i > l[k - 1].i).map(at)),
       line: [p.start, last].map(i => at({ i, p: p.line.p + p.line.slope * (i - p.line.i) })),
-      explain: explainPattern(p, bars, tf),
+      explain: explainPattern(p, bars, tf, way, rivals),
     };
   });
   // The DeMark signal in play, with its trigger, stop and target.
@@ -129,7 +131,7 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
     const away = (v: number) => (v / price - 1) * 100;
     return { ...planText(p, bars, tf, done[tf]), side: p.side, trigger: p.trigger, stop: p.stop, target: p.target, fired: p.fired == null ? null : bars[p.fired].d, bars: bars.length - p.i, away: { target: away(p.target), stop: away(p.stop) } };
   };
-  const view = (bars: Bar[], x: ReturnType<typeof frame>, tf: Frame) => ({ patterns: patterns(bars, tf), demark: explainDemark(x.demark, bars, tf, done[tf]), plan: plan(bars, x, tf), noPlan: noPlanText(x.demark, bars, tf, done[tf]), waves: explainWaves(x.counts, bars, tf), big: tf === "daily" ? bigDaily : bigWeekly, rsi: rsiStudy(bars, x.rsiSeries, tf, done[tf]) });
+  const view = (bars: Bar[], x: ReturnType<typeof frame>, tf: Frame, zones = zoneStudy(bars, tf, done[tf])) => ({ zones, patterns: patterns(bars, tf, zones), demark: explainDemark(x.demark, bars, tf, done[tf]), plan: plan(bars, x, tf), noPlan: noPlanText(x.demark, bars, tf, done[tf]), waves: explainWaves(x.counts, bars, tf), big: tf === "daily" ? bigDaily : bigWeekly, rsi: rsiStudy(bars, x.rsiSeries, tf, done[tf]) });
   const strip = (x: ReturnType<typeof frame>) => ({
     rsi: x.rsi, macd: x.macd, macdSignal: x.macdSignal, adx: x.adx, cmf: x.cmf, atr: x.atr,
     sma20: x.sma20, sma50: x.sma50, sma200: x.sma200, divergence: x.divergence, counts: x.counts,
@@ -147,5 +149,6 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
 export type Analysis = ReturnType<typeof analyze>;
 export type DemarkLevels = Analysis["views"]["daily"]["plan"];
 export type PatternView = Analysis["views"]["daily"]["patterns"][number];
+export type ZonesView = Analysis["views"]["daily"]["zones"];
 export type BigChart = Analysis["views"]["daily"]["big"];
 export type RsiView = Analysis["views"]["daily"]["rsi"];

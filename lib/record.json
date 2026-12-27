@@ -1363,5 +1363,451 @@
    "excess": -0.4,
    "se": 0.29
   }
+ },
+ "zones": {
+  "weekly": {
+   "stocks": 1540,
+   "asOf": "2026-06-15",
+   "hold": {
+    "support": {
+     "n": 14499,
+     "reached": 67,
+     "held": 36,
+     "random": 36
+    },
+    "resistance": {
+     "n": 14795,
+     "reached": 77,
+     "held": 31,
+     "random": 32
+    }
+   },
+   "events": {
+    "Bounced off support": {
+     "n": 10538,
+     "right": 54,
+     "random": 54,
+     "excess": -0.3,
+     "se": 0.51
+    },
+    "Breakdown retest held": {
+     "n": 8438,
+     "right": 49,
+     "random": 47,
+     "excess": -1.1,
+     "se": 0.46
+    },
+    "Breakout retest held": {
+     "n": 8092,
+     "right": 56,
+     "random": 54,
+     "excess": 1,
+     "se": 0.32
+    },
+    "Broke above resistance": {
+     "n": 28049,
+     "right": 55,
+     "random": 53,
+     "excess": 1.4,
+     "se": 0.55
+    },
+    "Broke below support": {
+     "n": 23863,
+     "right": 48,
+     "random": 47,
+     "excess": -0.1,
+     "se": 0.33
+    },
+    "Failed breakdown": {
+     "n": 9739,
+     "right": 54,
+     "random": 53,
+     "excess": -0.6,
+     "se": 0.42
+    },
+    "Failed breakout": {
+     "n": 9311,
+     "right": 48,
+     "random": 47,
+     "excess": 1.8,
+     "se": 0.62
+    },
+    "Higher highs and lows": {
+     "n": 7208,
+     "right": 55,
+     "random": 54,
+     "excess": 0.8,
+     "se": 0.45
+    },
+    "Higher highs and lows, broken": {
+     "n": 660,
+     "right": 51,
+     "random": 46,
+     "excess": -1.8,
+     "se": 1.14
+    },
+    "Lower highs and lows": {
+     "n": 6411,
+     "right": 48,
+     "random": 47,
+     "excess": -0.7,
+     "se": 0.29
+    },
+    "Lower highs and lows, broken": {
+     "n": 1111,
+     "right": 57,
+     "random": 53,
+     "excess": 2.2,
+     "se": 1.28
+    },
+    "Turned back at resistance": {
+     "n": 11881,
+     "right": 47,
+     "random": 46,
+     "excess": 0.6,
+     "se": 0.54
+    }
+   }
+  },
+  "daily": {
+   "stocks": 1618,
+   "asOf": "2026-09-24",
+   "hold": {
+    "support": {
+     "n": 89677,
+     "reached": 75,
+     "held": 38,
+     "random": 38
+    },
+    "resistance": {
+     "n": 90285,
+     "reached": 80,
+     "held": 38,
+     "random": 39
+    }
+   },
+   "events": {
+    "Bounced off support": {
+     "n": 38722,
+     "right": 51,
+     "random": 51,
+     "excess": 0,
+     "se": 0.23
+    },
+    "Breakdown retest held": {
+     "n": 48488,
+     "right": 49,
+     "random": 49,
+     "excess": -0.4,
+     "se": 0.15
+    },
+    "Breakout retest held": {
+     "n": 32678,
+     "right": 52,
+     "random": 51,
+     "excess": 0.3,
+     "se": 0.19
+    },
+    "Broke above resistance": {
+     "n": 124432,
+     "right": 53,
+     "random": 51,
+     "excess": -0.2,
+     "se": 0.15
+    },
+    "Broke below support": {
+     "n": 113637,
+     "right": 49,
+     "random": 49,
+     "excess": -0.1,
+     "se": 0.13
+    },
+    "Failed breakdown": {
+     "n": 36464,
+     "right": 53,
+     "random": 51,
+     "excess": -0.5,
+     "se": 0.19
+    },
+    "Failed breakout": {
+     "n": 35979,
+     "right": 50,
+     "random": 49,
+     "excess": -0.3,
+     "se": 0.18
+    },
+    "Higher highs and lows": {
+     "n": 36064,
+     "right": 52,
+     "random": 51,
+     "excess": 0.3,
+     "se": 0.23
+    },
+    "Higher highs and lows, broken": {
+     "n": 4028,
+     "right": 50,
+     "random": 49,
+     "excess": -0.3,
+     "se": 0.34
+    },
+    "Lower highs and lows": {
+     "n": 38392,
+     "right": 49,
+     "random": 50,
+     "excess": -0.4,
+     "se": 0.17
+    },
+    "Lower highs and lows, broken": {
+     "n": 5522,
+     "right": 53,
+     "random": 52,
+     "excess": 0.9,
+     "se": 0.39
+    },
+    "Turned back at resistance": {
+     "n": 55089,
+     "right": 49,
+     "random": 49,
+     "excess": -0.3,
+     "se": 0.15
+    }
+   }
+  }
+ },
+ "stages": {
+  "weekly": {
+   "stocks": 1540,
+   "asOf": "2026-06-15",
+   "forming": {
+    "Ascending triangle": {
+     "n": 106,
+     "broke": 44,
+     "random": 44
+    },
+    "Broadening pattern": {
+     "n": 593,
+     "broke": 32,
+     "random": 33
+    },
+    "Broadening pattern breakdown": {
+     "n": 239,
+     "broke": 27,
+     "random": 29
+    },
+    "Cup and handle": {
+     "n": 375,
+     "broke": 34,
+     "random": 35
+    },
+    "Descending triangle": {
+     "n": 103,
+     "broke": 48,
+     "random": 42
+    },
+    "Double bottom": {
+     "n": 962,
+     "broke": 41,
+     "random": 42
+    },
+    "Double top": {
+     "n": 1070,
+     "broke": 44,
+     "random": 41
+    },
+    "Falling wedge": {
+     "n": 77,
+     "broke": 45,
+     "random": 44
+    },
+    "Head and shoulders": {
+     "n": 107,
+     "broke": 48,
+     "random": 42
+    },
+    "Inverse head and shoulders": {
+     "n": 56,
+     "broke": 64,
+     "random": 50
+    },
+    "Rectangle": {
+     "n": 109,
+     "broke": 35,
+     "random": 43
+    },
+    "Rectangle breakdown": {
+     "n": 55,
+     "broke": 40,
+     "random": 44
+    },
+    "Rising wedge": {
+     "n": 39,
+     "broke": 64,
+     "random": 50
+    },
+    "Rounding bottom": {
+     "n": 59,
+     "broke": 64,
+     "random": 65
+    },
+    "Symmetrical triangle": {
+     "n": 69,
+     "broke": 39,
+     "random": 41
+    },
+    "Symmetrical triangle breakdown": {
+     "n": 18,
+     "broke": 33,
+     "random": 49
+    },
+    "Triple bottom": {
+     "n": 115,
+     "broke": 57,
+     "random": 46
+    },
+    "Triple top": {
+     "n": 137,
+     "broke": 46,
+     "random": 41
+    }
+   },
+   "slipped": {
+    "up": {
+     "n": 1646,
+     "hit1": 40,
+     "random": 41,
+     "excess": -3.5,
+     "se": 1.34
+    },
+    "down": {
+     "n": 1458,
+     "hit1": 27,
+     "random": 25,
+     "excess": -4.5,
+     "se": 1.01
+    }
+   }
+  },
+  "daily": {
+   "stocks": 1618,
+   "asOf": "2026-09-24",
+   "forming": {
+    "Ascending triangle": {
+     "n": 1164,
+     "broke": 42,
+     "random": 43
+    },
+    "Bear flag / pennant": {
+     "n": 383,
+     "broke": 48,
+     "random": 41
+    },
+    "Broadening pattern": {
+     "n": 1540,
+     "broke": 36,
+     "random": 35
+    },
+    "Broadening pattern breakdown": {
+     "n": 501,
+     "broke": 45,
+     "random": 43
+    },
+    "Cup and handle": {
+     "n": 1608,
+     "broke": 36,
+     "random": 35
+    },
+    "Descending triangle": {
+     "n": 241,
+     "broke": 51,
+     "random": 47
+    },
+    "Double bottom": {
+     "n": 2238,
+     "broke": 41,
+     "random": 40
+    },
+    "Double top": {
+     "n": 2215,
+     "broke": 49,
+     "random": 47
+    },
+    "Falling wedge": {
+     "n": 207,
+     "broke": 45,
+     "random": 47
+    },
+    "Flag / pennant": {
+     "n": 814,
+     "broke": 34,
+     "random": 35
+    },
+    "Head and shoulders": {
+     "n": 273,
+     "broke": 56,
+     "random": 47
+    },
+    "Inverse head and shoulders": {
+     "n": 217,
+     "broke": 47,
+     "random": 44
+    },
+    "Rectangle": {
+     "n": 388,
+     "broke": 39,
+     "random": 40
+    },
+    "Rectangle breakdown": {
+     "n": 177,
+     "broke": 58,
+     "random": 55
+    },
+    "Rising wedge": {
+     "n": 79,
+     "broke": 57,
+     "random": 50
+    },
+    "Rounding bottom": {
+     "n": 153,
+     "broke": 58,
+     "random": 60
+    },
+    "Symmetrical triangle": {
+     "n": 157,
+     "broke": 37,
+     "random": 39
+    },
+    "Symmetrical triangle breakdown": {
+     "n": 31,
+     "broke": 45,
+     "random": 45
+    },
+    "Triple bottom": {
+     "n": 538,
+     "broke": 37,
+     "random": 40
+    },
+    "Triple top": {
+     "n": 521,
+     "broke": 48,
+     "random": 46
+    }
+   },
+   "slipped": {
+    "up": {
+     "n": 19826,
+     "hit1": 39,
+     "random": 39,
+     "excess": -0.6,
+     "se": 0.34
+    },
+    "down": {
+     "n": 13754,
+     "hit1": 35,
+     "random": 34,
+     "excess": -1.1,
+     "se": 0.34
+    }
+   }
+  }
  }
 }

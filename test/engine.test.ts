@@ -11,7 +11,9 @@ import { bigPicture } from "../lib/engine/bigpicture";
 import { setups, pickRows, read, collect, targetMove, FRESH } from "../lib/wave3";
 import { demark, demarkPlan, followPlan, lastThirteen } from "../lib/engine/demark";
 import { adjust } from "../lib/data";
-import { scan, follow, chartPatterns, DAILY, WEEKLY, STRONG } from "../lib/engine/shapes";
+import { scan, follow, chartPatterns, slipBack, DAILY, WEEKLY, STRONG } from "../lib/engine/shapes";
+import { zones, zonesFrom, zoneEvents, structure, DAILY_ZONES } from "../lib/engine/zones";
+import { zoneStudy, inTheWay } from "../lib/zone-study";
 import { divergences, rsiEvents } from "../lib/engine/rsi";
 import { allSignals, analyze, simulate } from "../lib/analyze";
 
@@ -476,4 +478,56 @@ test("wave 3 list: market cap follows the price, and only stocks that traded on 
   assert.equal(read(c, B.slice(0, 50)), null);
   const list = collect([got, { last: got.last, row: null }, { last: "2031-01-01", row: { ...got.row!, symbol: "B.NS" } }]);
   assert.deepEqual([list.asOf, list.scanned, list.rows.map(r => r.symbol)], [got.last, 2, ["A.NS"]]);
+});
+/** One bar per price given, each opening at the close before it. */
+const barsOf = (closes: number[]) => closes.map((c, i): Bar => { const o = closes[i - 1] ?? c; return { d: new Date(Date.UTC(2024, 0, 1) + i * 864e5).toISOString().slice(0, 10), o, c, h: Math.max(o, c) * 1.002, l: Math.min(o, c) * 0.998, v: 1e5 }; });
+const leg = (from: number, to: number, n = 10) => Array.from({ length: n }, (_, k) => from + ((to - from) * (k + 1)) / n);
+/** Three turns near 120 and three near 100, ending at 110. */
+const range = [100, ...leg(100, 120), ...leg(120, 100), ...leg(100, 120.5), ...leg(120.5, 100.4), ...leg(100.4, 119.8), ...leg(119.8, 100.2), ...leg(100.2, 110, 5)];
+test("support and resistance zones collect repeated turns, and price decides their role", () => {
+  const B = barsOf(range), Z = zones(B, DAILY_ZONES).filter(z => z.touches.length > 1);
+  assert.deepEqual(Z.map(z => [z.touches[0].t, z.touches.length]), [["L", 3], ["H", 3]]);
+  const list = zoneStudy(B, "daily").list; assert.deepEqual(list.map(z => z.role), ["resistance", "support"]);
+  assert.equal(inTheWay(list, "up", 112, 130)[0], list[0]); assert.equal(inTheWay(list, "up", 122, 130).length, 0); assert.equal(inTheWay(list, "down", 108, 90)[0], list[1]);
+  assert.equal(zoneStudy(barsOf([...range, ...leg(110, 126, 8)]), "daily").list.at(0)!.role, "support", "old resistance is support once price is above it");
+});
+test("zones never overlap, stay narrow and hold every touch", () => {
+  for (const w of walks) for (const z of [zones(w, DAILY_ZONES)]) z.forEach((x, k) => {
+    assert.ok(x.hi / x.lo <= 1 + DAILY_ZONES.width[1] + 1e-9 && x.touches.every(t => t.p >= x.lo && t.p <= x.hi && t.i >= w.length - DAILY_ZONES.window));
+    if (k) assert.ok(x.lo > z[k - 1].hi);
+  });
+  assert.deepEqual(zonesFrom([], 0.02, DAILY_ZONES), []);
+});
+test("price action at a zone: break, retest, failed break, bounce and rejection", () => {
+  const names = (tail: number[]) => { const B = barsOf([...range, ...tail]); return zoneEvents(B, DAILY_ZONES, range.length).map(e => e.name); };
+  assert.deepEqual(names([...leg(110, 124, 6)]), ["Broke above resistance"]);
+  assert.deepEqual(names([...leg(110, 122, 6), 117]), ["Broke above resistance", "Failed breakout"]);
+  assert.deepEqual(names([...leg(110, 97, 6)]), ["Broke below support"]);
+  const touch = (end: Partial<Bar>, tail: number[] = []) => { const B = barsOf([...range, ...tail, 110]); Object.assign(B[B.length - 1], end); return zoneEvents(B, DAILY_ZONES, range.length).map(e => e.name); };
+  assert.deepEqual(touch({ o: 123, l: 120.6, h: 124, c: 123.5 }, [...leg(110, 124, 6), 126, 123]), ["Broke above resistance", "Breakout retest held"]);
+  assert.deepEqual(touch({ o: 109, l: 100.1, h: 111, c: 110 }), ["Bounced off support"]);
+  assert.deepEqual(touch({ o: 111, h: 120.3, l: 109, c: 110 }), ["Turned back at resistance"]);
+});
+test("no look-ahead: zone events do not change when later bars arrive", () => {
+  let seen = 0;
+  for (const w of walks) {
+    const full = zoneEvents(w, DAILY_ZONES, 210);
+    for (const cut of [500, 900, 1300]) { const part = zoneEvents(w.slice(0, cut), DAILY_ZONES, 210); seen += part.length; assert.deepEqual(part, full.filter(e => e.i < cut)); }
+  }
+  assert.ok(seen > 100);
+});
+test("swing order: rising, falling, mixed and broken", () => {
+  const P = (a: number[]) => a.map((p, i): Pivot => ({ t: i % 2 ? "H" : "L", i, p, seen: i }));
+  const s = (a: number[], close: number) => { const x = structure(P(a), close); return x && [x.state, x.broken]; };
+  assert.deepEqual(s([100, 110, 105, 120], 115), ["up", false]); assert.deepEqual(s([100, 110, 105, 120], 104), ["up", true]);
+  assert.deepEqual(s([100, 120, 95, 110], 100), ["down", false]); assert.deepEqual(s([100, 120, 95, 110], 111), ["down", true]);
+  assert.deepEqual(s([100, 110, 95, 120], 100), ["mixed", false]); assert.equal(s([100, 110], 105), null);
+});
+test("a breakout that price has fallen back from is marked", () => {
+  let back = 0;
+  for (const w of walks) for (let cut = 300; cut < 1500; cut += 40) for (const p of chartPatterns(w.slice(0, cut), DAILY)) {
+    const c = w[cut - 1].c, wrong = p.stage === "confirmed" && (p.side === "up" ? c < p.level : c > p.level);
+    assert.equal(p.back, wrong); if (wrong) { back++; assert.ok(slipBack(w.slice(0, cut), p)! > p.at); }
+  }
+  assert.ok(back > 0);
 });

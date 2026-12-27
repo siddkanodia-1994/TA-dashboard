@@ -15,8 +15,8 @@ export type Shape = {
 };
 /** `volume` is the breakout bar's volume over the average of the 20 bars before it. */
 export type Event = Shape & { at: number; level: number; targets: [number, number]; volume: number };
-/** `below` is the breakdown level of a forming shape that can still break either way. */
-export type Found = Event & { stage: "forming" | "confirmed"; hit1: boolean; below?: number };
+/** `below` is the breakdown level of a forming shape that can still break either way. `back` is true if the last close is back on the wrong side of the breakout level. */
+export type Found = Event & { stage: "forming" | "confirmed"; hit1: boolean; back: boolean; below?: number };
 /** cups: [window, handle] in bars. rounds: windows for rounding bottoms. min: bars of history before the first breakout. */
 export type Scale = { thr: number[]; k: number; min: number; flags: boolean; leastCup: number; cups: [number, number][]; rounds: number[] };
 // Published cups last 7 to 65 weeks. Flags and pennants last three weeks at most, so they exist only on daily charts.
@@ -246,19 +246,29 @@ export function follow(B: Bar[], e: { at: number; side: "up" | "down"; stop: num
   }
   return { hit1, hit2: false, stopped: false };
 }
-/** Forming patterns and live breakouts from the last 60 bars, clearest first, one per name and stage. */
+/** First bar after a breakout that closed back past the breakout level, if that came before the stop and target 2. */
+export function slipBack(B: Bar[], e: Event): number | null {
+  const up = e.side === "up";
+  for (let j = e.at + 1; j < B.length; j++) {
+    if (up ? B[j].l <= e.stop || B[j].h >= e.targets[1] : B[j].h >= e.stop || B[j].l <= e.targets[1]) return null;
+    if (up ? B[j].c < e.level : B[j].c > e.level) return j;
+  }
+  return null;
+}
+/** Forming patterns and live breakouts from the last 60 bars, one per name and stage. Clear, close and recent ones come first. */
 export function chartPatterns(B: Bar[], scale: Scale = DAILY, done = B.length): Found[] {
   // Only the first `done` bars are finished. An unfinished one can hit a stop or target, but its close cannot confirm a breakout.
-  const { events, waiting } = scan(B.slice(0, done), scale), n = B.length, alive = (e: Event) => B.slice(done).every(b => (e.side === "up" ? b.l >= e.stop : b.h <= e.stop));
+  const { events, waiting } = scan(B.slice(0, done), scale), n = B.length, price = B[n - 1].c, alive = (e: Event) => B.slice(done).every(b => (e.side === "up" ? b.l >= e.stop : b.h <= e.stop));
   const forming = waiting.filter(alive), twin = (e: Event) => forming.find(x => x.name === e.name + BREAKDOWN && x.start === e.start && x.line.i === e.line.i);
   // While it forms, a shape that can break either way is shown once, with its lower level attached.
-  const paired = new Set(forming.map(twin)), out: Found[] = forming.filter(e => !paired.has(e)).map(e => ({ ...e, stage: "forming", hit1: false, below: twin(e)?.level }));
+  const paired = new Set(forming.map(twin)), out: Found[] = forming.filter(e => !paired.has(e)).map(e => ({ ...e, stage: "forming", hit1: false, back: false, below: twin(e)?.level }));
   for (const e of events) {
     if (e.at < n - RECENT) continue;
     const f = follow(B, e);
-    if (!f.stopped && !f.hit2) out.push({ ...e, stage: "confirmed", hit1: f.hit1 });
+    if (!f.stopped && !f.hit2) out.push({ ...e, stage: "confirmed", hit1: f.hit1, back: e.side === "up" ? price < e.level : price > e.level });
   }
-  const score = (f: Found) => f.fit - (f.stage === "confirmed" ? (n - 1 - f.at) / 200 : 0);
+  // A breakout price has fallen back from, or one still far away, matters less than its neat shape suggests.
+  const score = (f: Found) => f.fit - (f.stage === "confirmed" ? (n - 1 - f.at) / 200 + (f.back ? 0.5 : 0) : 3 * Math.max(0, Math.abs(f.level / price - 1) - 0.05));
   out.sort((a, b) => score(b) - score(a));
   return out.filter((f, k) => out.findIndex(x => x.name === f.name && x.stage === f.stage) === k);
 }

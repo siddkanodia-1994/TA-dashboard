@@ -20,7 +20,7 @@ export default function Page() {
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const [tf, setTf] = useState<"daily" | "weekly">("daily"); const [view, setView] = useState<View>("waves"); const [degree, setDegree] = useState<"big" | "recent">("big");
   const [tab, setTab] = useState<Tab>("chart");
-  const [chosen, setChosen] = useState(""); const [chosenRsi, setChosenRsi] = useState("");
+  const [chosen, setChosen] = useState(""); const [chosenRsi, setChosenRsi] = useState(""); const [bands, setBands] = useState(true);
 
   useEffect(() => {
     if (q.trim().length < 2) { setHits([]); return; }
@@ -54,6 +54,7 @@ export default function Page() {
 
   const patterns = data?.views[tf].patterns ?? [], key = (p: { name: string; stage: string }) => `${p.name}|${p.stage}`;
   const pattern = patterns.find(p => key(p) === chosen) ?? patterns[0] ?? null;
+  const zones = data?.views[tf].zones ?? null, shaded = useMemo(() => (view === "patterns" && bands && zones ? zones.list : []), [view, bands, zones]);
   const study = data?.views[tf].rsi ?? null, divergence = study?.list.find(d => d.key === chosenRsi) ?? study?.list[0] ?? null;
   const count = data?.views[tf].waves[0] ?? null;
   const big = view === "waves" && degree === "big" ? data?.views[tf].big ?? null : null;
@@ -65,7 +66,7 @@ export default function Page() {
   ] : view === "patterns" && pattern ? [
     { price: pattern.level, label: pattern.side === "up" ? "breakout" : "breakdown", color: pattern.side === "up" ? "#137a43" : "#b3261e" }, { price: pattern.stop, label: "stop", color: "#8a5a00" },
     ...pattern.targets.map((t, k) => ({ price: t, label: `target ${k + 1} (${k === 0 && pattern.hit1 ? "reached" : pct(pattern.upside[k])})`, color: "#2456c7" })),
-  ] : view === "rsi" && divergence ? !divergence.live ? [] : [
+  ] : view === "patterns" ? [] : view === "rsi" && divergence ? !divergence.live ? [] : [
     { price: divergence.trigger, label: "RSI trigger", color: divergence.side === "up" ? "#137a43" : "#b3261e" }, { price: divergence.stop, label: "stop", color: "#8a5a00" },
     ...divergence.targets.map((t, k) => ({ price: t, label: `target ${k + 1} (${k === 0 && divergence.hit1 ? "reached" : pct(divergence.upside[k])})`, color: "#2456c7" })),
   ] : big ? [
@@ -119,13 +120,14 @@ export default function Page() {
           <div className="tabs">
             {(["daily", "weekly"] as const).map(v => <button key={v} aria-pressed={tf === v} onClick={() => setTf(v)}>{v === "daily" ? "Daily" : "Weekly"}</button>)}
             {VIEWS.map(([v, label]) => <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>{label}</button>)}
+            {view === "patterns" && <label className="control end"><input type="checkbox" checked={bands} onChange={e => setBands(e.target.checked)} />Shade support and resistance</label>}
           </div>
           {view === "demark" && <div className="plan">
             <div><b>{plan ? plan.heading : "No 9 or 13 is in play"}</b> <span className="mute">{plan ? plan.status : `${data.views[tf].noPlan} The general levels from the daily chart are drawn instead.`}</span></div>
             <div className="levels">{[...levels].sort((a, b) => b.price - a.price).map(l => <div key={l.label} style={{ borderLeft: `3px solid ${l.color}`, paddingLeft: 10 }}>{l.label[0].toUpperCase() + l.label.slice(1)}<b style={{ color: l.color }}>₹{f(l.price)}</b></div>)}</div>
           </div>}
-          <Chart data={data.charts[tf]} view={view} plan={plan} pattern={pattern} divergence={divergence} trendline={data.views[tf].rsi.trendline} waveBars={big ? big.bars : count?.bars ?? 0} big={big} levels={levels} />
-          <div className="mute">Grey 20, blue 50, purple 200 period average. Lower panel: RSI (14). {view === "demark" ? `Green under the bars: buy count, 1 to 9. Red above the bars: sell count. A filled circle is a completed 9. Blue: the countdown from 8 on, with its 13 in a circle and + where a 13 was put off.${plan ? " Levels belong to the signal named above the chart." : ""}` : view === "patterns" && pattern ? "Levels belong to the pattern drawn." : view === "rsi" && divergence ? `${divergence.live ? "Levels belong to the divergence drawn." : "This divergence has ended, so its levels are not drawn."}${study?.trendline.length ? " Dashed blue line: RSI trendline." : ""}` : big ? `Red: the move before. Blue: the main count. Dotted and dashed: smaller waves inside it.${big.ahead ? " Dashed green is a scenario, and its timing is not a forecast." : ""}` : view === "waves" && count ? `Levels belong to the ${data.views[tf].waves.length > 1 ? "preferred " : ""}count drawn.` : "Levels are from the daily chart."}</div>
+          <Chart data={data.charts[tf]} view={view} plan={plan} pattern={pattern} zones={shaded} divergence={divergence} trendline={data.views[tf].rsi.trendline} waveBars={big ? big.bars : count?.bars ?? 0} big={big} levels={levels} />
+          <div className="mute">Grey 20, blue 50, purple 200 period average. Lower panel: RSI (14). {view === "demark" ? `Green under the bars: buy count, 1 to 9. Red above the bars: sell count. A filled circle is a completed 9. Blue: the countdown from 8 on, with its 13 in a circle and + where a 13 was put off.${plan ? " Levels belong to the signal named above the chart." : ""}` : view === "patterns" ? `${pattern ? "Dashed levels belong to the pattern drawn." : ""}${shaded.length ? " Shaded bands: orange is resistance, teal is support, grey is a zone price is in now. A dot marks each turn, and ×3 means three turns." : ""}` : view === "rsi" && divergence ? `${divergence.live ? "Levels belong to the divergence drawn." : "This divergence has ended, so its levels are not drawn."}${study?.trendline.length ? " Dashed blue line: RSI trendline." : ""}` : big ? `Red: the move before. Blue: the main count. Dotted and dashed: smaller waves inside it.${big.ahead ? " Dashed green is a scenario, and its timing is not a forecast." : ""}` : view === "waves" && count ? `Levels belong to the ${data.views[tf].waves.length > 1 ? "preferred " : ""}count drawn.` : "Levels are from the daily chart."}</div>
         </section>
         <div className="two">
           <section className="card">
@@ -143,9 +145,9 @@ export default function Page() {
             {view === "demark" && <><h2>DeMark ({tf})</h2><Sections items={data.views[tf].demark} /></>}
             {view === "patterns" && <>
               <h2>Chart patterns ({tf})</h2>
-              {!pattern && <p>No pattern is forming, and no breakout from the last 60 {tf === "daily" ? "trading days" : "weeks"} is still open. The general levels are drawn instead.</p>}
-              {patterns.length > 1 && <div className="tabs">{patterns.map(p => <button key={key(p)} aria-pressed={p === pattern} onClick={() => setChosen(key(p))}>{p.name} <span className={p.side === "up" ? "up" : "dn"}>{p.stage}</span></button>)}</div>}
-              {pattern && <><h3>{pattern.name}, {pattern.side === "up" ? "bullish" : "bearish"} ({pattern.stage}{pattern.light ? " on light volume" : ""})</h3><Sections items={pattern.explain} /></>}
+              {!pattern && <p>No pattern is forming, and no breakout from the last 60 {tf === "daily" ? "trading days" : "weeks"} is still open.</p>}
+              {patterns.length > 1 && <div className="tabs">{patterns.map(p => <button key={key(p)} aria-pressed={p === pattern} onClick={() => setChosen(key(p))}>{p.name} <span className={p.back ? "mute" : p.side === "up" ? "up" : "dn"}>{p.back ? "slipped back" : p.stage}</span></button>)}</div>}
+              {pattern && <><h3>{pattern.name}, {pattern.side === "up" ? "bullish" : "bearish"} ({pattern.stage}{pattern.back ? ", but price has slipped back" : ""}{pattern.light ? " on light volume" : ""})</h3><Sections items={pattern.explain} /></>}
               <div className="mute">Patterns are found by fixed rules, so they can differ from what an analyst would draw.</div>
             </>}
             {view === "rsi" && study && <>
@@ -163,6 +165,23 @@ export default function Page() {
               <div className="mute">RSI uses 14 periods and closing prices. A divergence compares two swings, each standing out from 5 bars on both sides, with RSI at least 3 points apart. The latest bar can change until the market closes.</div>
             </>}
           </section>
+          {view === "patterns" && zones && <section className="card">
+            <h2>Support and resistance ({tf})</h2>
+            <table className="zones"><thead><tr><th>Zone</th><th>From price</th><th>Why it counts</th></tr></thead><tbody>
+              {zones.list.map(z => <tr key={z.lo}><td><b>{f(z.lo) === f(z.hi) ? `₹${f(z.lo)}` : `₹${f(z.lo)} to ${f(z.hi)}`}</b><div className={z.role === "support" ? "sup" : z.role === "resistance" ? "res" : "mute"}>{z.role === "at price" ? "price is here" : z.role}</div></td><td>{z.role === "at price" ? "–" : pct(z.away)}</td><td>{z.text[0].toUpperCase() + z.text.slice(1)}.</td></tr>)}
+            </tbody></table>
+            {zones.list.length === 0 && <p>No turning points were found in this price history.</p>}
+            <Sections items={zones.sections.slice(0, 1)} />
+            <h2>Price action ({tf})</h2>
+            <Sections items={zones.action} />
+            <h3>At the zones, last 20 {tf === "daily" ? "trading days" : "weeks"}</h3>
+            {zones.events.length === 0 ? <p>Price has not tested or broken a zone.</p> :
+              <table><thead><tr><th>What happened</th><th>Date</th><th>Followed through</th></tr></thead><tbody>
+                {zones.events.map(e => <tr key={e.name + e.date + e.text}><td><b className={e.side === "up" ? "up" : "dn"}>{e.name}</b><div>{e.text}</div></td><td style={{ whiteSpace: "nowrap" }}>{day(e.date)}</td><td>{e.record}</td></tr>)}
+              </tbody></table>}
+            <Sections items={zones.sections.slice(1)} />
+            <div className="mute">A zone is a price band where swings of at least {tf === "daily" ? 6 : 10}% turned two or more times in the last {tf === "daily" ? "500 trading days" : "260 weeks"}. &ldquo;Followed through&rdquo; is how often price then went two normal {tf === "daily" ? "days'" : "weeks'"} ranges the expected way before going that far the other way. Only finished {tf === "daily" ? "days" : "weeks"} count.</div>
+          </section>}
         </div>
         <Glance panel={data.panel} onOpen={() => open("indicators")} />
         <section className="card">

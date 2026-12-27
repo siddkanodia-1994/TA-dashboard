@@ -1,0 +1,65 @@
+import type { Bar } from "./engine/indicators";
+import { atrSeries } from "./engine/indicators";
+import { pivots } from "./engine/elliott";
+import { zones, zoneEvents, structure, flipped, DAILY_ZONES, WEEKLY_ZONES, EventName, Zone } from "./engine/zones";
+import { rupees as f, day, span, signed, Frame, Section, FOLLOWED } from "./explain";
+import record from "./record.json";
+// Turns the zone engine's findings into the "Support and resistance" and "Price action" text and the bands on the chart.
+type HoldRecord = { n: number; reached: number; held: number; random: number };
+type EventRecord = { n: number; right: number; random: number };
+const REC = record.zones as unknown as Record<Frame, { hold: Record<"support" | "resistance", HoldRecord>; events: Record<string, EventRecord | undefined> }>;
+const SHOWN = 3, RECENT = 20, EVENTS = 5;
+export type ZoneView = { lo: number; hi: number; role: "support" | "resistance" | "at price"; touches: { time: string; value: number }[]; text: string; away: number };
+const WHAT: Record<EventName, (z: string) => string> = {
+  "Broke above resistance": z => `closed above resistance at ${z}`, "Broke below support": z => `closed below support at ${z}`,
+  "Bounced off support": z => `dipped into support at ${z} and closed back above it`, "Turned back at resistance": z => `reached resistance at ${z} and closed back below it`,
+  "Failed breakout": z => `fell back through ${z} within five bars of breaking above it (a bull trap)`, "Failed breakdown": z => `climbed back through ${z} within five bars of breaking below it (a bear trap)`,
+  "Breakout retest held": z => `came back to ${z}, the old resistance, and held above it`, "Breakdown retest held": z => `came back to ${z}, the old support, and stayed below it`,
+};
+export const band = (z: { lo: number; hi: number }) => { const a = f(z.lo), b = f(z.hi); return a === b ? a : `${a} to ${b.slice(1)}`; };
+/** Better or worse than chance, in words. Gaps under 4 points, or two standard errors, count as noise. */
+function verdict(got: number, random: number, n: number) {
+  const noise = Math.max(4, 200 * Math.sqrt((got / 100) * (1 - got / 100) / Math.max(1, n))), gap = got - random;
+  return gap > noise ? "somewhat better than" : gap < -noise ? "worse than" : "about the same as";
+}
+export function zoneStudy(B: Bar[], tf: Frame, done = B.length) {
+  const scale = tf === "daily" ? DAILY_ZONES : WEEKLY_ZONES, F = B.slice(0, done), n = B.length, price = B[n - 1].c, s = span(tf), rec = REC[tf];
+  // Zones and events use finished bars only. Where price stands among them uses the latest price.
+  const all = zones(F, scale), many = all.filter(z => z.touches.length > 1), window = B.slice(-scale.window), top = Math.max(...window.map(b => b.h)), low = Math.min(...window.map(b => b.l));
+  const on = (i: number) => `${tf === "daily" ? "" : "week of "}${day(B[i].d)}`, atr = atrSeries(F)[done - 1], length = tf === "daily" ? `${window.length} trading days` : `${window.length} weeks`;
+  const above = (a: Zone[]) => a.filter(z => z.lo > price), below = (a: Zone[]) => a.filter(z => z.hi < price).reverse();
+  // Where no zone is left on a side, the nearest single swing is the only reference there is.
+  const pickSide = (side: (a: Zone[]) => Zone[]) => { const z = side(many).slice(0, SHOWN); return z.length ? z : side(all).slice(0, 1); };
+  const view = (z: Zone): ZoneView => {
+    const role = z.lo > price ? "resistance" : z.hi < price ? "support" : "at price", away = role === "at price" ? 0 : ((role === "support" ? z.hi : z.lo) / price - 1) * 100, last = z.touches[z.touches.length - 1], k = z.touches.length;
+    return { lo: z.lo, hi: z.hi, role, away, touches: z.touches.map(t => ({ time: B[t.i].d, value: t.p })),
+      text: `${k === 1 ? `one swing ${last.t === "H" ? "high" : "low"}, so weaker evidence,` : `turned ${k} times,`} ${k === 1 ? "on" : "last on"} ${on(last.i)}${flipped(z) ? "; has been both support and resistance" : ""}` };
+  };
+  const up = pickSide(above), down = pickSide(below), inside = many.filter(z => z.lo <= price && z.hi >= price);
+  const list = [...up.slice().reverse(), ...inside, ...down].map(view), r = up[0], d = down[0], sections: Section[] = [];
+  const room = r ? r.lo - price : null, risk = d ? price - d.lo : null;
+  const at = inside.length ? `Price is inside a zone at ${band(inside[0])}, so it is being tested now. A close above ${f(inside[0].hi)} or below ${f(inside[0].lo)} shows which side won. ` : "";
+  sections.push({ title: "Where price is", text: at + (r && d ? `The next resistance starts ${signed((r.lo / price - 1) * 100)} away and the next support ${signed((d.hi / price - 1) * 100)} away. Rising to resistance would gain ${f(room!)}, and falling to the far side of support would lose ${f(risk!)}, a ratio of ${(room! / risk!).toFixed(1)} to 1.`
+    : r ? `There is no support below in the last ${length}. The low of that period is ${f(low)}.` : d ? `There is no resistance above in the last ${length}. The high of that period is ${f(top)}.` : `No other turning point was found in the last ${length}.`) + ` A normal ${s}'s range is ${f(atr)}, so a level closer than that can be touched by chance.` });
+
+  const P = pivots(F, scale.swing), st = structure(P, B[done - 1].c), pair = (a: { p: number }[]) => `${f(a[0].p)} then ${f(a[1].p)}`;
+  const action: Section[] = [];
+  const trend = !st ? "Too few swings" : st.state === "mixed" ? "No clear order" : st.broken ? `${st.state === "up" ? "Uptrend" : "Downtrend"} order broken` : st.state === "up" ? "Higher highs and higher lows" : "Lower highs and lower lows";
+  if (st) {
+    const size = `Swings of at least ${(scale.swing * 100).toFixed(0)}% are counted.`, e = st.turn && rec.events[`${st.state === "up" ? "Higher" : "Lower"} highs and lows${st.broken ? ", broken" : ""}`];
+    action.push({ title: `Swing order: ${trend.toLowerCase()}`, text: `The last two highs were ${pair(st.highs)}, and the last two lows were ${pair(st.lows)}. ${st.state === "mixed" ? `They point different ways, so price is ranging or changing direction. A close above ${f(st.highs[1].p)} or below ${f(st.lows[1].p)} would give the next clue.`
+      : st.broken ? `Price has since closed ${st.state === "up" ? "below the last swing low" : "above the last swing high"} at ${f(st.turn!.p)}, which is the first sign that the ${st.state === "up" ? "rise" : "decline"} has ended.` : `The order holds until a close ${st.state === "up" ? "below the last swing low" : "above the last swing high"} at ${f(st.turn!.p)} (${signed((st.turn!.p / price - 1) * 100)}).`} ${size}${e ? ` In past cases, price moved the way this suggests first ${e.right}% of the time, against ${e.random}% from random ${s}s.` : ""}` });
+  }
+  const events = zoneEvents(F, scale, done - 150).filter(e => e.i >= done - RECENT).slice(-EVENTS).reverse().map(e => {
+    const x = rec.events[e.name];
+    return { name: e.name, side: e.side, date: B[e.i].d, text: `Price ${WHAT[e.name](band(e.zone))}.`, record: x ? `${x.right}% (random ${s}s ${x.random}%)` : "Not tested" };
+  });
+  const h = rec.hold, line = (k: "support" | "resistance") => `${k === "support" ? "Support" : "Resistance"} held in ${h[k].held}% of ${h[k].n.toLocaleString("en-IN")} settled cases, against ${h[k].random}% for levels placed at random the same distance away (${verdict(h[k].held, h[k].random, h[k].n)} chance).`;
+  sections.push({ title: "Past record", text: `A zone held if price reached it and then moved two normal ${s}s' ranges away before closing beyond it, within ${FOLLOWED[tf]}. ${line("support")} ${line("resistance")} More touches did not make a zone more reliable once distance was allowed for. Use the zones to plan entries, stops and targets, not as a reason to expect a turn.` });
+  return { list, sections, action, events, trend, side: st && !st.broken ? st.state : "mixed" };
+}
+/** Zones between a pattern's breakout level and its second target, nearest first. */
+export function inTheWay(list: ZoneView[], side: "up" | "down", level: number, target: number): ZoneView[] {
+  const up = side === "up", near = (z: ZoneView) => (up ? z.lo : z.hi);
+  return list.filter(z => z.touches.length > 1 && (up ? near(z) > level * 1.005 && near(z) < target : near(z) < level * 0.995 && near(z) > target)).sort((a, b) => Math.abs(near(a) - level) - Math.abs(near(b) - level));
+}
