@@ -1,7 +1,8 @@
 import type { Bar } from "./engine/indicators";
 import { sma } from "./engine/indicators";
 import type { DeMark } from "./engine/demark";
-import type { Count } from "./engine/elliott";
+import { type Count, DAILY_FINE, WEEKLY_FINE } from "./engine/elliott";
+import type { Big, Legs } from "./engine/bigpicture";
 import type { Found } from "./engine/shapes";
 import record from "./record.json";
 // Plain-language explanations. Every number is computed; nothing here is written by a model.
@@ -76,24 +77,71 @@ export function explainDemark(d: DeMark, B: Bar[], tf: Frame): Section[] {
   out.push({ title: "Past record", text: `${tf === "weekly" ? WEEKLY_UNTESTED + " " : ""}${buyText("DeMark buy 9", "Buy 9")} ${buyText("DeMark buy 13", "Buy 13")} ${w ? `Sell 9: after ${w.n.toLocaleString("en-IN")} cases the stock did ${signed(w.excess60)} against the average stock over 60 days, so it has ${w.excess60 < -0.5 ? "" : "not "}been a useful warning.` : ""} Sell 13: not tested. Use the counts as context, not as a reason to trade alone.` });
   return out;
 }
-export type CountView = { heading: string; sections: Section[] };
+export type CountView = { heading: string; bias: "up" | "down"; trigger: number; invalidation: number; targets: number[]; /** Bars from the start of the count to today. */ bars: number; sections: Section[] };
+type WaveRecord = { n: number; decided: number; reached: number; chance: number };
+/** How often this kind of count was confirmed before it was cancelled, against the odds from the same distances. */
+function waveRecord(c: Count, tf: Frame, done: boolean): string {
+  if (done) return "The confirmation level has already been passed, so there is nothing left to measure for it.";
+  const r = (record.waves[tf] as Record<string, WaveRecord | undefined>)[`${c.stage}|${c.bias}`];
+  return recordText(r, c.bias, "the confirmation level", "the cancel level");
+}
+function recordText(r: WaveRecord | undefined, side: "up" | "down", good: string, bad: string): string {
+  if (!r || r.decided < 100) return "Too few past cases to judge.";
+  const noise = Math.max(5, 200 * Math.sqrt((r.reached / 100) * (1 - r.reached / 100) / r.decided)), gap = r.reached - r.chance;
+  return `In ${r.decided.toLocaleString("en-IN")} past cases that were settled, price reached ${good} before ${bad} ${r.reached}% of the time. Chance alone would give about ${r.chance}%, so this reading has done ${gap > noise ? `somewhat better than chance${side === "up" ? ", helped by a rising market and by testing only today's index members" : ""}` : gap < -noise ? "worse than chance" : "about the same as chance"}.`;
+}
 export function explainWaves(counts: Count[], B: Bar[], tf: Frame): CountView[] {
   const price = B[B.length - 1].c;
   return counts.map((c, k) => {
     const up = c.bias === "up", to = up ? "above" : "below", done = up ? price > c.trigger : price < c.trigger, end = c.points[c.points.length - 1].i;
     const best = B.slice(end).reduce((x, b) => (up ? Math.max(x, b.h) : Math.min(x, b.l)), price);
     const target = (x: number) => `${f(x)} (${(up ? best >= x : best <= x) ? "already reached" : signed((x / price - 1) * 100)})`;
-    const wave3 = c.title.startsWith("Waves 1-2") && up;
+    const wave3 = up && (c.stage === "wave 3 possible" || c.stage === "wave 3 started");
+    const met = c.checks.filter(x => x.ok), weak = c.checks.length > 0 && met.length * 2 < c.checks.length;
+    // After a very large fall, measured targets can land near or below zero. Those say nothing useful.
+    const usable = c.targets.filter(x => x >= price * 0.4);
+    const name = (label: string) => label === "0" ? "Start" : label.endsWith("?") ? `Wave ${label.slice(0, -1)} so far` : `Wave ${label}`;
     return {
-      heading: `${k === 0 ? "Preferred" : "Alternative"}: ${c.title}`,
+      heading: `${counts.length === 1 ? "Only count that fits" : k === 0 ? "Preferred" : "Alternative"}${weak ? " (weak fit)" : ""}: ${c.title}`,
+      bias: c.bias, trigger: c.trigger, invalidation: c.invalidation, targets: usable, bars: B.length - c.points[0].i,
       sections: [
-        { title: "How it is counted", text: c.points.map(p => `${p.label === "0" ? "Start" : `Wave ${p.label}`} ${f(p.p)} (${day(B[p.i].d)})`).join(", ") + "." },
+        { title: "How it is counted", text: c.points.map(p => `${name(p.label)} ${f(p.p)} (${day(B[p.i].d)})`).join(", ") + `. Swings of at least ${(c.swing * 100).toFixed(0)}% are counted${k === 0 && c.swing === (tf === "daily" ? DAILY_FINE : WEEKLY_FINE) ? ", because larger ones gave no count" : ""}.` },
         { title: "What it means", text: `This count points ${up ? "up" : "down"} from here. ${c.note}` },
         { title: "What confirms it", text: done ? `Price is already ${to} the confirmation level of ${f(c.trigger)}.` : `A close ${to} ${f(c.trigger)} (${signed((c.trigger / price - 1) * 100)}).` },
-        { title: "Targets", text: `${target(c.targets[0])}, then ${target(c.targets[1])}.` },
+        { title: "Targets", text: usable.length ? `${usable.map(target).join(", then ")}.` : "None shown. The earlier wave is so large that a measured target would be more than 60% below the price." },
         { title: "What cancels it", text: `A move ${up ? "below" : "above"} ${f(c.invalidation)} (${signed((c.invalidation / price - 1) * 100)}).` },
-        { title: "Past record", text: wave3 ? `${tf === "weekly" ? WEEKLY_UNTESTED + " " : ""}${buyText("Elliott wave 3 entry", "Buying the break above wave 1")}` : "Not tested. Only the wave 3 entry has a measured record." },
+        ...(c.checks.length ? [{ title: `Guidelines: ${met.length} of ${c.checks.length} met`, text: [...met, ...c.checks.filter(x => !x.ok)].map(x => x.text).join(" ") }] : []),
+        { title: "Past record", text: `${waveRecord(c, tf, done)}${wave3 ? ` ${tf === "weekly" ? "Daily charts only: " : ""}${buyText("Elliott wave 3 entry", tf === "weekly" ? "buying the break above wave 1" : "Buying the break above wave 1")}` : ""}` },
       ],
     };
   });
+}
+
+export type BigView = { heading: string; sections: Section[] };
+/** The largest count on the chart, in words. */
+export function explainBig(b: Big, B: Bar[], tf: Frame): BigView {
+  const up = b.dir === "up", price = B[B.length - 1].c, past = up ? "above" : "below", under = up ? "below" : "above", move = up ? "rise" : "fall", before = up ? "fall" : "rise";
+  const pt = (p: { i: number; p: number }) => `${f(p.p)} (${day(B[p.i].d)})`, away = (x: number) => signed((x / price - 1) * 100), list = (l: Legs) => l.points.map(p => `${p.label} ${f(p.p)}`).join(", ");
+  const usable = b.targets.filter(x => x >= price * 0.4), out: Section[] = [], heading = {
+    turning: `The ${before} has not clearly ended`, "wave 1": `Wave (1) ${b.dir} may still be running`, "wave 2": `Wave (1) ${b.dir} done; wave (2) still forming`,
+    "wave 3 possible": `Waves (1) and (2) ${b.dir} look done; wave (3) needs confirmation`, "wave 3": `Wave (3) ${b.dir} may be under way`, deep: `The ${move} has mostly been given back`,
+  }[b.stage];
+  out.push({ title: "The move before", text: `Price went from ${pt(b.start)} to ${pt(b.origin)}, a ${before} of ${Math.abs(b.priorPct * 100).toFixed(0)}%. ${b.prior.kind === "three" ? `It splits into three waves (${list(b.prior)}), the usual shape of a correction.` : b.prior.kind === "five" ? `It splits into five waves (${list(b.prior)}), the shape of a full trend move. The ${move} since then could therefore be only a correction.` : "It does not split into a clear three or five waves."}` });
+  if (!b.one) {
+    out.push({ title: "Where it is now", text: `No clear wave (1) ${b.dir} stands out yet, so there is no larger count to follow.` });
+    out.push({ title: "Level to watch", text: `A move ${under} ${f(b.origin.p)} (${away(b.origin.p)}) would extend the earlier ${before}.` });
+    return { heading, sections: out };
+  }
+  const gave = `gave back ${(b.back * 100).toFixed(0)}% of wave (1)`;
+  out.push({ title: "Where it is now", text: `Wave (1) ran from ${pt(b.origin)} to ${pt(b.one)}. ${!b.two ? "There has been no real pullback yet." : `Wave (2) ${b.stage === "wave 2" || b.stage === "deep" ? "has so far reached" : "ended at"} ${pt(b.two)} and ${gave}${b.stage === "deep" ? ". That is more than the usual 38% to 79%, so this count is weak" : b.back < 0.382 ? ", less than the usual 38% to 79%" : " (usual: 38% to 79%)"}.`}${b.three ? ` Price has since passed wave (1) and reached ${pt(b.three)}.` : ""}` });
+  out.push({ title: "Inside wave (1)", text: b.insideOne.kind === "five" ? `It splits into five smaller waves that pass the rules (${list(b.insideOne)}), which supports the count.`
+    : b.insideOne.kind === "three" ? `It splits into only three smaller waves (${list(b.insideOne)}), not a valid five. The ${move} could therefore be a three-part correction, which makes wave (3) less certain.` : "Its smaller swings do not form a valid five waves, which makes wave (3) less certain." });
+  if (b.two) out.push({ title: "Inside wave (2)", text: b.insideTwo.kind === "three" ? `It splits into three smaller waves (${list(b.insideTwo)}), the usual shape of a wave (2).` : b.insideTwo.kind === "five" ? `It splits into five smaller waves (${list(b.insideTwo)}). A correction rarely stops after five, so it may go further.` : "Its smaller swings do not split clearly." });
+  const levels = [b.first != null && `First confirmation: a close ${past} ${f(b.first)} (${away(b.first)}).`, b.confirm != null && (b.stage === "wave 3" ? `Wave (1) end, already passed: ${f(b.confirm)} (${away(b.confirm)}).` : `Full confirmation: a close ${past} the wave (1) end at ${f(b.confirm)} (${away(b.confirm)}).`),
+    b.warning != null && b.stage !== "wave 3" && `Warning: a move ${under} ${f(b.warning)} (${away(b.warning)}), the last swing inside wave (1).`, `Count fails: a move ${under} ${f(b.invalid)} (${away(b.invalid)}).`];
+  out.push({ title: "Levels to watch", text: levels.filter(Boolean).join(" ") });
+  if (b.targets.length) out.push({ title: b.stage === "wave 3" ? "Targets for wave (3)" : "Targets if confirmed", text: usable.length ? `${usable.map((t, k) => `${f(t)} (${(up ? b.best >= t : b.best <= t) ? "already reached" : away(t)}) if wave (3) is ${k ? "1.618 times" : "as long as"} wave (1)`).join(", and ")}.` : "None shown. Wave (1) is so large that a measured target would be more than 60% below the price." });
+  const r = (record.waves.big[tf] as Record<string, WaveRecord | undefined>)[`${b.stage}|${b.dir}`];
+  if (b.stage !== "wave 1" && b.stage !== "wave 3") out.push({ title: "Past record", text: recordText(r, b.dir, "full confirmation", "the level where the count fails") });
+  return { heading, sections: out };
 }
