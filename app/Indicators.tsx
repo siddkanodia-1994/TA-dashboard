@@ -30,17 +30,32 @@ function Meaning({ row: { daily, weekly } }: { row: Row }) {
   if (daily.note === weekly.note) return <>{daily.tag !== "No data" && <span className="mute">Both: </span>}{cap(daily.note)}</>;
   return <><div><span className="mute">Daily:</span> {cap(daily.note)}</div><div><span className="mute">Weekly:</span> {cap(weekly.note)}</div></>;
 }
+/** Daily against weekly for trend, momentum and money flow. Also shown on the Chart tab. */
+function Compare({ panel }: { panel: Panel }) {
+  return (
+    <div className="compare">
+      {panel.compare.map(c => <div key={c.name}>
+        <div className="line"><b>{c.name}</b><span className={c.verdict === "Conflict" ? "verdict clash" : "verdict"}>{c.verdict}</span></div>
+        <div className="line"><span className="mute">Daily</span><span className={`tag ${TONE[c.daily]}`}>{c.daily}</span><span className="mute">Weekly</span><span className={`tag ${TONE[c.weekly]}`}>{c.weekly}</span></div>
+        <div className="mute small">From {c.basis}</div>
+      </div>)}
+    </div>
+  );
+}
+/** The short version for the Chart tab. */
+export function Glance({ panel, onOpen }: { panel: Panel; onOpen: () => void }) {
+  return (
+    <section className="card">
+      <div className="line" style={{ marginBottom: 10 }}><h2 style={{ margin: 0 }}>Indicators at a glance</h2><button type="button" className="more" onClick={onOpen}>See all indicators</button></div>
+      <Compare panel={panel} />
+    </section>
+  );
+}
 export default function Indicators({ panel }: { panel: Panel }) {
   return (
     <section className="card">
       <h2>Indicators</h2>
-      <div className="compare">
-        {panel.compare.map(c => <div key={c.name}>
-          <div className="line"><b>{c.name}</b><span className={c.verdict === "Conflict" ? "verdict clash" : "verdict"}>{c.verdict}</span></div>
-          <div className="line"><span className="mute">Daily</span><span className={`tag ${TONE[c.daily]}`}>{c.daily}</span><span className="mute">Weekly</span><span className={`tag ${TONE[c.weekly]}`}>{c.weekly}</span></div>
-          <div className="mute small">From {c.basis}</div>
-        </div>)}
-      </div>
+      <Compare panel={panel} />
       {panel.standouts.length > 0 && <><h3>What stands out</h3><ul className="standouts">{panel.standouts.map(s => <li key={s}>{s}</li>)}</ul></>}
       <table className="indicators">
         <thead><tr><th>Indicator</th><th>Daily</th><th>Weekly</th><th>What it means</th></tr></thead>

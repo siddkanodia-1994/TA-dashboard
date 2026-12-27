@@ -12,7 +12,11 @@
 - lib/record.json: universe backtest (477 current Nifty 500 names, survivorship biased). The TypeScript signals matched the Python backtest on 12 stocks (1,713 signals, no mismatch).
 - Keep the no-look-ahead test passing. If a signal rule changes, rerun the backtest before showing its record.
 
+## Page tabs
+- app/tabs.ts lists the page tabs (Chart, Indicators). app/page.tsx shows the search box and tab bar on every tab, and keeps `?s=` and `?tab=` in the address. To add a tab, add it to `TABS` and render it in page.tsx.
+
 ## Indicators section
+- It has its own tab. The Chart tab shows only the daily and weekly summary (`Glance`).
 - lib/panel.ts builds every reading, tag, meaning and rank; app/Indicators.tsx only draws them. No combined buy or sell score, by the owner's choice of scope.
 - Ranks compare a reading with the stock's own past (500 days, 260 weeks). Volume uses the last finished day or week. The readings have not been backtested.
 - Nifty closes come from `nifty()` in lib/data.ts; if that fails, only the "Strength vs Nifty 50" row is empty.

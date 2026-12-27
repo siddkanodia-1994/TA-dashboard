@@ -1,7 +1,8 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Chart, { View } from "./Chart";
-import Indicators from "./Indicators";
+import Indicators, { Glance } from "./Indicators";
+import { TABS, Tab, toTab } from "./tabs";
 import record from "@/lib/record.json";
 import type { Analysis } from "@/lib/analyze";
 import { day, type Section } from "@/lib/explain";
@@ -17,6 +18,7 @@ export default function Page() {
   const [symbol, setSymbol] = useState(""); const [data, setData] = useState<Analysis | null>(null);
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const [tf, setTf] = useState<"daily" | "weekly">("daily"); const [view, setView] = useState<View>("waves");
+  const [tab, setTab] = useState<Tab>("chart");
   const [chosen, setChosen] = useState(""); const [chosenRsi, setChosenRsi] = useState("");
 
   useEffect(() => {
@@ -36,9 +38,18 @@ export default function Page() {
     } catch (e) { setErr(e instanceof Error ? e.message : "Could not load"); }
     setBusy(false);
   }, []);
-  const pick = (s: string) => { setSymbol(s); setChosen(""); setChosenRsi(""); setQ(""); setHits([]); history.replaceState(null, "", `?s=${s}`); load(s); };
-  useEffect(() => { const s = new URLSearchParams(location.search).get("s"); if (s) { setSymbol(s); load(s); } }, [load]);
+  const pick = (s: string) => { setSymbol(s); setChosen(""); setChosenRsi(""); setQ(""); setHits([]); load(s); };
+  const open = (t: Tab) => { setTab(t); window.scrollTo(0, 0); };
+  useEffect(() => { const u = new URLSearchParams(location.search), s = u.get("s"); setTab(toTab(u.get("tab"))); if (s) { setSymbol(s); load(s); } }, [load]);
   useEffect(() => { if (!symbol) return; const t = setInterval(() => load(symbol, true), 15 * 60 * 1000); return () => clearInterval(t); }, [symbol, load]);
+
+  // Keeps the address in step with the stock and tab. The first run is skipped, because the address has not been read yet.
+  const started = useRef(false);
+  useEffect(() => {
+    if (!started.current) { started.current = true; return; }
+    const u = new URLSearchParams(); if (symbol) u.set("s", symbol); if (tab !== "chart") u.set("tab", tab);
+    history.replaceState(null, "", u.size ? `?${u}` : location.pathname);
+  }, [symbol, tab]);
 
   const patterns = data?.views[tf].patterns ?? [], key = (p: { name: string; stage: string }) => `${p.name}|${p.stage}`;
   const pattern = patterns.find(p => key(p) === chosen) ?? patterns[0] ?? null;
@@ -63,6 +74,10 @@ export default function Page() {
         <input aria-label="Search stock" placeholder="Type a company name or NSE/BSE symbol" value={q} onChange={e => setQ(e.target.value)} />
         {hits.length > 0 && <ul>{hits.map(h => <li key={h.symbol}><button type="button" onClick={() => pick(h.symbol)}><span>{h.name}</span><span className="mute">{h.symbol}</span></button></li>)}</ul>}
       </form>
+      <nav className="pagetabs" aria-label="Sections">
+        {TABS.map(([id, label]) => <button key={id} type="button" aria-current={tab === id ? "page" : undefined} onClick={() => open(id)}>{label}</button>)}
+      </nav>
+      {!symbol && <div className="card">Search for a stock above to see its {tab === "indicators" ? "indicators" : "chart, levels and signals"}.</div>}
       {busy && <div className="card">Loading {symbol}…</div>}
       {err && <div className="card dn">{err}</div>}
       {data && x && <>
@@ -76,9 +91,11 @@ export default function Page() {
             <div>Targets if confirmed<b>₹{f(data.targets[0])} / {f(data.targets[1])}</b></div>
             <div>Reward : risk now<b>{data.rr.toFixed(1)}</b></div>
           </div>
-          {data.outlook.map(t => <p key={t} style={{ marginBottom: 0 }}>{t}</p>)}
+          {tab === "chart" && data.outlook.map(t => <p key={t} style={{ marginBottom: 0 }}>{t}</p>)}
           {data.warnings.map(t => <p key={t} className="warn">{t}</p>)}
         </section>
+        {tab === "indicators" && <Indicators panel={data.panel} />}
+        {tab === "chart" && <>
         <section className="card">
           <div className="tabs">
             {(["daily", "weekly"] as const).map(v => <button key={v} aria-pressed={tf === v} onClick={() => setTf(v)}>{v === "daily" ? "Daily" : "Weekly"}</button>)}
@@ -119,7 +136,7 @@ export default function Page() {
             </>}
           </section>
         </div>
-        <Indicators panel={data.panel} />
+        <Glance panel={data.panel} onOpen={() => open("indicators")} />
         <section className="card">
           <h2>Patterns and signals, last 15 trading days</h2>
           {data.forming.map(p => <p key={p.name}><b>{p.name} forming</b> at ₹{f(p.level)}. <span className="mute">{p.note}</span></p>)}
@@ -138,6 +155,7 @@ export default function Page() {
             </tbody></table>}
           <div className="mute">Buy at next open, stop at the signal low, target twice the risk, exit after 60 days, 0.3% cost. A random entry across all stocks averaged {pct(record.buy["Random day (benchmark)"].avg)}. Past results do not predict future ones.</div>
         </section>
+        </>}
       </>}
     </main>
   );
