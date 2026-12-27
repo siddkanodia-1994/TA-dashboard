@@ -8,14 +8,15 @@ import record from "./record.json";
 export type Section = { title: string; text: string };
 export type Frame = "daily" | "weekly";
 export const rupees = (x: number) => "₹" + x.toLocaleString("en-IN", { minimumFractionDigits: x < 100 ? 2 : 0, maximumFractionDigits: x < 100 ? 2 : 0 });
-const f = rupees, signed = (x: number, d = 1) => `${x > 0 ? "+" : ""}${x.toFixed(d)}%`;
-const day = (d: string) => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-const span = (tf: Frame) => (tf === "daily" ? "day" : "week");
+const f = rupees;
+export const signed = (x: number, d = 1) => `${x > 0 ? "+" : ""}${x.toFixed(d)}%`;
+export const day = (d: string) => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+export const span = (tf: Frame) => (tf === "daily" ? "day" : "week");
 const buyRecord = record.buy as Record<string, { n: number; win: number; avg: number } | undefined>;
 const warnRecord = record.warn as Record<string, { n: number; excess60: number } | undefined>;
 type PatternRecord = { n: number; hit1: number; hit2: number; randomHit1: number; randomHit2: number };
 const patternRecord = record.patterns.records as Record<string, PatternRecord | undefined>;
-const WEEKLY_UNTESTED = "Not tested on weekly charts. The records below come from daily charts only.";
+export const WEEKLY_UNTESTED = "Not tested on weekly charts. The records below come from daily charts only.";
 
 const MEANING: Record<string, string> = {
   "Ascending triangle": "Sellers keep appearing at one price while buyers pay more on every dip. If the sellers run out, price can move up quickly.",

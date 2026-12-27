@@ -15,10 +15,14 @@
 - lib/engine/shapes.ts: eleven chart patterns with outline, stop and targets (62% and 100% of the measured move). lib/explain.ts: text for the panel that follows the chart toggle.
 - lib/record.json "patterns" is written by research/patterns.ts, which runs the dashboard's own code on 492 stocks. Rerun it when a rule in shapes.ts or patterns.ts changes. Finding: targets were reached about as often as from random days, so always show the record beside the targets.
 
+## RSI study
+- lib/engine/rsi.ts: regular and hidden divergences (closing prices, swings held 5 bars, RSI at least 3 points apart, trigger, stop, targets at 1 and 2 times risk), failure swings, 50-line crosses, spells, range and RSI trendlines. lib/rsi-study.ts: text and drawing data for the RSI view. RSI is fixed at 14 periods. The Indicators "RSI divergence" row uses the same rules.
+- lib/record.json "rsi" is written by research/rsi.ts (492 stocks, daily only). Rerun it when a rule in rsi.ts changes. Finding: no clear edge except a small one for hidden bearish divergence, so keep the record beside the levels.
+
 ## State (27 Dec 2026)
 - Version 1 is deployed on Vercel (project `ta-dashboard`); pushes to `main` deploy to production.
 - Prices come from Yahoo. BSE listings with under 250 days fall back to the NSE listing of the same company.
-- `npm test` (8 tests) and `npm run build` pass. No database or environment variables are required yet.
+- `npm test` (16 tests) and `npm run build` pass. No database or environment variables are required yet.
 - The owner wants colleagues-only access. First confirm that `APP_PASSWORD` is set in Vercel and that this repository is private.
 
 ## Next

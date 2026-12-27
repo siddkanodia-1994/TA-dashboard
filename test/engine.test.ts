@@ -5,6 +5,7 @@ import { pivots, elliott } from "../lib/engine/elliott";
 import { demark } from "../lib/engine/demark";
 import { adjust } from "../lib/data";
 import { scan, follow, chartPatterns, DAILY, WEEKLY } from "../lib/engine/shapes";
+import { divergences, rsiEvents } from "../lib/engine/rsi";
 import { allSignals, analyze, simulate } from "../lib/analyze";
 
 const randomWalk = (seed: number) => {
@@ -94,4 +95,43 @@ test("double bottom is forming, then confirmed on volume, then dropped once stop
 test("a bar that touches both stop and target counts as stopped", () => {
   const bar = { d: "x", o: 100, h: 120, l: 80, c: 100, v: 1 };
   assert.deepEqual(follow([bar, bar], { at: 0, side: "up", stop: 90, targets: [105, 110] }), { hit1: false, hit2: false, stopped: true });
+});
+const confirmed = (B: Bar[]) => divergences(B).filter(d => d.seen != null).map(d => `${d.kind}|${d.a.i}|${d.b.i}|${d.seen}|${d.trigger}|${d.stop}`);
+test("no look-ahead: confirmed divergences and RSI events do not change when later bars arrive", () => {
+  let seen = 0;
+  for (const w of walks) {
+    const full = divergences(w).filter(d => d.seen != null), events = rsiEvents(rsi(w.map(b => b.c))); seen += full.length;
+    for (let cut = 300; cut <= 1500; cut += 37) {
+      const part = w.slice(0, cut), was = divergences(part);
+      assert.deepEqual(confirmed(part), full.filter(d => d.seen! < cut).map(d => `${d.kind}|${d.a.i}|${d.b.i}|${d.seen}|${d.trigger}|${d.stop}`));
+      assert.deepEqual(was.filter(d => d.triggered != null).map(d => `${d.b.i}|${d.triggered}`), full.filter(d => d.triggered != null && d.triggered < cut).map(d => `${d.b.i}|${d.triggered}`));
+      assert.deepEqual(rsiEvents(rsi(part.map(b => b.c))), events.filter(e => e.i < cut));
+    }
+  }
+  assert.ok(seen >= 40, `only ${seen} divergences to compare`);
+});
+test("each divergence type compares price and RSI the right way, with levels on the right side", () => {
+  const kinds = new Set<string>();
+  for (const d of walks.flatMap(w => divergences(w))) {
+    kinds.add(d.kind);
+    const dc = Math.sign(d.b.c - d.a.c), dr = d.b.r - d.a.r, s = d.side === "up" ? 1 : -1;
+    assert.deepEqual([dc, Math.sign(dr)], { "Regular bullish": [-1, 1], "Hidden bullish": [1, -1], "Regular bearish": [1, -1], "Hidden bearish": [-1, 1] }[d.kind]);
+    assert.ok(Math.abs(dr) >= 3 && (d.trigger - d.stop) * s > 0);
+    assert.ok(d.targets[1] <= 0.05 || Math.abs(Math.abs(d.targets[1] - d.trigger) - 2 * Math.abs(d.trigger - d.stop)) < 1e-9);
+  }
+  assert.equal(kinds.size, 4);
+});
+test("regular bullish divergence goes from forming to confirmed to triggered, and a new low cancels it", () => {
+  const turns: [number, number][] = [[0, 100], [100, 120], [112, 100], [122, 109], [140, 99], [143, 101.1]];
+  const at = (B: Bar[]) => divergences(B).find(d => d.kind === "Regular bullish" && d.b.i === 140);
+  assert.equal(at(path(turns))?.status, "forming");
+  const held = path([...turns.slice(0, 5), [147, 103.9]]);
+  assert.equal(at(held)?.status, "waiting");
+  const bar = (c: number) => ({ d: "2021-01-01", o: c, c, h: c * 1.002, l: c * 0.998, v: 1000 });
+  assert.equal(at([...held, bar(111)])?.status, "triggered");
+  assert.equal(at([...held, bar(95)])?.status, "cancelled");
+});
+test("bullish failure swing: oversold, bounce, higher RSI dip, then a break of the bounce high", () => {
+  const r = [...Array(60).fill(50), 35, 25, 32, 40, 36, 34, 38, 41, 45];
+  assert.deepEqual(rsiEvents(r).filter(e => e.name.includes("failure")), [{ name: "Bullish failure swing", side: "up", i: 67 }]);
 });
