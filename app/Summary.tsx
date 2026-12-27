@@ -8,7 +8,7 @@ import { day, rupees, signed } from "@/lib/explain";
 const FRAMES: [CardFrame, string][] = [["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"]];
 /** Months of prices on the chart. A new timeframe starts on its own range. */
 const RANGES: [string, number][] = [["6M", 6], ["1Y", 12], ["3Y", 36], ["5Y", 60], ["10Y", 120]];
-const START: Record<CardFrame, number> = { daily: 12, weekly: 36, monthly: 120 };
+const START: Record<CardFrame, number> = { daily: 60, weekly: 60, monthly: 120 };
 const back = (d: string, months: number) => { const t = new Date(d); t.setUTCMonth(t.getUTCMonth() - months); return t.toISOString().slice(0, 10); };
 const TONE: Record<string, string> = { Uptrend: "good", Downtrend: "bad" };
 
