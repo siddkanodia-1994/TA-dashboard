@@ -1,19 +1,25 @@
 import type { Bar } from "./indicators";
 import type { Pivot } from "./elliott";
 
-/** Smallest swing, as a share of price, that counts as a high or low for the summary card. */
+/** Smallest swing, as a share of price, that counts as a high or low for the summary card on daily bars. */
 export const LEVEL_SWING = 0.06;
-/** Support sits at least this many ATRs (normal daily movements) below the price. */
+/** The card's timeframes. swing: smallest swing. year: bars in a year. least: bars of history needed. */
+export const LEVEL_FRAMES = {
+  daily: { swing: LEVEL_SWING, year: 250, least: 60 },
+  weekly: { swing: 0.12, year: 52, least: 30 },
+  monthly: { swing: 0.2, year: 12, least: 24 },
+} as const;
+/** Support sits at least this many ATRs (one bar's normal movement) below the price. */
 export const ROOM = 1;
 /**
  * The summary card's levels at bar i, from the swings known by then.
  * Confirmation is the nearest swing high above the price and the targets are the next ones up, each 3% apart.
  * Support is the latest swing low with room for normal movement. `near` is a closer low that was passed over.
  */
-export function cardLevels(B: Bar[], swings: Pivot[], atr: number, i = B.length - 1, room = ROOM) {
+export function cardLevels(B: Bar[], swings: Pivot[], atr: number, i = B.length - 1, room = ROOM, year: number = LEVEL_FRAMES.daily.year) {
   const price = B[i].c, P = swings.slice(-30), cap = Math.min(price * 0.995, price - room * atr);
   let low = Infinity, high = 0;
-  for (let j = Math.max(0, i - 249); j <= i; j++) { low = Math.min(low, B[j].l); high = Math.max(high, B[j].h); }
+  for (let j = Math.max(0, i - year + 1); j <= i; j++) { low = Math.min(low, B[j].l); high = Math.max(high, B[j].h); }
   const lows = P.filter(p => p.t === "L"), latest = lows.findLast(p => p.p < price * 0.995)?.p;
   const support = lows.findLast(p => p.p < cap)?.p ?? Math.min(low, price - room * atr);
   const highs = P.filter(p => p.t === "H" && p.p > price * 1.005).map(p => p.p).sort((a, b) => a - b);

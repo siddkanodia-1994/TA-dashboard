@@ -74,3 +74,11 @@ export const usable = (target: number, price: number) => target >= price * 0.4;
 /** Percent from the price to the average of the two targets, or null when either target is not shown. */
 export const targetMove = ({ price, setup: { targets } }: Pick<Line, "price" | "setup">): number | null =>
   targets.every(t => usable(t, price)) ? 100 * ((targets[0] + targets[1]) / 2 / price - 1) : null;
+export type SortValue = string | number | null;
+/** Sorted copy. Lines without a value stay last either way, and equal lines keep the order they came in. */
+export function sortLines<T>(lines: T[], value: (x: T) => SortValue, up: boolean): T[] {
+  return lines.map(x => ({ x, v: value(x) })).sort((a, b) => {
+    if (a.v == null || b.v == null) return a.v == null ? (b.v == null ? 0 : 1) : -1;
+    return (up ? 1 : -1) * (typeof a.v === "string" ? a.v.localeCompare(String(b.v)) : a.v - Number(b.v));
+  }).map(o => o.x);
+}

@@ -1394,6 +1394,24 @@
    "se": 0.19
   }
  },
+ "levelFrames": {
+  "weekly": {
+   "stocks": 1593,
+   "n": 15844,
+   "hit1": 79,
+   "randomHit1": 78,
+   "in5": 9,
+   "gap": 17.4
+  },
+  "monthly": {
+   "stocks": 1302,
+   "n": 4374,
+   "hit1": 78,
+   "randomHit1": 77,
+   "in5": 10,
+   "gap": 34
+  }
+ },
  "zones": {
   "weekly": {
    "stocks": 1540,

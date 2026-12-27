@@ -22,9 +22,6 @@ type PatternRecord = { n: number; hit1: number; hit2: number; randomHit1: number
 const patternRecord = { daily: record.patterns.records, weekly: record.patterns.weekly } as Record<Frame, Record<string, PatternRecord | undefined>>;
 /** How long the backtests followed a signal on each timeframe. */
 export const FOLLOWED: Record<Frame, string> = { daily: "60 trading days", weekly: "26 weeks" };
-const { confirmed: cr, support: sr } = record.levels;
-/** How the summary card's levels did in the past, for the card itself. */
-export const levelRecord = `Past record (${record.levels.stocks.toLocaleString("en-IN")} stocks): after a close above confirmation, target 1 came before the stop ${cr.hit1}% of the time, against ${cr.randomHit1}% from random days. After a close below support, price was back above it within 10 days ${sr.back10}% of the time. Use these as reference levels, not as an edge.`;
 /** Fewer tested cases than this get a warning beside the record. */
 export const FEW = 100;
 

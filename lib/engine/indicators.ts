@@ -9,6 +9,11 @@ export function ema(a: number[], n: number): number[] {
   for (const x of a) { e = x * k + e * (1 - k); out.push(e); }
   return out;
 }
+/** An EMA for drawing: starts from the simple average of the first n values, and is empty before that. */
+export function emaLine(a: number[], n: number): number[] {
+  if (a.length < n) return a.map(() => NaN);
+  return [...new Array(n - 1).fill(NaN), ...ema([a.slice(0, n).reduce((s, x) => s + x, 0) / n, ...a.slice(n)], n)];
+}
 export function rsi(c: number[], n = 14): number[] {
   const out = new Array(c.length).fill(NaN); let au = 0, ad = 0;
   for (let i = 1; i < c.length; i++) {
@@ -87,4 +92,14 @@ export function weekly(B: Bar[]): Bar[] {
     else W.push({ ...b, d: k });
   }
   return W;
+}
+/** Calendar months, each dated by its first trading day. */
+export function monthly(B: Bar[]): Bar[] {
+  const M: Bar[] = [];
+  for (const b of B) {
+    const m = M[M.length - 1];
+    if (m && m.d.slice(0, 7) === b.d.slice(0, 7)) { m.h = Math.max(m.h, b.h); m.l = Math.min(m.l, b.l); m.c = b.c; m.v += b.v; }
+    else M.push({ ...b });
+  }
+  return M;
 }

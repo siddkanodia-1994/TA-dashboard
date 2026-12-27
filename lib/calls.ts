@@ -24,11 +24,11 @@ create table if not exists signals (
 export const isProvisional = (lastBar: string, now: Date) => now.getTime() < Date.parse(`${lastBar}T16:00:00+05:30`);
 
 export async function saveCall(db: Pick<Client, "query">, a: Analysis, now: Date): Promise<void> {
-  const provisional = isProvisional(a.lastBar, now);
+  const provisional = isProvisional(a.lastBar, now), plan = a.plans.daily; // Only the daily levels are logged.
   await db.query(
     `insert into calls (symbol, bar_date, provisional, rules_version, feed_time, name, price, state, trigger_level, support, target1, target2, reward_risk)
      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) on conflict do nothing`,
-    [a.symbol, a.lastBar, provisional, RULES_VERSION, a.asOf, a.name, a.price, a.state, a.trigger, a.support, a.targets[0], a.targets[1], a.rr]);
+    [a.symbol, a.lastBar, provisional, RULES_VERSION, a.asOf, a.name, a.price, a.state, plan.trigger, plan.support, plan.targets[0], plan.targets[1], plan.rr]);
   for (const s of a.recent) await db.query(
     `insert into signals (symbol, signal, signal_date, provisional, rules_version, bearish, close, stop)
      values ($1,$2,$3,$4,$5,$6,$7,$8) on conflict do nothing`,
