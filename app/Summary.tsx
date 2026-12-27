@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import LevelsChart, { type Average, type CardFrame, type Level } from "./LevelsChart";
+import Menu from "./Menu";
 import type { Analysis } from "@/lib/analyze";
 import { type Bar, emaLine, monthly, weekly } from "@/lib/engine/indicators";
 import { day, rupees, signed } from "@/lib/explain";
@@ -10,9 +11,9 @@ const FRAMES: [CardFrame, string][] = [["daily", "Daily"], ["weekly", "Weekly"],
 const RANGES: [string, number][] = [["6M", 6], ["1Y", 12], ["3Y", 36], ["5Y", 60], ["10Y", 120]];
 const START: Record<CardFrame, number> = { daily: 60, weekly: 60, monthly: 120 };
 const back = (d: string, months: number) => { const t = new Date(d); t.setUTCMonth(t.getUTCMonth() - months); return t.toISOString().slice(0, 10); };
-/** Averages of daily closes, also on weekly and monthly charts. */
-const EMAS: [number, string][] = [[20, "#cc7a00"], [50, "#8e44ad"], [100, "#009688"], [200, "#ad1457"]];
-/** What the owner has switched off, remembered by the browser: "weekly", "monthly" or the days of an EMA. */
+/** Averages of daily closes, also on weekly and monthly charts. The longer the average, the darker its blue. */
+const EMAS: [number, string][] = [[20, "#8fabd8"], [50, "#668ac4"], [100, "#4568a5"], [200, "#22396a"]];
+/** What is switched off, remembered by the browser. Levels from other timeframes start off, to keep the chart clean: "weekly", "monthly" or the days of an EMA. */
 const OFF = "card-lines-off";
 const BIGGER = [["weekly", "Weekly"], ["monthly", "Monthly"]] as const;
 const TONE: Record<string, string> = { Uptrend: "good", Downtrend: "bad" };
@@ -25,7 +26,7 @@ export default function Summary({ data, full }: { data: Analysis; full: boolean 
   // A range is offered only if the stock's history goes further back than the range before it.
   const first = data.prices[0][0], offered = RANGES.filter((_, k) => !k || first < back(data.lastBar, RANGES[k - 1][1])).map(r => r[1]);
   const months = Math.min(picked ?? START[tf], offered.at(-1)!);
-  const [off, setOff] = useState<string[]>([]);
+  const [off, setOff] = useState<string[]>(["weekly", "monthly"]);
   useEffect(() => { try { const saved = JSON.parse(localStorage.getItem(OFF) ?? "null"); if (Array.isArray(saved)) setOff(saved); } catch { /* storage can be blocked or hold something else */ } }, []);
   const toggle = (id: string) => { const next = off.includes(id) ? off.filter(x => x !== id) : [...off, id]; setOff(next); try { localStorage.setItem(OFF, JSON.stringify(next)); } catch { /* the choice still applies to this visit */ } };
   const emas = useMemo(() => { const closes = data.prices.map(p => p[4]); return EMAS.map(([n, color]) => ({ n, color, daily: emaLine(closes, n) })); }, [data]);
@@ -57,31 +58,21 @@ export default function Summary({ data, full }: { data: Analysis; full: boolean 
         <div className="quote"><b>{rupees(price)}</b><span className={data.change >= 0 ? "up" : "dn"}>{signed(data.change)}</span><div className="mute small">{day(data.lastBar)}, {time} IST</div></div>
       </header>
       {full ? <>
-        <div className="overview">
-          <div className="history">
-            <div className="pickers">
-              <div className="segments" role="group" aria-label="Timeframe">{FRAMES.map(([id, label]) => <button key={id} type="button" aria-pressed={tf === id} disabled={!data.plans[id]} title={data.plans[id] ? undefined : "Too little price history"} onClick={() => { setChosen(id); setPicked(null); }}>{label}</button>)}</div>
-              <div className="segments" role="group" aria-label="Period">{RANGES.map(([label, n]) => <button key={n} type="button" aria-pressed={months === n} disabled={!offered.includes(n)} title={offered.includes(n) ? undefined : "Too little price history"} onClick={() => setPicked(n)}>{label}</button>)}</div>
-            </div>
-            <LevelsChart bars={bars} tf={tf} levels={levels} bigger={bigger} averages={averages} />
-            <div className="lines">
-              {tf === "daily" && <div role="group" aria-label="Levels from other timeframes"><span className="mute small">Levels</span>
-                {BIGGER.filter(([id]) => data.plans[id]).map(([id, name]) => <label key={id}><input type="checkbox" checked={!off.includes(id)} onChange={() => toggle(id)} style={{ accentColor: "#4b4e55" }} />{name}</label>)}
-              </div>}
-              <div role="group" aria-label="Averages of daily closes, in days"><span className="mute small">EMA</span>
-                {emas.map(e => { const now = e.daily.at(-1)!, has = Number.isFinite(now); return <label key={e.n} title={has ? `Average of daily closes over ${e.n} days, weighted to recent ones` : "Too little price history"}><input type="checkbox" checked={has && !off.includes(String(e.n))} disabled={!has} onChange={() => toggle(String(e.n))} style={{ accentColor: e.color }} />{e.n}{has && <b>{rupees(now)}</b>}</label>; })}
-              </div>
-            </div>
-          </div>
-          <div>
-            <table className="ladder">
-              <thead><tr><th>Level</th><th>Price</th><th>From now</th></tr></thead>
-              <tbody>{levels.map(l => <tr key={l.name} className={l.name === "Price now" ? "now" : undefined}><th scope="row"><i style={{ background: l.color }} />{l.name}</th><td><b>{rupees(l.price)}</b></td><td className="mute">{l.name === "Price now" ? "" : signed((l.price / price - 1) * 100)}</td></tr>)}</tbody>
-            </table>
-            <div className="ratio" title={ratioHelp}><span className="mute">Reward to risk, target 1 / 2</span><b>{ratio}</b></div>
-          </div>
+        <div className="picker">
+          <div role="group" aria-label="Timeframe">{FRAMES.map(([id, label]) => <button key={id} type="button" aria-pressed={tf === id} disabled={!data.plans[id]} title={data.plans[id] ? undefined : "Too little price history"} onClick={() => { setChosen(id); setPicked(null); }}>{label}</button>)}</div>
+          <div role="group" aria-label="Period">{RANGES.map(([label, n]) => <button key={n} type="button" aria-pressed={months === n} disabled={!offered.includes(n)} title={offered.includes(n) ? undefined : "Too little price history"} onClick={() => setPicked(n)}>{label}</button>)}</div>
+          <Menu title="Lines" label="Lines on the chart">
+            {tf === "daily" && <><h3>Levels from other timeframes</h3>
+              {BIGGER.filter(([id]) => data.plans[id]).map(([id, name]) => <label key={id}><input type="checkbox" checked={!off.includes(id)} onChange={() => toggle(id)} /><i className="dashed" />{name}</label>)}</>}
+            <h3>EMA of daily closes</h3>
+            {emas.map(e => { const last = e.daily.at(-1)!, has = Number.isFinite(last); return <label key={e.n} title={has ? undefined : "Too little price history"}><input type="checkbox" checked={has && !off.includes(String(e.n))} disabled={!has} onChange={() => toggle(String(e.n))} /><i style={{ background: e.color }} />{e.n} days{has && <b>{rupees(last)}</b>}</label>; })}
+          </Menu>
         </div>
-        <div className="three">{plan.notes.map(n => <div key={n.title}><h2>{n.title}</h2><p>{n.text}</p></div>)}</div>
+        <LevelsChart bars={bars} tf={tf} levels={levels} bigger={bigger} averages={averages} />
+        <table className="ladder">
+          <tbody>{levels.map(l => <tr key={l.name} className={l.name === "Price now" ? "now" : undefined}><th scope="row">{l.name}</th><td><b>{rupees(l.price)}</b></td><td className="mute">{l.name === "Price now" ? "" : signed((l.price / price - 1) * 100)}</td></tr>)}</tbody>
+        </table>
+        <div className="facts">{plan.notes.map(n => <div key={n.title}><h2>{n.title}</h2><p>{n.text}</p></div>)}<div title={ratioHelp}><h2>Reward to risk, target 1 / 2</h2><p><b>{ratio}</b></p></div></div>
       </> : <div className="levels">
         {levels.filter(l => l.name !== "Price now").reverse().map(l => <div key={l.name}>{l.name}<b>{rupees(l.price)}</b></div>)}
         <div title={ratioHelp}>Reward to risk<b>{ratio}</b></div>
