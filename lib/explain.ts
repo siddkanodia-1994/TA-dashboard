@@ -4,7 +4,7 @@ import type { DeMark } from "./engine/demark";
 import { type Count, DAILY_FINE, WEEKLY_FINE } from "./engine/elliott";
 import type { Big, Legs } from "./engine/bigpicture";
 import { extended } from "./engine/forms";
-import type { Found } from "./engine/shapes";
+import { type Found, BREAKDOWN, STRONG } from "./engine/shapes";
 import record from "./record.json";
 // Plain-language explanations. Every number is computed; nothing here is written by a model.
 export type Section = { title: string; text: string };
@@ -17,8 +17,12 @@ export const span = (tf: Frame) => (tf === "daily" ? "day" : "week");
 const buyRecord = record.buy as Record<string, { n: number; win: number; avg: number } | undefined>;
 const warnRecord = record.warn as Record<string, { n: number; excess60: number } | undefined>;
 type PatternRecord = { n: number; hit1: number; hit2: number; randomHit1: number; randomHit2: number };
-const patternRecord = record.patterns.records as Record<string, PatternRecord | undefined>;
+const patternRecord = { daily: record.patterns.records, weekly: record.patterns.weekly } as Record<Frame, Record<string, PatternRecord | undefined>>;
 export const WEEKLY_UNTESTED = "Not tested on weekly charts. The records below come from daily charts only.";
+/** How long the backtests followed a signal on each timeframe. */
+export const FOLLOWED: Record<Frame, string> = { daily: "60 trading days", weekly: "26 weeks" };
+/** Fewer tested cases than this get a warning beside the record. */
+export const FEW = 100;
 
 const MEANING: Record<string, string> = {
   "Ascending triangle": "Sellers keep appearing at one price while buyers pay more on every dip. If the sellers run out, price can move up quickly.",
@@ -27,32 +31,37 @@ const MEANING: Record<string, string> = {
   "Double bottom": "Price fell to the same area twice and buyers defended it both times. It can end a decline once price clears the peak between the two lows.",
   "Inverse head and shoulders": "Three lows with the middle one deepest. The higher third low shows that sellers are losing strength after a decline.",
   "Falling wedge": "Lows and highs are both falling, but the range is narrowing, so each push down achieves less. It often resolves upward.",
-  "Symmetrical triangle": "Lower highs and higher lows squeeze price into a narrow range. Either side can win, so the direction of the break matters. This view tracks the upside break.",
-  "Rectangle": "Price is moving between a floor and a ceiling while buyers and sellers are balanced. A close above the ceiling shows that buyers have won.",
+  "Symmetrical triangle": "Lower highs and higher lows squeeze price into a narrow range. Either side can win, so the direction of the break matters.",
+  "Rectangle": "Price is moving between a floor and a ceiling while buyers and sellers are balanced. A close outside the range shows which side has won.",
   "Head and shoulders": "Three highs with the middle one tallest. The lower third high shows that buyers are losing strength after a rise.",
   "Double top": "Price was turned back twice from the same area. It can end a rise once price falls through the low between the two highs.",
+  "Triple bottom": "Price fell to the same area three times and buyers defended it each time. It can end a decline once price clears the highest peak between the lows.",
+  "Triple top": "Price was turned back three times from the same area. It can end a rise once price falls through the lowest dip between the highs.",
+  "Rising wedge": "Highs and lows are both rising, but the range is narrowing, so each push up achieves less. It often resolves downward.",
+  "Bear flag / pennant": "A sharp fall followed by a short, shallow pause. Failing to win back much of the fall suggests that sellers are still in control.",
+  "Rounding bottom": "A slow, bowl-shaped turn from falling to rising. Selling fades little by little and buyers gradually take over.",
+  "Broadening pattern": "Highs get higher and lows get lower, so the range keeps widening. Neither side is in control, and swings can be violent.",
   "Descending triangle": "Buyers keep appearing at one price while sellers accept less on every bounce. If the buyers run out, price can fall quickly.",
 };
 export function explainPattern(p: Found, B: Bar[], tf: Frame): Section[] {
   const price = B[B.length - 1].c, up = p.side === "up", away = (x: number) => signed((x / price - 1) * 100), v20 = sma(B.map(b => b.v), 20);
   const beyond = up ? "above" : "below", against = up ? "below" : "above", confirmed = p.stage === "confirmed", s = span(tf);
   const sloped = Math.abs(p.line.slope) > 0 ? ` The line is sloped, so the level moves a little each ${s}.` : "";
-  const r = patternRecord[p.name], edge = r ? r.hit1 - r.randomHit1 : 0;
+  const r = patternRecord[tf][p.name], edge = r ? r.hit1 - r.randomHit1 : 0;
   // A gap smaller than two standard errors, or 4 points, is treated as noise.
   const noise = r ? Math.max(4, 200 * Math.sqrt((r.hit1 / 100) * (1 - r.hit1 / 100) / r.n)) : 0;
   return [
-    { title: "What it means", text: MEANING[p.name] },
+    { title: "What it means", text: MEANING[p.name.replace(BREAKDOWN, "")] },
     { title: "Why it qualifies here", text: `Since ${day(B[p.start].d)}, ${p.facts.join(", and ")}.` },
     { title: "Status", text: confirmed
       ? `Confirmed. Price closed ${beyond} ${f(p.level)} on ${tf === "daily" ? "" : "the week of "}${day(B[p.at].d)} and is now ${f(price)}.${(up ? price < p.level : price > p.level) ? ` It has slipped back ${against} the ${up ? "breakout" : "breakdown"} level, which weakens the signal.` : ""}${p.hit1 ? " Target 1 has already been reached." : ""}`
-      : `Still forming. It is confirmed only by a close ${beyond} ${f(p.level)}, which is ${away(p.level)} from the current price.${sloped}${(up ? price > p.level : price < p.level) ? ` Price is ${beyond} it now, but the ${s} has not finished.` : ""}` },
-    { title: "Volume", text: !up ? "The breakdown does not need high volume, because prices can fall without heavy selling."
-      : confirmed ? `The breakout came on ${(B[p.at].v / v20[p.at - 1]).toFixed(1)} times the 20-${s} average volume. At least 1.5 times is required.`
-      : `The breakout needs at least 1.5 times the 20-${s} average volume. The latest ${s} has ${(B[B.length - 1].v / v20[v20.length - 2]).toFixed(1)} times.` },
+      : `Still forming. It is confirmed only by a close ${beyond} ${f(p.level)}, which is ${away(p.level)} from the current price.${sloped}${(up ? price > p.level : price < p.level) ? ` Price is ${beyond} it now, but the ${s} has not finished.` : ""}${p.below != null ? ` It can also break the other way: a close below ${f(p.below)} (${away(p.below)}) would be a breakdown.` : ""}` },
+    { title: "Volume", text: confirmed ? `The ${up ? "breakout" : "breakdown"} came on ${p.volume.toFixed(1)} times the 20-${s} average volume, which is ${p.volume >= STRONG ? "strong" : "light"} (strong means at least ${STRONG} times).${up ? " In tests, light and strong breakouts both did about as well as chance, so light volume does not cancel the pattern." : ""}`
+      : `Strong volume means at least ${STRONG} times the 20-${s} average. A break on lighter volume still counts and is labelled as light.` },
     { title: confirmed ? "Targets" : "Targets if it breaks out", text: `Target 1 is ${f(p.targets[0])} (${away(p.targets[0])}) and target 2 is ${f(p.targets[1])} (${away(p.targets[1])}). ${p.name === "Flag / pennant" ? "The pole" : "The pattern"} is ${f(p.height)} tall. Target 2 is that full height measured from the breakout and target 1 is 62% of it.` },
     { title: "What cancels it", text: `A move ${against} ${f(p.stop)} (${away(p.stop)}).` },
-    { title: "Past record", text: (tf === "weekly" ? WEEKLY_UNTESTED + " " : "") + (!r ? "Not tested." :
-      `In ${r.n.toLocaleString("en-IN")} past cases, ${r.hit1}% reached target 1 and ${r.hit2}% reached target 2 within 60 trading days, before the stop. Random days with the same distances managed ${r.randomHit1}% and ${r.randomHit2}%, so this pattern has done ${edge > noise ? "somewhat better than" : edge < -noise ? "worse than" : "about the same as"} chance.`) },
+    { title: "Past record", text: (!r ? "Too few past cases to test." :
+      `${r.n < FEW ? "Few cases, so read this loosely. " : ""}In ${r.n.toLocaleString("en-IN")} past cases on ${tf} charts, ${r.hit1}% reached target 1 and ${r.hit2}% reached target 2 within ${FOLLOWED[tf]}, before the stop. Random days with the same distances managed ${r.randomHit1}% and ${r.randomHit2}%, so this pattern has done ${edge > noise ? "somewhat better than" : edge < -noise ? "worse than" : "about the same as"} chance.`) },
   ];
 }
 function buyText(name: string, label: string) {

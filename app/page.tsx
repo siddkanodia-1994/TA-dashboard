@@ -134,7 +134,7 @@ export default function Page() {
               <h2>Chart patterns ({tf})</h2>
               {!pattern && <p>No pattern is forming, and no breakout from the last 60 {tf === "daily" ? "trading days" : "weeks"} is still open. The general levels are drawn instead.</p>}
               {patterns.length > 1 && <div className="tabs">{patterns.map(p => <button key={key(p)} aria-pressed={p === pattern} onClick={() => setChosen(key(p))}>{p.name} <span className={p.side === "up" ? "up" : "dn"}>{p.stage}</span></button>)}</div>}
-              {pattern && <><h3>{pattern.name}, {pattern.side === "up" ? "bullish" : "bearish"} ({pattern.stage})</h3><Sections items={pattern.explain} /></>}
+              {pattern && <><h3>{pattern.name}, {pattern.side === "up" ? "bullish" : "bearish"} ({pattern.stage}{pattern.light ? " on light volume" : ""})</h3><Sections items={pattern.explain} /></>}
               <div className="mute">Patterns are found by fixed rules, so they can differ from what an analyst would draw.</div>
             </>}
             {view === "rsi" && study && <>

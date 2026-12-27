@@ -3,7 +3,7 @@ import { demark } from "./engine/demark";
 import { patternSignals, forming, rsiDivergence, Signal } from "./engine/patterns";
 import { readWaves, wave3Signals, pivots, DAILY_SWING, DAILY_FINE, WEEKLY_SWING, WEEKLY_FINE } from "./engine/elliott";
 import { bigPicture, BIG_WINDOW, BIG_LEAST, Big } from "./engine/bigpicture";
-import { chartPatterns, DAILY, WEEKLY } from "./engine/shapes";
+import { chartPatterns, DAILY, WEEKLY, STRONG } from "./engine/shapes";
 import { explainPattern, explainDemark, explainWaves, explainBig, Frame } from "./explain";
 import { rsiStudy } from "./rsi-study";
 import record from "./record.json";
@@ -125,7 +125,7 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
   const patterns = (bars: Bar[], tf: Frame) => chartPatterns(bars, tf === "daily" ? DAILY : WEEKLY, done[tf]).map(p => {
     const at = (x: { i: number; p: number }) => ({ time: bars[x.i].d, value: x.p }), last = bars.length - 1;
     return {
-      name: p.name, side: p.side, stage: p.stage, hit1: p.hit1, level: p.level, stop: p.stop, targets: p.targets,
+      name: p.name, side: p.side, stage: p.stage, hit1: p.hit1, light: p.stage === "confirmed" && p.volume < STRONG, level: p.level, stop: p.stop, targets: p.targets,
       upside: p.targets.map(t => (t / price - 1) * 100), breakout: p.stage === "confirmed" ? bars[p.at].d : null, bars: last - p.start,
       points: p.points.map(x => ({ ...at(x), label: x.label, high: x.p >= (bars[x.i].h + bars[x.i].l) / 2 })),
       outline: p.outline.map(l => l.filter((x, k) => !k || x.i > l[k - 1].i).map(at)),

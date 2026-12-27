@@ -8,7 +8,7 @@ import { flatKind, triangleKind, diagonalKind, truncated, tripleThree, extended 
 import { bigPicture } from "../lib/engine/bigpicture";
 import { demark } from "../lib/engine/demark";
 import { adjust } from "../lib/data";
-import { scan, follow, chartPatterns, DAILY, WEEKLY } from "../lib/engine/shapes";
+import { scan, follow, chartPatterns, DAILY, WEEKLY, STRONG } from "../lib/engine/shapes";
 import { divergences, rsiEvents } from "../lib/engine/rsi";
 import { allSignals, analyze, simulate } from "../lib/analyze";
 
@@ -248,15 +248,50 @@ const path = (turns: [number, number][]) => {
   }
   return out;
 };
-test("double bottom is forming, then confirmed on volume, then dropped once stopped", () => {
+test("double bottom is forming, then confirmed on any volume, then dropped once stopped", () => {
   const B = path([[0, 100], [230, 130], [260, 100], [280, 115], [300, 101], [313, 114], [314, 114]]);
   const f = chartPatterns(B).find(p => p.name === "Double bottom")!;
   assert.equal(f.stage, "forming"); assert.ok(Math.abs(f.level - 115 * 1.002) < 0.01);
   const bar = (c: number, v: number) => ({ d: "2021-01-01", o: c, c, h: c * 1.002, l: c * 0.998, v });
   const won = [...B, bar(117, 3000)];
   assert.equal(chartPatterns(won).find(p => p.name === "Double bottom")!.stage, "confirmed");
-  assert.ok(!chartPatterns([...B, bar(117, 1000)]).some(p => p.name === "Double bottom"));
+  const light = chartPatterns([...B, bar(117, 1000)]).find(p => p.name === "Double bottom")!;
+  assert.equal(light.stage, "confirmed"); assert.ok(light.volume < STRONG);
   assert.ok(!chartPatterns([...won, bar(95, 1000)]).some(p => p.name === "Double bottom"));
+});
+// Textbook shapes after 260 quiet bars, stretched to several lengths. Each ends just before its break, and the last bar breaks it.
+const textbook: [string, "up" | "down", number[], [number, number][]][] = [
+  ["Ascending triangle", "up", [45, 65, 130, 200], [[0, 80], [0.15, 100], [0.3, 85], [0.5, 100], [0.65, 91], [0.8, 100], [0.9, 95], [1, 99.4]]],
+  ["Triple bottom", "up", [65, 130, 200], [[0, 125], [0.15, 100], [0.32, 113], [0.5, 100], [0.67, 113], [0.85, 100], [1, 112]]],
+  ["Triple top", "down", [65, 130, 200], [[0, 80], [0.15, 113], [0.32, 100], [0.5, 113], [0.67, 100], [0.85, 113], [1, 101]]],
+  ["Rising wedge", "down", [65, 130, 200], [[0, 65], [0.1, 78], [0.25, 98], [0.4, 87], [0.6, 105], [0.75, 97], [0.9, 111], [1, 103.5]]],
+  ["Broadening pattern", "up", [65, 130, 200], [[0, 90], [0.1, 103], [0.25, 95], [0.4, 109], [0.6, 89], [0.75, 115], [0.88, 100], [1, 119]]],
+  ["Rectangle", "up", [65, 130, 200], [[0, 80], [0.15, 100], [0.32, 88], [0.5, 100], [0.66, 88], [0.83, 100], [0.92, 93], [1, 99.4]]],
+  ["Symmetrical triangle breakdown", "down", [65, 130, 200], [[0, 80], [0.15, 110], [0.35, 90], [0.55, 106], [0.72, 94], [0.86, 103], [1, 97.5]]],
+  ["Bear flag / pennant", "down", [22, 26], [[0, 120], [0.55, 90], [0.7, 94], [0.85, 92.5], [1, 93]]],
+];
+const breakOf = (len: number, turns: [number, number][], side: "up" | "down") => {
+  const B = path([[0, turns[0][1] * 0.97], [260, turns[0][1]], ...turns.slice(1).map(([t, p]) => [260 + Math.round(t * len), p] as [number, number])]), c = B[B.length - 1].c * (side === "up" ? 1.06 : 0.94);
+  return [...B, { d: "2030-01-01", o: c, c, h: c * 1.002, l: c * 0.998, v: 1000 }];
+};
+test("textbook shapes are found at many lengths, on light volume", () => {
+  for (const [name, side, lengths, turns] of textbook) for (const len of lengths) {
+    const B = breakOf(len, turns, side), e = scan(B).events.find(x => x.at === B.length - 1 && x.name === name);
+    assert.ok(e && e.side === side, `${name}, ${len} bars: ${scan(B).events.filter(x => x.at === B.length - 1).map(x => x.name)}`);
+  }
+});
+test("cups and rounding bottoms of 45 to 325 days are found", () => {
+  for (const len of [45, 65, 100, 180, 260, 320]) for (const handle of [true, false]) {
+    const n = handle ? Math.round(len * 0.88) : len, bowl = Array.from({ length: 21 }, (_, k) => [Math.round((n * k) / 20), 75 + 25 * (k / 10 - 1) ** 2] as [number, number]);
+    const turns = [[0, 80], [260, 90], ...bowl.map(([i, p]) => [270 + i, p]), ...(handle ? [[270 + n + Math.round((len - n) / 2), 94], [270 + len, 99]] : [])] as [number, number][];
+    const B = path(turns); B.push({ d: "2030-01-01", o: 103, c: 103, h: 103.2, l: 102.8, v: 1000 });
+    const names = scan(B).events.filter(x => x.at === B.length - 1).map(x => x.name);
+    if (handle) assert.ok(names.includes("Cup and handle"), `cup ${len}: ${names}`); else if (len >= 65) assert.ok(names.includes("Rounding bottom"), `bowl ${len}: ${names}`);
+  }
+});
+test("a shape that can break either way is listed once while it forms, with both levels", () => {
+  const f = chartPatterns(breakOf(100, textbook[6][3], "down").slice(0, -1)).filter(p => p.name.startsWith("Symmetrical triangle"));
+  assert.equal(f.length, 1); assert.ok(f[0].below! < f[0].level);
 });
 test("a bar that touches both stop and target counts as stopped", () => {
   const bar = { d: "x", o: 100, h: 120, l: 80, c: 100, v: 1 };
