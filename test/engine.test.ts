@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { adx, adxSeries, cmf, cmfSeries, bollinger, weekly, supertrend, ichimoku } from "../lib/engine/indicators";
 import { indicatorPanel, rankOf, strength, weekFinished, sessionOpen } from "../lib/panel";
-import { Bar, rsi, sma } from "../lib/engine/indicators";
-import { pivots, elliott, wave12, splitsInto } from "../lib/engine/elliott";
+import { Bar, rsi, sma, atrSeries } from "../lib/engine/indicators";
+import { Pivot, pivots, elliott, wave12, splitsInto } from "../lib/engine/elliott";
+import { cardLevels, LEVEL_SWING } from "../lib/engine/levels";
 import { flatKind, triangleKind, diagonalKind, truncated, tripleThree, extended } from "../lib/engine/forms";
 import { nestDaily } from "../lib/engine/nesting";
 import { bigPicture } from "../lib/engine/bigpicture";
@@ -281,6 +282,23 @@ test("an unfinished bar cannot confirm a breakout or a divergence", () => {
 test("reward to risk is measured from the confirmation level", () => {
   const a = analyze({ symbol: "T", name: "T", bars: series, asOf: "2030-01-01T00:00:00Z", adjustments: [] });
   assert.ok(Math.abs(a.rr - (a.targets[0] - a.trigger) / (a.trigger - a.support * 0.995)) < 1e-9 && a.rr2 > a.rr);
+});
+test("support has room for a normal day's movement, and a nearer low is still named", () => {
+  const bar = (c: number): Bar => ({ d: "2021-01-01", o: c, h: c + 1, l: c - 1, c, v: 1000 }), B = [bar(100)];
+  const swing = (t: "H" | "L", p: number): Pivot => ({ t, i: 0, p, seen: 0 });
+  const P = [swing("L", 90), swing("H", 104), swing("L", 97), swing("H", 110)];
+  assert.deepEqual([cardLevels(B, P, 2).support, cardLevels(B, P, 2).near], [97, null]);
+  const tight = cardLevels(B, P, 4);
+  assert.deepEqual([tight.support, tight.near, tight.trigger, tight.targets[0]], [90, 97, 104, 110]);
+  // No swing low is far enough away: the lower of the year's low and one ATR below the price.
+  assert.equal(cardLevels(B, [swing("L", 97)], 4).support, 96);
+});
+test("no look-ahead: the card's levels on a day do not change when later bars arrive", () => {
+  const P = pivots(series, LEVEL_SWING), atr = atrSeries(series);
+  for (let i = 100; i < series.length; i += 25) {
+    const B = series.slice(0, i + 1);
+    assert.deepEqual(cardLevels(series, P.filter(p => p.seen <= i), atr[i], i), cardLevels(B, pivots(B, LEVEL_SWING), atrSeries(B)[i]));
+  }
 });
 test("stop hit returns a loss of one risk unit plus cost", () => {
   const flat = Array.from({ length: 70 }, (_, i) => ({ d: String(i), o: 100, h: 101, l: i === 3 ? 80 : 99, c: 100, v: 1 }));
