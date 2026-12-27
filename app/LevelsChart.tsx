@@ -4,7 +4,7 @@ import type { Analysis } from "@/lib/analyze";
 import { day, rupees } from "@/lib/explain";
 
 export type Level = { name: string; price: number; color: string };
-const TAG = 62, TAG_GAP = 22, AXIS = 24, DAYS = 125;
+const TAG_GAP = 22, AXIS = 24, DAYS = 125;
 /** Round steps for about four grid lines. */
 const step = (range: number) => { const p = 10 ** Math.floor(Math.log10(range / 4)); return p * [1, 2, 5, 10].find(k => k * p >= range / 4)!; };
 
@@ -15,6 +15,7 @@ export default function LevelsChart({ bars: all, levels }: { bars: Analysis["cha
     const o = new ResizeObserver(([e]) => setSize({ w: e.contentRect.width, h: e.contentRect.height }));
     o.observe(box.current!); return () => o.disconnect();
   }, []);
+  const TAG = Math.max(...levels.map(l => rupees(l.price).length)) > 7 ? 74 : 62;
   const bars = all.slice(-DAYS), last = bars.length - 1, right = w - TAG, floor = h - AXIS;
   const prices = [...bars.map(b => b.close), ...levels.map(l => l.price)], lo = Math.min(...prices), hi = Math.max(...prices), range = hi - lo || 1;
   const x = (i: number) => (i / last) * (right - 14), y = (p: number) => 12 + ((hi - p) / range) * (floor - 24);
