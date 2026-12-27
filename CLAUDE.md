@@ -17,6 +17,7 @@
 - The Elliott view draws the preferred count from its first wave, with its own confirm, cancel and target levels. "Weak fit" means under half its guidelines are met.
 - Guidelines (subwaves, alternation, proportions) are listed as met or not met and never create a count. Also read: zigzag, flat, triangle, ending diagonal. Not covered: combinations (W-X-Y), leading and expanding diagonals, expanding triangles, truncated fifth waves.
 - Swings: 12% daily and 22% weekly, then 8% and 15% if nothing qualifies. `wave12()` holds the shared wave 1 and 2 rules; the wave 3 list must use it.
+- lib/engine/bigpicture.ts is the "Bigger picture", shown first: the highest and lowest price of the window (520 days or 260 weeks) give the move before and the origin, then wave (1) and wave (2) by extremes. Each leg is split into five waves only if the rules pass, otherwise three. "Latest swings" is elliott.ts.
 - lib/record.json "waves" is written by research/waves.ts (492 stocks). Rerun it when a rule changes. Finding: counts reach their confirmation level about as often as chance, so always show the record.
 
 ## Chart patterns
@@ -30,7 +31,7 @@
 ## State (27 Dec 2026)
 - Version 1 is deployed on Vercel (project `ta-dashboard`); pushes to `main` deploy to production.
 - Prices come from Yahoo. BSE listings with under 250 days fall back to the NSE listing of the same company.
-- `npm test` (24 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
+- `npm test` (25 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
 - The log covers stocks someone opens, not the whole market, so its score is not a fair sample until the screener (step 3) logs every stock. Bars logged before 16:00 IST are marked provisional.
 - The owner wants colleagues-only access. First confirm that `APP_PASSWORD` is set in Vercel and that this repository is private.
 

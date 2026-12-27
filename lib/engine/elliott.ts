@@ -56,7 +56,7 @@ export function wave12(B: Bar[], thr: number, P = pivots(B, thr)): Wave12 | null
   return started == null && B.length - 1 >= q[2].i + WAIT3 ? null : { side: s === 1 ? "up" : "down", q, started };
 }
 // Test a run of pivots as waves 0..k of an impulse in direction s (+1 up, -1 down).
-function valid(q: Pivot[], s: number): boolean {
+export function valid(q: Pivot[], s: number): boolean {
   if (q[0].t !== (s === 1 ? "L" : "H")) return false;
   const v = q.map(x => x.p * s);
   if (v.length > 1 && !(v[1] > v[0])) return false;
@@ -71,7 +71,7 @@ function valid(q: Pivot[], s: number): boolean {
   return true;
 }
 /** Five overlapping, shrinking waves: the one five-wave form in which wave 4 may enter wave 1. */
-function diagonal(q: Pivot[], s: number): boolean {
+export function diagonal(q: Pivot[], s: number): boolean {
   if (q.length !== 6) return false;
   const v = q.map(x => x.p * s), w = [1, 2, 3, 4, 5].map(k => Math.abs(v[k] - v[k - 1]));
   return v[2] > v[0] && v[3] > v[1] && v[4] > v[2] && v[4] <= v[1] && v[5] > v[3] && w[2] < w[0] && w[3] < w[1] && w[4] < w[2];

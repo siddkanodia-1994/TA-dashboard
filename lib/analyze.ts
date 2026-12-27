@@ -2,8 +2,9 @@ import { Bar, sma, ema, rsi, adx, cmf, trueRange, weekly } from "./engine/indica
 import { demark } from "./engine/demark";
 import { patternSignals, forming, rsiDivergence, Signal } from "./engine/patterns";
 import { readWaves, wave3Signals, pivots, DAILY_SWING, DAILY_FINE, WEEKLY_SWING, WEEKLY_FINE } from "./engine/elliott";
+import { bigPicture, BIG_WINDOW, Big } from "./engine/bigpicture";
 import { chartPatterns, DAILY, WEEKLY } from "./engine/shapes";
-import { explainPattern, explainDemark, explainWaves, Frame } from "./explain";
+import { explainPattern, explainDemark, explainWaves, explainBig, Frame } from "./explain";
 import { rsiStudy } from "./rsi-study";
 import record from "./record.json";
 import type { History } from "./data";
@@ -82,7 +83,6 @@ export function analyze(h: History) {
     `${state}. Price ${f(price)} is ${above(d.sma200) ? "above" : "below"} the 200-day average, daily RSI is ${d.rsi.toFixed(0)} and weekly RSI is ${Number.isFinite(w.rsi) ? w.rsi.toFixed(0) : "n/a"}.`,
     `Main scenario: a close above ${f(trigger)} opens ${f(t1)}, then ${f(t2)}.`,
     `Other scenario: a close below ${f(support)} cancels this view.`,
-    main ? `Daily Elliott reading: ${main.title[0].toLowerCase() + main.title.slice(1)}. ${main.note}` : "No clear Elliott count on the daily chart right now.",
   ];
   const warnings = [...h.adjustments];
   if (turnover < 2e7) warnings.push("Thinly traded (under ₹2 crore a day): signals are less reliable and exits can be hard.");
@@ -98,6 +98,21 @@ export function analyze(h: History) {
       waves: (x.counts[0]?.points ?? []).filter(p => p.i >= from).map(p => ({ time: bars[p.i].d, value: p.p, label: p.label })),
     };
   };
+  // The bigger count as lines to draw, plus its levels and wording.
+  const bigView = (bars: Bar[], tf: Frame) => {
+    const b: Big | null = bigPicture(bars, tf === "daily" ? DAILY_SWING : WEEKLY_SWING, BIG_WINDOW[tf]); if (!b) return null;
+    const at = (p: { i: number; p: number; label: string }) => ({ time: bars[p.i].d, value: p.p, label: p.label }), leg = (from: { i: number; p: number }, points: { i: number; p: number; label: string }[], name = "") => [{ ...from, label: name }, ...points].map(at);
+    const main = [b.origin, b.one, b.two, b.three].filter(p => p != null), usable = b.targets.filter(t => t >= price * 0.4);
+    const ahead = (b.stage === "wave 2" || b.stage === "wave 3 possible") && b.two && usable.length ? { from: at(b.two), to: usable[0] } : null;
+    return {
+      ...explainBig(b, bars, tf), dir: b.dir, stage: b.stage, bars: bars.length - b.start.i, ahead,
+      prior: b.prior.points.length ? leg(b.start, b.prior.points, "Start") : leg(b.start, [{ ...b.origin, label: "" }], "Start"), main: main.map(at),
+      insideOne: b.insideOne.points.length ? leg(b.origin, b.insideOne.points) : [], insideTwo: b.one && b.insideTwo.points.length ? leg(b.one, b.insideTwo.points) : [],
+      levels: { first: b.first, confirm: b.confirm, warning: b.stage === "wave 3" ? null : b.warning, invalid: b.invalid, targets: usable.filter(t => (t - b.best) * (b.dir === "up" ? 1 : -1) > 0) },
+    };
+  };
+  const bigDaily = bigView(B, "daily");
+  outlook.push(bigDaily ? `Daily Elliott reading: ${bigDaily.heading[0].toLowerCase() + bigDaily.heading.slice(1)}. ${bigDaily.sections.find(s => s.title.startsWith("Level"))!.text}` : "Too little history for an Elliott reading.");
   const patterns = (bars: Bar[], tf: Frame) => chartPatterns(bars, tf === "daily" ? DAILY : WEEKLY).map(p => {
     const at = (x: { i: number; p: number }) => ({ time: bars[x.i].d, value: x.p }), last = bars.length - 1;
     return {
@@ -109,7 +124,7 @@ export function analyze(h: History) {
       explain: explainPattern(p, bars, tf),
     };
   });
-  const view = (bars: Bar[], x: ReturnType<typeof frame>, tf: Frame) => ({ patterns: patterns(bars, tf), demark: explainDemark(x.demark, bars, tf), waves: explainWaves(x.counts, bars, tf), rsi: rsiStudy(bars, x.rsiSeries, tf) });
+  const view = (bars: Bar[], x: ReturnType<typeof frame>, tf: Frame) => ({ patterns: patterns(bars, tf), demark: explainDemark(x.demark, bars, tf), waves: explainWaves(x.counts, bars, tf), big: bigView(bars, tf), rsi: rsiStudy(bars, x.rsiSeries, tf) });
   const strip = (x: ReturnType<typeof frame>) => ({
     rsi: x.rsi, macd: x.macd, macdSignal: x.macdSignal, adx: x.adx, cmf: x.cmf, atr: x.atr,
     sma20: x.sma20, sma50: x.sma50, sma200: x.sma200, divergence: x.divergence, counts: x.counts,
@@ -119,10 +134,11 @@ export function analyze(h: History) {
     symbol: h.symbol, name: h.name, asOf: h.asOf, lastBar: B[B.length - 1].d, price, change: (price / prev - 1) * 100,
     state, trigger, support, targets: [t1, t2], rr, outlook, warnings, mainCount: main, altCount: alt, waveConflict,
     daily: strip(d), weekly: strip(w), forming: forming(B), recent, history,
-    charts: { daily: chart(B, d, 500), weekly: chart(W, w, 260) },
+    charts: { daily: chart(B, d, BIG_WINDOW.daily), weekly: chart(W, w, BIG_WINDOW.weekly) },
     views: { daily: view(B, d, "daily"), weekly: view(W, w, "weekly") },
   };
 }
 export type Analysis = ReturnType<typeof analyze>;
 export type PatternView = Analysis["views"]["daily"]["patterns"][number];
+export type BigChart = Analysis["views"]["daily"]["big"];
 export type RsiView = Analysis["views"]["daily"]["rsi"];

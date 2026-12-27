@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Bar, rsi, sma } from "../lib/engine/indicators";
 import { pivots, elliott, wave12, splitsInto } from "../lib/engine/elliott";
+import { bigPicture } from "../lib/engine/bigpicture";
 import { demark } from "../lib/engine/demark";
 import { adjust } from "../lib/data";
 import { scan, follow, chartPatterns, DAILY, WEEKLY } from "../lib/engine/shapes";
@@ -80,6 +81,19 @@ test("flat, triangle, diagonal and smaller waves are recognised", () => {
   assert.ok(elliott(wedge, 0.08).some(c => c.stage === "diagonal done" && c.bias === "down"));
   const B = legs(100, 110, 105, 130, 118, 140), end = (i: number, t: "L" | "H") => ({ t, i, p: t === "L" ? B[i].l : B[i].h, seen: i });
   assert.ok(splitsInto(5, B, end(0, "L"), end(B.length - 1, "H"), 0.12)); assert.ok(!splitsInto(3, B, end(0, "L"), end(B.length - 1, "H"), 0.12));
+});
+test("bigger picture: major low, waves (1) and (2), levels and targets", () => {
+  // Fall in three waves, rise in three, pullback in three, then a turn up.
+  const read = (...p: number[]) => bigPicture(legs(440, 445, 440, 445, 440, 449, ...p), 0.12, 520)!, b = read(231, 352, 224, 325, 240, 384, 295, 339, 281, 316);
+  assert.equal(b.stage, "wave 3 possible"); assert.equal(b.dir, "up");
+  assert.deepEqual([b.origin.p, b.one!.p, b.two!.p].map(Math.round), [224, 384, 281]);
+  assert.deepEqual(b.prior.points.map(p => p.label), ["A", "B", "C"]); assert.equal(b.insideOne.kind, "three"); assert.equal(b.insideTwo.kind, "three");
+  assert.equal(b.first, 339); assert.equal(b.confirm, 384); assert.equal(b.invalid, 224); assert.equal(Math.round(b.targets[0]), 441);
+  // A rise whose wave iv enters wave i is never called five waves.
+  assert.notEqual(read(224, 325, 240, 360, 279, 384, 281, 316).insideOne.kind, "five");
+  // Once price passes wave (1), the count reads as wave (3) and fails below wave (2).
+  const later = read(231, 352, 224, 384, 281, 430);
+  assert.equal(later.stage, "wave 3"); assert.equal(Math.round(later.invalid), 281);
 });
 test("every finished wave 1 and 2 appears on the stock page", () => {
   let seen = 0;

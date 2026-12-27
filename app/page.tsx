@@ -15,7 +15,7 @@ export default function Page() {
   const [q, setQ] = useState(""); const [hits, setHits] = useState<{ symbol: string; name: string; exchange: string }[]>([]);
   const [symbol, setSymbol] = useState(""); const [data, setData] = useState<Analysis | null>(null);
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
-  const [tf, setTf] = useState<"daily" | "weekly">("daily"); const [view, setView] = useState<View>("waves");
+  const [tf, setTf] = useState<"daily" | "weekly">("daily"); const [view, setView] = useState<View>("waves"); const [degree, setDegree] = useState<"big" | "recent">("big");
   const [chosen, setChosen] = useState(""); const [chosenRsi, setChosenRsi] = useState("");
 
   useEffect(() => {
@@ -43,19 +43,26 @@ export default function Page() {
   const pattern = patterns.find(p => key(p) === chosen) ?? patterns[0] ?? null;
   const study = data?.views[tf].rsi ?? null, divergence = study?.list.find(d => d.key === chosenRsi) ?? study?.list[0] ?? null;
   const count = data?.views[tf].waves[0] ?? null;
+  const big = view === "waves" && degree === "big" ? data?.views[tf].big ?? null : null;
   const levels = useMemo(() => !data ? [] : view === "patterns" && pattern ? [
     { price: pattern.level, label: pattern.side === "up" ? "breakout" : "breakdown", color: pattern.side === "up" ? "#137a43" : "#b3261e" }, { price: pattern.stop, label: "stop", color: "#8a5a00" },
     ...pattern.targets.map((t, k) => ({ price: t, label: `target ${k + 1} (${k === 0 && pattern.hit1 ? "reached" : pct(pattern.upside[k])})`, color: "#2456c7" })),
   ] : view === "rsi" && divergence ? !divergence.live ? [] : [
     { price: divergence.trigger, label: "RSI trigger", color: divergence.side === "up" ? "#137a43" : "#b3261e" }, { price: divergence.stop, label: "stop", color: "#8a5a00" },
     ...divergence.targets.map((t, k) => ({ price: t, label: `target ${k + 1} (${k === 0 && divergence.hit1 ? "reached" : pct(divergence.upside[k])})`, color: "#2456c7" })),
+  ] : big ? [
+    ...(big.levels.first != null ? [{ price: big.levels.first, label: "first confirmation", color: "#137a43" }] : []),
+    ...(big.levels.confirm != null ? [{ price: big.levels.confirm, label: "wave (1) end", color: "#2456c7" }] : []),
+    ...(big.levels.warning != null ? [{ price: big.levels.warning, label: "warning", color: "#d98200" }] : []),
+    { price: big.levels.invalid, label: "count fails", color: "#b3261e" },
+    ...big.levels.targets.slice(0, 1).map(t => ({ price: t, label: "target", color: "#137a43" })),
   ] : view === "waves" && count ? [
     { price: count.trigger, label: "confirms", color: count.bias === "up" ? "#137a43" : "#b3261e" }, { price: count.invalidation, label: "cancels", color: "#8a5a00" },
     ...count.targets.map((t, k) => ({ price: t, label: `target ${k + 1}`, color: "#2456c7" })),
   ] : [
     { price: data.trigger, label: "trigger", color: "#137a43" }, { price: data.support, label: "support", color: "#b3261e" },
     { price: data.targets[0], label: "target 1", color: "#2456c7" },
-  ], [data, view, pattern, divergence, count]);
+  ], [data, view, pattern, divergence, count, big]);
   const x = data?.[tf];
 
   return (
@@ -87,17 +94,21 @@ export default function Page() {
             {(["daily", "weekly"] as const).map(v => <button key={v} aria-pressed={tf === v} onClick={() => setTf(v)}>{v === "daily" ? "Daily" : "Weekly"}</button>)}
             {VIEWS.map(([v, label]) => <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>{label}</button>)}
           </div>
-          <Chart data={data.charts[tf]} view={view} pattern={pattern} divergence={divergence} trendline={data.views[tf].rsi.trendline} waveBars={count?.bars ?? 0} levels={levels} />
-          <div className="mute">Grey 20, blue 50, purple 200 period average. Lower panel: RSI (14). {view === "patterns" && pattern ? "Levels belong to the pattern drawn." : view === "rsi" && divergence ? `${divergence.live ? "Levels belong to the divergence drawn." : "This divergence has ended, so its levels are not drawn."}${study?.trendline.length ? " Dashed blue line: RSI trendline." : ""}` : view === "waves" && count ? `Levels belong to the ${data.views[tf].waves.length > 1 ? "preferred " : ""}count drawn.` : "Levels are from the daily chart."}</div>
+          <Chart data={data.charts[tf]} view={view} pattern={pattern} divergence={divergence} trendline={data.views[tf].rsi.trendline} waveBars={big ? big.bars : count?.bars ?? 0} big={big} levels={levels} />
+          <div className="mute">Grey 20, blue 50, purple 200 period average. Lower panel: RSI (14). {view === "patterns" && pattern ? "Levels belong to the pattern drawn." : view === "rsi" && divergence ? `${divergence.live ? "Levels belong to the divergence drawn." : "This divergence has ended, so its levels are not drawn."}${study?.trendline.length ? " Dashed blue line: RSI trendline." : ""}` : big ? `Red: the move before. Blue: the main count. Dotted and dashed: smaller waves inside it.${big.ahead ? " Dashed green is a scenario, and its timing is not a forecast." : ""}` : view === "waves" && count ? `Levels belong to the ${data.views[tf].waves.length > 1 ? "preferred " : ""}count drawn.` : "Levels are from the daily chart."}</div>
         </section>
         <div className="two">
           <section className="card">
             {view === "waves" && <>
               <h2>Elliott wave ({tf})</h2>
+              <div className="tabs">{([["big", "Bigger picture"], ["recent", "Latest swings"]] as const).map(([v, label]) => <button key={v} aria-pressed={degree === v} onClick={() => setDegree(v)}>{label}</button>)}</div>
+              {degree === "big" && (big ? <><h3>{big.heading}</h3><Sections items={big.sections} /></> : <p>There is too little price history for a bigger count.</p>)}
+              {degree === "recent" && <>
               {data.views[tf].waves.length === 0 && <p>No clear count right now. The recent swings do not pass the wave rules, so none is drawn.</p>}
               {data.views[tf].waves.map(c => <div key={c.heading}><h3>{c.heading}</h3><Sections items={c.sections} /></div>)}
               {data.waveConflict && <p className="warn">{data.waveConflict}</p>}
-              <div className="mute">A wave is called done only after price has turned by the swing size from its end. Every count passes the published wave rules, but more than one count can do so, and analysts often disagree. Meeting more guidelines did not make counts more reliable in tests.</div>
+              </>}
+              <div className="mute">{degree === "big" ? "The bigger picture starts from the highest and lowest price on the chart. Smaller waves are called five only when they pass the published rules. " : ""}A wave is called done only after price has turned by the swing size from its end. Every count passes the published wave rules, but more than one count can do so, and analysts often disagree. Meeting more guidelines did not make counts more reliable in tests.</div>
             </>}
             {view === "demark" && <><h2>DeMark ({tf})</h2><Sections items={data.views[tf].demark} /></>}
             {view === "patterns" && <>
