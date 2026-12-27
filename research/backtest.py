@@ -29,15 +29,22 @@ def signals(O,H,L,C,V):
     n=len(C); S=collections.defaultdict(list)  # name -> (i, stop)
     r=rsi(C); s20,s50,s200=sma(C,20),sma(C,50),sma(C,200)
     tr=np.maximum(H-L,np.maximum(abs(H-np.roll(C,1)),abs(L-np.roll(C,1)))); atr=sma(tr,14); v20=sma(V,20)
-    bs=ss=0; cd=None; run=[]; 
+    # DeMark. A new buy setup restarts a running countdown only at 22 bars, or if its true range is
+    # 100-200% of the buy setup before it. Same rule as lib/engine/demark.ts.
+    bs=ss=0; cd=None; before=None; hi=lo=low=0
     for i in range(4,n):
-        bs=bs+1 if C[i]<C[i-4] else 0; ss=ss+1 if C[i]>C[i-4] else 0
-        if bs==1: run=[]
-        if 1<=bs<=9:
-            run.append(i)
-            if bs==9:
-                S['DeMark buy 9'].append((i,L[i-8:i+1].min()))
-                t=max(max(H[j],C[j-1]) for j in run); cd={'n':0,'c8':None,'t':t,'lo':L[i-8:i+1].min()}
+        down=C[i]<C[i-4]
+        if not down and bs>=9: before=hi-lo
+        bs=bs+1 if down else 0; ss=ss+1 if C[i]>C[i-4] else 0
+        if bs:
+            th,tl=max(H[i],C[i-1]),min(L[i],C[i-1])
+            hi,lo,low=(th,tl,L[i]) if bs==1 else (max(hi,th),min(lo,tl),min(low,L[i]))
+            if bs==9: S['DeMark buy 9'].append((i,low)); tdst=hi
+            if bs>=9:
+                start=i-bs
+                if cd: go=(cd['run']!=start and before is not None and before<=hi-lo<=2*before) or bs==22
+                else: go=bs==9
+                if go: cd={'n':0,'c8':None,'t':tdst,'lo':low,'run':start}
         if ss==9:
             S['DeMark sell 9 (bearish)'].append((i,None)); cd=None
         if cd:
@@ -167,3 +174,17 @@ for k,v in sorted(res.items()):
     print('\n'+k); print(' ALL ',rep(v)); print(' 17-21',rep([x for x in v if x['d'].year<=2021])); print(' 22-26',rep([x for x in v if x['d'].year>=2022]))
 for h in (20,60):
     v=np.array([base[h][d] for d in base[h]]); print('base',h,'avg',v[:,0].mean(),'win',v[:,2].mean())
+# Write the signal tables shown on the dashboard. The other sections of record.json come from the .ts scripts.
+import pathlib
+path=pathlib.Path(__file__).resolve().parent.parent/'lib'/'record.json'
+if path.exists():
+    rec=json.loads(path.read_text())
+    ex=lambda v:round(float(np.nanmean([x['x60'] for x in v]))*100,1)
+    buy,warn={},{}
+    for k,v in res.items():
+        if '(bearish)' in k: warn[k.replace(' (bearish)','')]=dict(n=len(v),excess60=ex(v)); continue
+        P,R=np.array([x['sim'] for x in v]).T
+        buy['Random day (benchmark)' if k.startswith('RANDOM') else k]=dict(n=len(v),win=round(float((P>0).mean())*100),avg=round(float(P.mean())*100,1),r=round(float(R.mean()),2),excess60=ex(v))
+    rec['universe']=f'{len(arr)} current Nifty 500 stocks, signals from late 2017'
+    rec['buy']=dict(sorted(buy.items(),key=lambda x:-x[1]['r'])); rec['warn']=dict(sorted(warn.items()))
+    path.write_text(json.dumps(rec,indent=1,ensure_ascii=False)+'\n')
