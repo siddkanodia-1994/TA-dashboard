@@ -40,7 +40,7 @@
 
 ## Wave 3 stocks tab
 - The owner's choices (27 Dec): all NSE and BSE stocks above ₹500 crore, one refresh a day after the close, 20 trading days on the list after wave 3 starts, rising and falling stocks in separate lists, and a default limit of ₹1,000 crore that the browser remembers. They approved the scheduled job and its table.
-- `COLUMNS` in app/Wave3.tsx defines every column. The Columns menu hides them, and the browser remembers it; `START_HIDDEN` lists those hidden at first. The owner wants this tab tidy: one row of controls, the past record in one line, and explanations under "How to read this list". "Target upside" is the average of the two targets against the price (`targetMove()`).
+- `COLUMNS` in app/Wave3.tsx defines every column. The Columns menu hides them, and the browser remembers it; `START_HIDDEN` lists those hidden at first. Every heading sorts its list on click (`sort` on each column, `sortLines()`); each list keeps its own order in the browser. The owner wants this tab tidy: one row of controls, the past record in one line, and explanations under "How to read this list". "Target upside" is the average of the two targets against the price (`targetMove()`).
 - lib/wave3.ts: rules and filtering. The list opens on `dailyReading()` from lib/engine/nesting.ts, the same daily "Bigger picture" reading a stock's page shows first, with the weekly reading and whether the daily count fits inside it. `wave12()` at 12% and 8% are the other two views. app/Wave3.tsx draws the tab. If a wave rule changes, rerun research/wave3.ts.
 - Finding: falling counts reached their level less often than chance (68% against 72%), so the tab says so. Keep that line while it is true.
 - lib/universe.json is written by research/universe.py: each company's market cap on a reference day, which `read()` moves by the price since. NSE and NSE SME stocks use NSE's daily market cap file, BSE-only stocks AMFI's half-year average. Rerun it every quarter, or new listings and share issues are missed, and update the AMFI file name every half year. About 50 BSE-only companies are skipped because Yahoo has too little history to size them.
@@ -74,7 +74,7 @@
 ## State (27 Dec 2026)
 - Version 1 is deployed on Vercel (project `ta-dashboard`); pushes to `main` deploy to production.
 - Prices come from Yahoo. BSE listings with under 250 days fall back to the NSE listing of the same company.
-- `npm test` (57 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
+- `npm test` (58 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
 - The log covers stocks someone opens, not the whole market, so its score is not a fair sample until the screener (step 3) logs every stock. Bars logged before 16:00 IST are marked provisional.
 - The owner wants colleagues-only access. First confirm that `APP_PASSWORD` is set in Vercel and that this repository is private.
 
