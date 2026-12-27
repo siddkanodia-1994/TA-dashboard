@@ -148,7 +148,7 @@ function waveRecord(c: Count, tf: Frame, done: boolean): string {
 function recordText(r: WaveRecord | undefined, side: "up" | "down", good: string, bad: string): string {
   if (!r || r.decided < 100) return "Too few past cases to judge.";
   const noise = Math.max(5, 200 * Math.sqrt((r.reached / 100) * (1 - r.reached / 100) / r.decided)), gap = r.reached - r.chance;
-  return `In ${r.decided.toLocaleString("en-IN")} past cases that were settled, price reached ${good} before ${bad} ${r.reached}% of the time. Chance alone would give about ${r.chance}%, so this reading has done ${gap > noise ? `somewhat better than chance${side === "up" ? ", helped by a rising market and by testing only companies that are worth over about ₹350 crore today" : ""}` : gap < -noise ? "worse than chance" : "about the same as chance"}.`;
+  return `In ${r.decided.toLocaleString("en-IN")} past cases that were settled, price reached ${good} before ${bad} ${r.reached}% of the time. Chance alone would give about ${r.chance}%, so this reading has done ${gap > noise ? `somewhat better than chance${side === "up" ? ", helped by a rising market and by testing only companies that are worth over ₹500 crore today" : ""}` : gap < -noise ? "worse than chance" : "about the same as chance"}.`;
 }
 export function explainWaves(counts: Count[], B: Bar[], tf: Frame): CountView[] {
   const price = B[B.length - 1].c;
