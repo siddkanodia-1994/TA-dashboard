@@ -35,4 +35,4 @@ h3{font-size:14px;margin:12px 0 6px}.explain{margin:0 0 12px}.explain>div{paddin
 .pagetabs{display:flex;gap:4px;margin-top:14px;border-bottom:1px solid var(--line);overflow-x:auto}.pagetabs button{border:0;border-bottom:2px solid transparent;background:none;padding:9px 14px;font:inherit;font-size:15px;color:var(--mute);cursor:pointer;white-space:nowrap}
 .pagetabs button:hover{color:var(--ink)}.pagetabs button[aria-current]{color:var(--acc);border-color:var(--acc);font-weight:600}.more{margin-left:auto;border:0;background:none;padding:0;font:inherit;color:var(--acc);cursor:pointer;text-decoration:underline}
 .filters{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin-bottom:8px}.filters .tabs{margin:0}.filters input{width:110px;padding:5px 8px;font:inherit;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
-.wave3 td{vertical-align:top}.wave3 a{color:var(--acc)}.wave3 td:not(:first-child):not(:last-child){white-space:nowrap}
+.wave3+.more{margin:10px 0 0}.wave3 td{vertical-align:top}.wave3 a{color:var(--acc)}.wave3 td:not(:first-child):not(:last-child){white-space:nowrap}

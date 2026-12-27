@@ -1285,5 +1285,35 @@
     "se": 0.5
    }
   }
+ },
+ "levels": {
+  "stocks": 492,
+  "asOf": "2026-09-24",
+  "room": 1,
+  "confirmed": {
+   "n": 12562,
+   "hit1": 73,
+   "randomHit1": 72,
+   "stopped": 21,
+   "randomStopped": 22,
+   "avg": 0.4,
+   "randomAvg": 0.2,
+   "risk": 11.3,
+   "rr": 0.59,
+   "excess": -0.2,
+   "se": 0.11
+  },
+  "support": {
+   "n": 45281,
+   "in5": 8,
+   "in20": 27,
+   "random20": 28,
+   "tight": 23,
+   "tightIn5": 13,
+   "breaks": 20753,
+   "back10": 69,
+   "excess": -0.4,
+   "se": 0.29
+  }
  }
 }

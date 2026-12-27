@@ -33,17 +33,21 @@ export function study(all: Bar[][], tf: Tf) {
   const move = (k: number, i: number) => bars[k][i + H].c / bars[k][i + 1].o - 1, day: Record<string, [number, number]> = {};
   bars.forEach((B, k) => { for (let i = first; i + H + 1 < B.length; i++) if (usable(k, i)) { const d = (day[B[i].d] ??= [0, 0]); d[0] += move(k, i); d[1]++; } });
   let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  /** Up to five random usable days in the same stock. */
+  const days = (k: number) => {
+    const out: number[] = [];
+    for (let t = 0; t < 50 && out.length < 5; t++) { const i = first + Math.floor(rnd() * (bars[k].length - first - H - 2)); if (usable(k, i)) out.push(i); }
+    return out;
+  };
   return {
-    bars, usable, asOf: Object.keys(day).sort().at(-1),
+    bars, usable, days, asOf: Object.keys(day).sort().at(-1),
     /** Benchmark 1: the same percentage stop and targets from five random bars in the same stock. */
     random(k: number, at: number, p: Plan): number[][] {
-      const B = bars[k], ref: number[][] = [];
-      for (let t = 0; t < 50 && ref.length < 5; t++) {
-        const i = first + Math.floor(rnd() * (B.length - first - H - 2)); if (!usable(k, i)) continue;
+      const B = bars[k];
+      return days(k).map(i => {
         const f = B[i].c / B[at].c, h = follow(B, { at: i, side: p.side, stop: p.stop * f, targets: [p.targets[0] * f, p.targets[1] * f] }, i + H);
-        ref.push([+h.hit1, +h.hit2]);
-      }
-      return ref;
+        return [+h.hit1, +h.hit2];
+      });
     },
     /** Benchmark 2: the move over the next bars minus the average stock from the same date. The standard error is clustered by quarter, because the windows overlap. */
     excess(c: [number, number][]) {

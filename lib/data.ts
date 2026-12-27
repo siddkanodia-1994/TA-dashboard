@@ -27,19 +27,23 @@ async function fetchHistory(symbol: string): Promise<History> {
   if (!r.ok) throw new Error(r.status === 404 ? "No price data for this symbol" : `Price feed failed (${r.status})`);
   const res = (await r.json()).chart.result?.[0];
   if (!res?.timestamp) throw new Error("No price data for this symbol");
-  const q = res.indicators.quote[0];
-  const bars: Bar[] = [];
-  res.timestamp.forEach((t: number, k: number) => {
+  const bars = toBars(res);
+  return {
+    symbol, name: res.meta.longName || res.meta.shortName || symbol, bars,
+    asOf: new Date(res.meta.regularMarketTime * 1000).toISOString(), adjustments: adjust(bars),
+  };
+}
+/** Daily bars from one Yahoo chart result, without days that had no trade. */
+export function toBars(res: any): Bar[] {
+  const q = res.indicators.quote[0], bars: Bar[] = [];
+  (res.timestamp ?? []).forEach((t: number, k: number) => {
     const o = q.open[k], h = q.high[k], l = q.low[k], c = q.close[k], v = q.volume[k];
     if (o == null || h == null || l == null || c == null || !v || c <= 0 || o <= 0) return;
     const d = new Date((t + 19800) * 1000).toISOString().slice(0, 10);
     const bar = { d, o, h, l, c, v };
     if (bars.length && bars[bars.length - 1].d === d) bars[bars.length - 1] = bar; else bars.push(bar);
   });
-  return {
-    symbol, name: res.meta.longName || res.meta.shortName || symbol, bars,
-    asOf: new Date(res.meta.regularMarketTime * 1000).toISOString(), adjustments: adjust(bars),
-  };
+  return bars;
 }
 /** Nifty 50 closes, for relative strength. Kept separate because index volume is often missing, and null on failure so a stock still loads. */
 export async function nifty(): Promise<Close[] | null> {

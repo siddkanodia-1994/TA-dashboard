@@ -22,6 +22,11 @@
 - Ranks compare a reading with the stock's own past (500 days, 260 weeks). Volume uses the last finished day or week. The readings have not been backtested.
 - Nifty closes come from `nifty()` in lib/data.ts; if that fails, only the "Strength vs Nifty 50" row is empty.
 
+## Summary card levels
+- lib/engine/levels.ts. Swings are 6%. Confirmation is the nearest swing high above the price, and targets are the next ones up. Support is the latest swing low at least 1 ATR (`ROOM`) below the price. A closer low is named in the text but does not cancel the view.
+- Support is worked out afresh each day, so it can move to a lower swing low as price nears it, before any close below it.
+- lib/record.json "levels" is written by research/levels.ts (492 stocks). Rerun it when a rule in levels.ts changes. Finding: the room halved closes below support within 5 days (15% to 8%), but neither the old nor the new levels did better than random days, so always show the record.
+
 ## Elliott counts
 - lib/engine/elliott.ts. Rules decide if a count exists: wave 2 stays beyond the start of wave 1, wave 3 is never the shortest, wave 4 stays out of wave 1 (except in a diagonal). Ours on top: a wave is done only after price turns by the swing size, a count starts at the extreme of the 30 bars before it, and wave 2 retraces 38.2-78.6%.
 - The Elliott view draws the preferred count from its first wave, with its own confirm, cancel and target levels. "Weak fit" means under half its guidelines are met.
@@ -31,12 +36,13 @@
 - lib/engine/nesting.ts fits the daily count inside the weekly one: the weekly count is read first, and the daily count must contain the end of the weekly correction (wave (2) or (4)) and point the same way, unless that correction is still open. If the daily chart's own count fails this, one starting at the weekly turning point is used. It is never forced: five waves into that point, or no valid count, is shown as a conflict. Always get the daily count from `dailyReading()`, not from `bigPicture()` alone. In 2,338 past cases where the two methods differed, weekly-first reached confirmation 72% (chance 66%) against 52% (chance 58%).
 - lib/record.json "waves" is written by research/waves.ts (492 stocks). Rerun it when a rule changes. Finding: counts reach their confirmation level about as often as chance, so always show the record.
 
-## Wave 3 stocks tab (draft)
-- lib/wave3.ts: rules and filtering, upward waves only. The list opens on `dailyReading()` from lib/engine/nesting.ts, the same daily "Bigger picture" reading a stock's page shows first, with the weekly reading and whether the daily count fits inside it. `wave12()` at 12% and 8% are the other two views. If a wave rule changes, rerun research/wave3.ts.
-- A started stock stays 20 trading days while it closes above wave 1. app/Wave3.tsx draws the tab; the default limit is ₹1,000 crore and the browser remembers a change.
-- lib/wave3.json is a saved list written by research/wave3.ts (Nifty 500 stocks, 24 Dec 2026). Market cap is price times Yahoo's last reported share count. It matched Trendlyne on three stocks once both used the same day's price.
-- Yahoo gives no share counts for BSE symbols and its screener needs a login cookie. A full NSE and BSE company list is still needed.
-- The owner has been asked about coverage, refresh, listing period and falling stocks. Do not add the scheduled job or its table before the owner approves them.
+## Wave 3 stocks tab
+- The owner's choices (27 Dec): all NSE and BSE stocks above ₹500 crore, one refresh a day after the close, 20 trading days on the list after wave 3 starts, rising and falling stocks in separate lists, and a default limit of ₹1,000 crore that the browser remembers. They approved the scheduled job and its table.
+- lib/wave3.ts: rules and filtering. The list opens on `dailyReading()` from lib/engine/nesting.ts, the same daily "Bigger picture" reading a stock's page shows first, with the weekly reading and whether the daily count fits inside it. `wave12()` at 12% and 8% are the other two views. app/Wave3.tsx draws the tab. If a wave rule changes, rerun research/wave3.ts.
+- Finding: falling counts reached their level less often than chance (67% against 71%), so the tab says so. Keep that line while it is true. Stocks outside the Nifty 500 were never tested.
+- lib/universe.json is written by research/universe.py: each company's market cap on a reference day, which `read()` moves by the price since. NSE and NSE SME stocks use NSE's daily market cap file, BSE-only stocks AMFI's half-year average. Rerun it every quarter, or new listings and share issues are missed, and update the AMFI file name every half year. About 50 BSE-only companies are skipped because Yahoo has too little history to size them.
+- lib/scan.ts is the daily scan, called at app/api/scan by the schedule in vercel.json (17:00 IST, weekdays, production only). It saves one row per day in `wave3_scans` and never changes it. It does nothing if the day is saved or the market is open, and saves nothing if over 10% of price requests fail. A preview runs the scan without saving. The middleware leaves this address open; set `CRON_SECRET` in Vercel to refuse other callers.
+- The tab shows the latest saved list, or lib/wave3.json (from research/wave3.ts) if there is none or it is newer.
 
 ## Chart patterns
 - lib/engine/shapes.ts: seventeen shapes with outline, stop and targets (62% and 100% of the measured move). Rectangles, symmetrical triangles and broadening patterns can break either way: the downside twin is named "... breakdown" and is shown once with the other while forming. lib/explain.ts: text for the panel that follows the chart toggle.
@@ -63,7 +69,7 @@
 ## State (27 Dec 2026)
 - Version 1 is deployed on Vercel (project `ta-dashboard`); pushes to `main` deploy to production.
 - Prices come from Yahoo. BSE listings with under 250 days fall back to the NSE listing of the same company.
-- `npm test` (48 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
+- `npm test` (54 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
 - The log covers stocks someone opens, not the whole market, so its score is not a fair sample until the screener (step 3) logs every stock. Bars logged before 16:00 IST are marked provisional.
 - The owner wants colleagues-only access. First confirm that `APP_PASSWORD` is set in Vercel and that this repository is private.
 
