@@ -33,7 +33,7 @@ export default function LevelsChart({ bars: all, tf, levels, bigger, averages }:
   const right = w - TAG, room = right - 8, fit = room / all.length, share = narrow ? PHONE[tf] : 1;
   const scrolls = fit < WIDTH[tf].least * share, slot = scrolls ? WIDTH[tf].wide * share : fit;
   const view = scrolls ? Math.max(1, Math.floor(room / slot)) : all.length, hidden = all.length - view, back = Math.min(scrolled, hidden);
-  const bars = all.slice(hidden - back, all.length - back), last = bars.length - 1, floor = h - 24, body = Math.min(9, Math.max(1, slot * 0.65));
+  const bars = all.slice(hidden - back, all.length - back), last = bars.length - 1, floor = h - 24, body = Math.min(9, Math.max(1, slot * 0.72));
   // A new timeframe, period or width starts at the latest bar.
   useLayoutEffect(() => { setScrolled(0); setAt(null); if (scroller.current) scroller.current.scrollLeft = scroller.current.scrollWidth; }, [all, w]);
   // The price scale lets go of the levels over the first sixth of a screen, so that old, much lower prices stay readable.
@@ -64,11 +64,12 @@ export default function LevelsChart({ bars: all, tf, levels, bigger, averages }:
       {w > 0 && <svg width={w} height={h} role="img" aria-label={`Prices since ${day(bars[0].d)} with ${levels.map(l => `${l.name.toLowerCase()} ${rupees(l.price)}`).join(", ")}`}>
         {grid.map(g => <line key={g} x1={0} x2={right} y1={y(g)} y2={y(g)} stroke="#f0f0ec" />)}
         {dates.map(i => <text key={i} x={x(i)} y={floor + 20} fontSize={11} fill="#77797f">{dated(i)}</text>)}
+        {/* The averages stay thin, light and behind the candles, which are the main thing on the chart. */}
+        {lines.map(a => <polyline key={a.color} points={a.values.flatMap((v, i) => (Number.isFinite(v) ? [`${x(i)},${y(v)}`] : [])).join(" ")} fill="none" stroke={a.color} strokeWidth={1.1} opacity={0.65} strokeLinejoin="round" />)}
         {bars.map((b, i) => {
-          const top = y(Math.max(b.o, b.c)), color = b.c >= b.o ? "#5fae86" : "#d58079";
+          const top = y(Math.max(b.o, b.c)), color = b.c >= b.o ? "#12905a" : "#d43d33";
           return <g key={b.d}><line x1={x(i)} x2={x(i)} y1={y(b.h)} y2={y(b.l)} stroke={color} /><rect x={x(i) - body / 2} width={body} y={top} height={Math.max(1, y(Math.min(b.o, b.c)) - top)} fill={color} /></g>;
         })}
-        {lines.map(a => <polyline key={a.color} points={a.values.flatMap((v, i) => (Number.isFinite(v) ? [`${x(i)},${y(v)}`] : [])).join(" ")} fill="none" stroke={a.color} strokeWidth={1.7} strokeLinejoin="round" />)}
         {levels.map((l, k) => <g key={l.name} opacity={inside(l.price) ? 1 : 0.45}>
           {inside(l.price) && <line x1={0} x2={right} y1={y(l.price)} y2={y(l.price)} stroke={l.color} strokeDasharray={l.price === now ? "1 3" : undefined} opacity={0.6} />}
           {inside(l.price) && <line x1={right} x2={right + 8} y1={y(l.price)} y2={tags[k]} stroke={l.color} opacity={0.4} />}
