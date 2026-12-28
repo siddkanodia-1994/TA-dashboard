@@ -775,292 +775,292 @@
   "stocks": 1561,
   "daily": {
    "diagonal done|down": {
-    "n": 655,
-    "decided": 510,
-    "reached": 47,
-    "chance": 56
+    "n": 564,
+    "decided": 456,
+    "reached": 54,
+    "chance": 60
    },
    "diagonal done|up": {
-    "n": 886,
-    "decided": 803,
-    "reached": 60,
-    "chance": 54
+    "n": 829,
+    "decided": 739,
+    "reached": 56,
+    "chance": 50
    },
    "double correction|down": {
-    "n": 412,
-    "decided": 366,
-    "reached": 59,
-    "chance": 64
+    "n": 414,
+    "decided": 369,
+    "reached": 58,
+    "chance": 62
    },
    "double correction|up": {
-    "n": 1060,
-    "decided": 978,
-    "reached": 56,
-    "chance": 53
+    "n": 1094,
+    "decided": 1013,
+    "reached": 54,
+    "chance": 52
    },
    "five waves done|down": {
-    "n": 1200,
-    "decided": 1132,
+    "n": 1180,
+    "decided": 1119,
     "reached": 66,
-    "chance": 72
+    "chance": 71
    },
    "five waves done|up": {
-    "n": 1262,
-    "decided": 1150,
-    "reached": 70,
+    "n": 1279,
+    "decided": 1169,
+    "reached": 69,
     "chance": 65
    },
    "flat|down": {
-    "n": 7410,
-    "decided": 6381,
+    "n": 7473,
+    "decided": 6425,
     "reached": 61,
-    "chance": 64
+    "chance": 63
    },
    "flat|up": {
-    "n": 7717,
-    "decided": 6905,
+    "n": 7809,
+    "decided": 6987,
     "reached": 55,
     "chance": 52
    },
    "leading diagonal|down": {
-    "n": 370,
-    "decided": 321,
+    "n": 287,
+    "decided": 254,
     "reached": 65,
-    "chance": 67
+    "chance": 65
    },
    "leading diagonal|up": {
-    "n": 374,
-    "decided": 344,
-    "reached": 55,
-    "chance": 54
+    "n": 322,
+    "decided": 296,
+    "reached": 58,
+    "chance": 53
    },
    "three-part move|down": {
-    "n": 2519,
-    "decided": 2209,
-    "reached": 57,
+    "n": 2474,
+    "decided": 2167,
+    "reached": 58,
     "chance": 61
    },
    "three-part move|up": {
-    "n": 3122,
-    "decided": 2783,
+    "n": 3189,
+    "decided": 2854,
     "reached": 49,
     "chance": 48
    },
    "triangle|down": {
-    "n": 1502,
-    "decided": 1274,
-    "reached": 59,
-    "chance": 63
+    "n": 1524,
+    "decided": 1291,
+    "reached": 60,
+    "chance": 64
    },
    "triangle|up": {
-    "n": 1726,
-    "decided": 1463,
-    "reached": 52,
+    "n": 1808,
+    "decided": 1548,
+    "reached": 54,
     "chance": 49
    },
    "triple correction|down": {
-    "n": 302,
-    "decided": 257,
+    "n": 343,
+    "decided": 289,
     "reached": 53,
-    "chance": 62
+    "chance": 59
    },
    "triple correction|up": {
-    "n": 659,
-    "decided": 591,
-    "reached": 53,
-    "chance": 51
+    "n": 718,
+    "decided": 652,
+    "reached": 55,
+    "chance": 52
    },
    "wave 2 forming|down": {
-    "n": 5975,
-    "decided": 5214,
+    "n": 6074,
+    "decided": 5335,
     "reached": 64,
     "chance": 65
    },
    "wave 2 forming|up": {
-    "n": 5451,
-    "decided": 4301,
-    "reached": 64,
+    "n": 5459,
+    "decided": 4308,
+    "reached": 65,
     "chance": 55
    },
    "wave 3 possible|down": {
-    "n": 2442,
-    "decided": 2383,
+    "n": 2473,
+    "decided": 2411,
     "reached": 70,
-    "chance": 72
+    "chance": 71
    },
    "wave 3 possible|up": {
     "n": 4320,
-    "decided": 4161,
-    "reached": 58,
-    "chance": 55
+    "decided": 4163,
+    "reached": 56,
+    "chance": 54
    },
    "wave 3 started|down": {
-    "n": 674,
-    "decided": 669,
-    "reached": 80,
-    "chance": 85
+    "n": 806,
+    "decided": 803,
+    "reached": 82,
+    "chance": 84
    },
    "wave 3 started|up": {
-    "n": 786,
-    "decided": 774,
-    "reached": 85,
+    "n": 813,
+    "decided": 797,
+    "reached": 83,
     "chance": 82
    },
    "wave 4 forming|down": {
-    "n": 922,
-    "decided": 840,
-    "reached": 54,
+    "n": 1003,
+    "decided": 916,
+    "reached": 53,
     "chance": 53
    },
    "wave 4 forming|up": {
-    "n": 980,
-    "decided": 834,
+    "n": 978,
+    "decided": 826,
     "reached": 54,
-    "chance": 44
+    "chance": 45
    },
    "wave 5 possible|down": {
-    "n": 314,
-    "decided": 308,
-    "reached": 68,
-    "chance": 71
+    "n": 295,
+    "decided": 288,
+    "reached": 69,
+    "chance": 70
    },
    "wave 5 possible|up": {
-    "n": 725,
-    "decided": 690,
-    "reached": 59,
+    "n": 746,
+    "decided": 716,
+    "reached": 58,
     "chance": 54
    },
    "wave 5 started|down": {
-    "n": 78,
-    "decided": 78,
-    "reached": 83,
+    "n": 83,
+    "decided": 82,
+    "reached": 82,
     "chance": 87
    },
    "wave 5 started|up": {
-    "n": 119,
-    "decided": 118,
+    "n": 118,
+    "decided": 117,
     "reached": 87,
-    "chance": 82
+    "chance": 81
    }
   },
   "weekly": {
    "diagonal done|down": {
-    "n": 406,
-    "decided": 274,
-    "reached": 34,
-    "chance": 53
+    "n": 262,
+    "decided": 190,
+    "reached": 44,
+    "chance": 61
    },
    "diagonal done|up": {
-    "n": 851,
-    "decided": 693,
-    "reached": 58,
+    "n": 700,
+    "decided": 552,
+    "reached": 64,
     "chance": 53
    },
    "double correction|down": {
-    "n": 194,
-    "decided": 180,
+    "n": 193,
+    "decided": 179,
     "reached": 64,
-    "chance": 66
+    "chance": 65
    },
    "double correction|up": {
-    "n": 1022,
-    "decided": 840,
-    "reached": 53,
+    "n": 1031,
+    "decided": 846,
+    "reached": 54,
     "chance": 51
    },
    "five waves done|down": {
-    "n": 1250,
-    "decided": 1069,
+    "n": 1224,
+    "decided": 1045,
     "reached": 63,
     "chance": 71
    },
    "five waves done|up": {
-    "n": 1006,
-    "decided": 900,
+    "n": 1007,
+    "decided": 903,
     "reached": 67,
     "chance": 65
    },
    "flat|down": {
-    "n": 4062,
-    "decided": 3473,
-    "reached": 65,
+    "n": 4100,
+    "decided": 3510,
+    "reached": 66,
     "chance": 69
    },
    "flat|up": {
-    "n": 5966,
-    "decided": 4843,
+    "n": 6005,
+    "decided": 4872,
     "reached": 59,
     "chance": 52
    },
    "leading diagonal|down": {
-    "n": 140,
-    "decided": 134,
-    "reached": 71,
-    "chance": 74
+    "n": 108,
+    "decided": 101,
+    "reached": 69,
+    "chance": 75
    },
    "leading diagonal|up": {
-    "n": 309,
-    "decided": 268,
-    "reached": 59,
-    "chance": 56
+    "n": 232,
+    "decided": 197,
+    "reached": 58,
+    "chance": 54
    },
    "three-part move|down": {
-    "n": 1486,
-    "decided": 1196,
+    "n": 1482,
+    "decided": 1198,
     "reached": 50,
     "chance": 63
    },
    "three-part move|up": {
-    "n": 2951,
-    "decided": 2377,
+    "n": 2961,
+    "decided": 2386,
     "reached": 53,
     "chance": 47
    },
    "triangle|down": {
-    "n": 711,
-    "decided": 596,
+    "n": 716,
+    "decided": 601,
     "reached": 61,
     "chance": 68
    },
    "triangle|up": {
-    "n": 1391,
-    "decided": 1028,
+    "n": 1394,
+    "decided": 1030,
     "reached": 54,
     "chance": 48
    },
    "triple correction|down": {
-    "n": 76,
-    "decided": 59,
-    "reached": 69,
-    "chance": 69
+    "n": 93,
+    "decided": 74,
+    "reached": 55,
+    "chance": 62
    },
    "triple correction|up": {
-    "n": 696,
-    "decided": 545,
-    "reached": 55,
+    "n": 750,
+    "decided": 603,
+    "reached": 53,
     "chance": 50
    },
    "wave 2 forming|down": {
     "n": 7777,
-    "decided": 5871,
+    "decided": 5875,
     "reached": 60,
     "chance": 67
    },
    "wave 2 forming|up": {
-    "n": 5740,
-    "decided": 3930,
+    "n": 5819,
+    "decided": 3968,
     "reached": 67,
     "chance": 53
    },
    "wave 3 possible|down": {
-    "n": 1673,
-    "decided": 1565,
+    "n": 1672,
+    "decided": 1564,
     "reached": 74,
     "chance": 75
    },
    "wave 3 possible|up": {
-    "n": 4262,
-    "decided": 3828,
+    "n": 4306,
+    "decided": 3866,
     "reached": 63,
     "chance": 53
    },
@@ -1071,26 +1071,26 @@
     "chance": 84
    },
    "wave 3 started|up": {
-    "n": 684,
-    "decided": 663,
+    "n": 690,
+    "decided": 669,
     "reached": 83,
     "chance": 81
    },
    "wave 4 forming|down": {
-    "n": 1066,
-    "decided": 908,
+    "n": 1072,
+    "decided": 913,
     "reached": 54,
     "chance": 56
    },
    "wave 4 forming|up": {
-    "n": 986,
-    "decided": 682,
+    "n": 990,
+    "decided": 686,
     "reached": 61,
     "chance": 45
    },
    "wave 5 possible|down": {
-    "n": 201,
-    "decided": 191,
+    "n": 203,
+    "decided": 193,
     "reached": 75,
     "chance": 74
    },
@@ -1101,14 +1101,14 @@
     "chance": 53
    },
    "wave 5 started|down": {
-    "n": 52,
-    "decided": 51,
+    "n": 51,
+    "decided": 50,
     "reached": 82,
-    "chance": 85
+    "chance": 84
    },
    "wave 5 started|up": {
-    "n": 117,
-    "decided": 115,
+    "n": 118,
+    "decided": 116,
     "reached": 81,
     "chance": 81
    }
@@ -1116,125 +1116,125 @@
   "big": {
    "daily": {
     "deep|down": {
-     "n": 1963,
-     "decided": 1721,
-     "reached": 34,
-     "chance": 45
+     "n": 1865,
+     "decided": 1636,
+     "reached": 33,
+     "chance": 44
     },
     "deep|up": {
-     "n": 4009,
-     "decided": 3586,
-     "reached": 38,
+     "n": 4119,
+     "decided": 3685,
+     "reached": 37,
      "chance": 35
     },
     "wave 2|down": {
-     "n": 10042,
-     "decided": 6544,
+     "n": 9629,
+     "decided": 6311,
      "reached": 68,
      "chance": 71
     },
     "wave 2|up": {
-     "n": 15779,
-     "decided": 11148,
+     "n": 16073,
+     "decided": 11369,
      "reached": 79,
-     "chance": 67
+     "chance": 68
     },
     "wave 3 possible|down": {
-     "n": 6712,
-     "decided": 4025,
-     "reached": 68,
+     "n": 6307,
+     "decided": 3733,
+     "reached": 67,
      "chance": 72
     },
     "wave 3 possible|up": {
-     "n": 15562,
-     "decided": 7235,
+     "n": 16229,
+     "decided": 7510,
      "reached": 85,
      "chance": 67
     },
     "wave 4|down": {
-     "n": 948,
-     "decided": 758,
-     "reached": 48,
-     "chance": 46
+     "n": 979,
+     "decided": 783,
+     "reached": 46,
+     "chance": 45
     },
     "wave 4|up": {
-     "n": 6264,
-     "decided": 4056,
+     "n": 6075,
+     "decided": 3848,
      "reached": 63,
-     "chance": 48
+     "chance": 49
     },
     "wave 5 possible|down": {
-     "n": 894,
-     "decided": 714,
-     "reached": 73,
+     "n": 947,
+     "decided": 762,
+     "reached": 74,
      "chance": 71
     },
     "wave 5 possible|up": {
-     "n": 3465,
-     "decided": 2313,
-     "reached": 87,
+     "n": 3550,
+     "decided": 2312,
+     "reached": 86,
      "chance": 69
     }
    },
    "weekly": {
     "deep|down": {
-     "n": 1088,
-     "decided": 938,
+     "n": 1059,
+     "decided": 907,
      "reached": 28,
      "chance": 43
     },
     "deep|up": {
-     "n": 3088,
-     "decided": 2552,
-     "reached": 47,
+     "n": 3277,
+     "decided": 2691,
+     "reached": 46,
      "chance": 36
     },
     "wave 2|down": {
-     "n": 9881,
-     "decided": 6659,
+     "n": 9255,
+     "decided": 6218,
      "reached": 58,
-     "chance": 70
+     "chance": 69
     },
     "wave 2|up": {
-     "n": 14172,
-     "decided": 10063,
-     "reached": 86,
+     "n": 14948,
+     "decided": 10549,
+     "reached": 85,
      "chance": 68
     },
     "wave 3 possible|down": {
-     "n": 5320,
-     "decided": 2584,
+     "n": 5011,
+     "decided": 2411,
      "reached": 51,
      "chance": 71
     },
     "wave 3 possible|up": {
-     "n": 12095,
-     "decided": 6660,
+     "n": 12661,
+     "decided": 6808,
      "reached": 92,
      "chance": 67
     },
     "wave 4|down": {
-     "n": 1144,
-     "decided": 1072,
-     "reached": 47,
+     "n": 1223,
+     "decided": 1151,
+     "reached": 46,
      "chance": 52
     },
     "wave 4|up": {
-     "n": 8038,
-     "decided": 5339,
-     "reached": 67,
+     "n": 8055,
+     "decided": 5157,
+     "reached": 68,
      "chance": 51
     },
     "wave 5 possible|down": {
-     "n": 409,
-     "decided": 356,
-     "reached": 69,
+     "n": 422,
+     "decided": 371,
+     "reached": 67,
      "chance": 73
     },
     "wave 5 possible|up": {
-     "n": 3258,
-     "decided": 2201,
-     "reached": 87,
+     "n": 3340,
+     "decided": 2216,
+     "reached": 88,
      "chance": 69
     }
    }
@@ -1242,29 +1242,29 @@
   "running": {
    "daily": {
     "down": {
-     "n": 483,
-     "decided": 405,
-     "reached": 88,
+     "n": 563,
+     "decided": 469,
+     "reached": 89,
      "chance": 87
     },
     "up": {
-     "n": 2198,
-     "decided": 2030,
+     "n": 2209,
+     "decided": 2015,
      "reached": 95,
      "chance": 86
     }
    },
    "weekly": {
     "down": {
-     "n": 480,
-     "decided": 445,
+     "n": 574,
+     "decided": 518,
      "reached": 78,
      "chance": 87
     },
     "up": {
-     "n": 2815,
-     "decided": 2620,
-     "reached": 93,
+     "n": 2817,
+     "decided": 2624,
+     "reached": 94,
      "chance": 86
     }
    }
