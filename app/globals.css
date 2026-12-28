@@ -67,3 +67,5 @@ table+.mute{margin-top:8px}
 @media(max-width:707px){.key{gap:2px 10px;font-size:12px}.key span{gap:4px}.key i{width:12px}.quote{text-align:left}.ladder{display:table}.plot{height:300px}.picker{gap:0 16px}.picker>div:nth-child(2){margin-left:0;order:3;flex-basis:100%}.picker .menu{margin-left:auto}.picker .panel{right:0;left:auto}}
 .wave3 th button{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer;white-space:nowrap}.wave3 th button:hover,.wave3 th[aria-sort]{color:var(--ink)}.wave3 th[aria-sort]{font-weight:600}
 .wave3 th span{display:inline-block;width:12px;margin-left:3px;font-size:9px;text-align:center;opacity:.35}.wave3 th[aria-sort] span{opacity:1;color:var(--acc)}
+/* A card that starts closed, with its heading showing. */
+.fold summary{cursor:pointer}.fold summary h2{display:inline;margin:0}.fold[open] summary{margin-bottom:12px}
