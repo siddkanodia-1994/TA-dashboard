@@ -9,7 +9,7 @@ export async function GET(req: NextRequest) {
     const [h, index] = await Promise.all([history(symbol), nifty()]);
     const a = analyze(h, index);
     after(() => logCall(a));
-    return NextResponse.json(a, { headers: { "Cache-Control": "private, max-age=900" } });
+    return NextResponse.json(a, { headers: { "Cache-Control": "private, no-store" } });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Analysis failed" }, { status: 502 });
   }

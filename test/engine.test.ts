@@ -570,3 +570,8 @@ test("a drawn EMA starts at the simple average and needs enough history", () => 
   assert.ok(line.slice(0, 2).every(Number.isNaN)); assert.deepEqual(line.slice(2), [4, 7, 8.5]);
   assert.ok(emaLine([1, 2], 3).every(Number.isNaN));
 });
+test("a price with no trades for over 10 days is flagged as old", () => {
+  const h = { symbol: "TEST.NS", name: "Test", bars: series, asOf: new Date().toISOString(), adjustments: [] };
+  const old = (days: number) => analyze(h, null, Date.parse(`${series.at(-1)!.d}T12:00:00+05:30`) + days * 864e5).warnings.some(w => w.startsWith("No trades in the feed"));
+  assert.deepEqual([old(0), old(10), old(11)], [false, false, true]);
+});
