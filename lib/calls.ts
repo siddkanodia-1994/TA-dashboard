@@ -4,7 +4,7 @@ import type { Analysis } from "./analyze";
 /** Raise this when a signal or level rule changes, so old and new calls are scored separately. 2: DeMark countdown restarts.
  * 3: reward to risk is measured from the confirmation level, demergers are adjusted.
  * 4: support is at least one ATR below the price. */
-export const RULES_VERSION = 4;
+export const RULES_VERSION = 5;
 
 const SCHEMA = `
 create table if not exists calls (

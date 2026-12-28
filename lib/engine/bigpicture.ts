@@ -62,7 +62,7 @@ function triangleAfter(all: Bar[], from: Point, swing: number): Legs | null {
   return null;
 }
 /** Splits a leg into five waves if some swing size gives a valid five, otherwise into three. The ends are not included. */
-function split(B: Bar[], a: Point, b: Point, names = { five: FIVE, three: ABC, combo: ["w", "x", "y", "x2", "z"] }): Legs {
+function split(B: Bar[], a: Point, b: Point, names = { five: FIVE, three: ABC, combo: ["w", "x", "y", "x2", "z"] }, lead = false): Legs {
   const none: Legs = { kind: "none", points: [] }; if (b.i - a.i < 5) return none;
   const s = b.p > a.p ? 1 : -1, leg = B.slice(a.i, b.i + 1), size = 1 - Math.min(a.p, b.p) / Math.max(a.p, b.p);
   const end = (x: Point, i: number, t: "H" | "L"): Pivot => ({ t, i, p: x.p, seen: i });
@@ -74,8 +74,8 @@ function split(B: Bar[], a: Point, b: Point, names = { five: FIVE, three: ABC, c
     const at = (labels: string[]) => q.slice(1).map((x, k) => ({ i: x.i + a.i, p: x.p, label: labels[k] }));
     const back = q.length > 2 ? Math.abs(q[2].p - q[1].p) / Math.abs(q[1].p - q[0].p) : 0;
     if (q.length === 6 && back >= RETRACE[0] && (valid(q, s) || diagonal(q, s))) return { kind: "five", form: valid(q, s) ? "impulse" : "diagonal", points: at(names.five) };
-    if (q.length === 6 && !growing && back >= 0.236 && diagonalKind(q.map(x => x.p * s)) === "expanding") growing = { kind: "five", form: "expanding diagonal", points: at(names.five) };
-    if (q.length === 6 && !triple && back >= 0.236 && tripleThree(q.map(x => x.p * s))) triple = { kind: "three", form: "wxyxz", points: at(names.combo) };
+    if (q.length === 6 && !growing && back >= 0.236 && diagonalKind(q.map(x => x.p * s), q.map(x => x.i)) === "expanding" && !lead) growing = { kind: "five", form: "expanding diagonal", points: at(names.five) };
+    if (q.length === 6 && !triple && back >= 0.236 && tripleThree(q.map(x => x.p * s), q.map(x => x.i))) triple = { kind: "three", form: "wxyxz", points: at(names.combo) };
     if (q.length === 6 && !shallowFive && back >= 0.236 && valid(q, s)) shallowFive = { kind: "five", form: "impulse", points: at(names.five) };
     if (q.length === 4 && !three && back >= RETRACE[0]) three = { kind: "three", points: at(names.three) };
     if (q.length === 4 && !shallow && back >= 0.236) shallow = { kind: "three", points: at(names.three) };
@@ -83,7 +83,7 @@ function split(B: Bar[], a: Point, b: Point, names = { five: FIVE, three: ABC, c
   // A second wave smaller than usual is accepted only when nothing better fits.
   if (!three && shallowFive) return shallowFive;
   three ??= shallow;
-  if (!three) return growing ?? triple ?? nested(leg, a, b, s, size, names.five) ?? none;
+  if (!three) return nested(leg, a, b, s, size, names.five) ?? growing ?? triple ?? none;
   // Wave C has five parts. A last leg with only three parts makes the move a double three, W-X-Y.
   const last = split(B, three.points[1], three.points[2]);
   if (last.kind !== "three" || last.points.length !== 3) return { ...three, form: Math.abs(three.points[1].p - three.points[0].p) >= 0.9 * Math.abs(three.points[0].p - a.p) ? "regular flat" : "zigzag" };
@@ -112,8 +112,9 @@ export function bigPicture(all: Bar[], swing: number, window: number, least = BI
   const origin = up ? low : top, start = up ? top : low, price = all[n - 1].c;
   const prior = anchor?.prior ?? split(all, start, origin, { five: ["1", "2", "3", "4", "5"], three: ["A", "B", "C"], combo: ["W", "X", "Y", "X2", "Z"] });
   const swings = (from: number, to: number, t: "H" | "L") => pivots(all.slice(from, to + 1), swing).filter(x => x.t === t && x.i > 0).map(x => ({ ...x, i: x.i + from }));
+  const leadLegs = (a: Point, b: Point) => split(all, a, b, undefined, true);
   // A largest move in five waves is itself wave (1), if the move since then looks like a wave (2).
-  if (!anchor && prior.kind === "five" && origin.i < n - 2) {
+  if (!anchor && prior.kind === "five" && prior.form !== "expanding diagonal" && origin.i < n - 2) {
     const two = extreme(with_, origin.i + 1), back = Math.abs(two.p - origin.p) / Math.abs(start.p - origin.p);
     if (back >= 0.236 && back <= RETRACE[1]) {
       const insideTwo = split(all, origin, two), turn = extreme(against, two.i), turned = two.i < n - 1 && Math.abs(turn.p / two.p - 1) > swing;
@@ -144,7 +145,7 @@ export function bigPicture(all: Bar[], swing: number, window: number, least = BI
   // A-B-C would be a correction inside a larger move the other way, so the move must have passed every earlier price.
   // A first leg without a clear five (common on weekly bars, which hide small swings) is stated in the text, as it is once wave (4) begins.
   if (!anchor && prior.kind === "three" && prior.points.length === 3) {
-    const [a, b] = prior.points, first = Math.abs(a.p - start.p), third = Math.abs(origin.p - b.p), r = Math.abs(a.p - b.p) / first, insideOne = split(all, start, a);
+    const [a, b] = prior.points, first = Math.abs(a.p - start.p), third = Math.abs(origin.p - b.p), r = Math.abs(a.p - b.p) / first, insideOne = leadLegs(start, a);
     const far = origin.i < n - 1 ? Math.abs(extreme(with_, origin.i + 1).p - origin.p) / third : 0, passed = all.slice(0, start.i).every(x => up ? x.l > origin.p : x.h < origin.p);
     if (third > first && r >= RETRACE[0] && r <= RETRACE[1] && far < 0.236 && passed) return {
       stage: "wave 3", trend: true, dir: up ? "down" : "up", prior: NONE, priorPct: 0, start: { ...start, label: "0" }, origin: { ...start, label: "0" },
@@ -166,14 +167,14 @@ export function bigPicture(all: Bar[], swing: number, window: number, least = BI
   if (Math.abs(one.p / origin.p - 1) < 1.5 * swing) return { ...base, stage: "turning" };
   const project = (from: number, wave: number) => [1, 1.618].map(k => from + s * k * wave);
   const two = one.i < n - 1 ? extreme(against, one.i + 1) : null, back = two ? ((one.p - two.p) * s) / size : 0;
-  const insideOne = split(all, origin, one);
+  const insideOne = leadLegs(origin, one);
   if (!two || back < 0.236) {
     // Near its extreme. A clear earlier pullback makes this wave (3) of a move that has already passed wave (1).
     const [a, b] = insideOne.kind === "three" ? insideOne.points : [], r = a && b ? ((a.p - b.p) * s) / ((a.p - origin.p) * s) : 0;
     if (a && b && r >= RETRACE[0] && r <= RETRACE[1]) {
-      const legs = split(all, origin, a), f = legs.kind === "five" ? null : flat(a, b), top = f?.one ?? a, wave = (top.p - origin.p) * s;
+      const legs = leadLegs(origin, a), f = legs.kind === "five" ? null : flat(a, b), top = f?.one ?? a, wave = (top.p - origin.p) * s;
       return {
-        ...base, stage: "wave 3", one: { ...top, label: "(1)" }, two: { ...b, label: "(2)" }, three: { ...one, label: "(3)?" }, insideThree: split(all, b, one), turn: swings(b.i, one.i, against).filter(x => (price - x.p) * s > 0).at(-1)?.p ?? null, insideOne: f ? split(all, origin, top) : legs, insideTwo: f?.inside ?? split(all, a, b),
+        ...base, stage: "wave 3", one: { ...top, label: "(1)" }, two: { ...b, label: "(2)" }, three: { ...one, label: "(3)?" }, insideThree: split(all, b, one), turn: swings(b.i, one.i, against).filter(x => (price - x.p) * s > 0).at(-1)?.p ?? null, insideOne: f ? leadLegs(origin, top) : legs, insideTwo: f?.inside ?? split(all, a, b),
         back: ((top.p - b.p) * s) / wave, confirm: top.p, warning: b.p, targets: project(b.p, wave), best: one.p,
       };
     }
@@ -198,7 +199,7 @@ export function bigPicture(all: Bar[], swing: number, window: number, least = BI
   const last = pivots(all.slice(origin.i, one.i + 1), swing).filter(x => x.t === against && x.i > 0).at(-1);
   const stage: BigStage = f ? (turned ? "wave 3 possible" : "wave 2") : back > RETRACE[1] ? "deep" : turned && back >= RETRACE[0] ? "wave 3 possible" : "wave 2";
   return {
-    ...base, running: short, truncated: cut, stage, one: { ...(f?.one ?? one), label: "(1)" }, two: { ...two, label: stage === "wave 3 possible" ? "(2)" : "(2)?" }, insideOne: f ? split(all, origin, f.one) : insideOne, insideTwo, back: f ? ((f.one.p - two.p) * s) / ((f.one.p - origin.p) * s) : back,
+    ...base, running: short, truncated: cut, stage, one: { ...(f?.one ?? one), label: "(1)" }, two: { ...two, label: stage === "wave 3 possible" ? "(2)" : "(2)?" }, insideOne: f ? leadLegs(origin, f.one) : insideOne, insideTwo, back: f ? ((f.one.p - two.p) * s) / ((f.one.p - origin.p) * s) : back,
     first: b != null && (b - price) * s > 0 && (one.p - b) * s > 0.01 * one.p ? b : null, confirm: one.p, warning: last && (last.p - two.p) * s < 0 ? last.p : null, targets: project(two.p, f ? (f.one.p - origin.p) * s : size),
   };
 }

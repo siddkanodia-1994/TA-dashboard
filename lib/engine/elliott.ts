@@ -56,6 +56,8 @@ export function wave12(B: Bar[], thr: number, P = pivots(B, thr)): Wave12 | null
   }
   return started == null && B.length - 1 >= q[2].i + WAIT3 ? null : { side: s === 1 ? "up" : "down", q, started };
 }
+/** Waves within 1% of each other in length count as equal, so that a few paise cannot decide whether a count exists. */
+const EQUAL = 0.99;
 // Test a run of pivots as waves 0..k of an impulse in direction s (+1 up, -1 down).
 export function valid(q: Pivot[], s: number): boolean {
   if (q[0].t !== (s === 1 ? "L" : "H")) return false;
@@ -66,14 +68,15 @@ export function valid(q: Pivot[], s: number): boolean {
   if (v.length > 4 && !(v[4] > v[1])) return false;
   if (v.length > 5) {
     if (!(v[5] > v[3])) return false;
-    const w1 = v[1] - v[0], w3 = v[3] - v[2], w5 = v[5] - v[4];
-    if (w3 < w1 && w3 < w5) return false;
+    // Lengths as shares of price: in rupees, a wave higher up the chart looks longer than it is.
+    const [w1, w3, w5] = [1, 3, 5].map(k => Math.abs(Math.log(q[k].p / q[k - 1].p)));
+    if (w3 < w1 * EQUAL && w3 < w5 * EQUAL) return false;
   }
   return true;
 }
 /** Five overlapping, shrinking waves: the one five-wave form in which wave 4 may enter wave 1. */
 export function diagonal(q: Pivot[], s: number): boolean {
-  return diagonalKind(q.map(x => x.p * s)) === "contracting";
+  return diagonalKind(q.map(x => x.p * s), q.map(x => x.i)) === "contracting";
 }
 /** Whether the leg between two pivots splits into `n` smaller waves (5 for a trending leg, 3 for a correction) at some smaller swing size. */
 export function splitsInto(n: 3 | 5, B: Bar[], a: Pivot, b: Pivot, thr: number): boolean {
@@ -173,7 +176,8 @@ function describe(B: Bar[], q: Pivot[], after: Pivot[], live: Pivot | null): Omi
   const started = past(p[3]);
   // Wave 3 may not be the shortest, so when it is shorter than wave 1 it also caps wave 5.
   const wave5 = () => {
-    const w3 = (p[3] - p[2]) * s, capped = w3 < w1, room = capped ? w3 / w1 : Infinity, t = [Math.min(0.618, room), Math.min(1, room)];
+    // The cap is the price at which wave 5 would have gained the same share as wave 3.
+    const limit = p[4] * (p[3] / p[2]), capped = Math.abs(Math.log(p[3] / p[2])) < Math.abs(Math.log(p[1] / p[0])) * EQUAL, room = capped ? ((limit - p[4]) * s) / w1 : Infinity, t = [Math.min(0.618, room), Math.min(1, room)];
     return { targets: [at(p[4], t[0]), at(p[4], t[1])], note: capped ? `Wave 3 is shorter than wave 1, so wave 5 must stay shorter than wave 3. A move beyond ${at(p[4], room).toFixed(2)} would break this count.` : "Wave 5 is often similar in size to wave 1." };
   };
   return {
@@ -200,7 +204,7 @@ function other(B: Bar[], q: Pivot[], thr: number): Omit<Count, "swing">[] {
     }
   }
   if (q.length === 6) {
-    const wedge = diagonalKind(v);
+    const wedge = diagonalKind(v, q.map(x => x.i));
     if (wedge) out.push({
       stage: "diagonal done", title: `${wedge === "expanding" ? "Expanding" : "Ending"} diagonal ${up ? "up" : "down"} done; reversal expected`, bias: opp, points: pts(["0", "1", "2", "3", "4", "5"]), trigger: p[4], invalidation: p[5], targets: [back(p[5], 0.618 * (v[5] - v[0])), p[0]],
       note: `Five overlapping waves, each push ${wedge === "expanding" ? "larger" : "smaller"} than the last. ${wedge === "expanding" ? "This form is rare. " : ""}At the end of a trend, price often returns to where the diagonal began. At the start of a new trend it is a leading diagonal, and only a normal wave 2 pullback follows.`,
@@ -210,7 +214,7 @@ function other(B: Bar[], q: Pivot[], thr: number): Omit<Count, "swing">[] {
       stage: "five waves done", title: `Five waves ${up ? "up" : "down"} done with a truncated fifth; correction expected`, bias: opp, points: pts(["0", "1", "2", "3", "4", "5"]), trigger: p[4], invalidation: p[3], targets: [back(p[3], 0.382 * (v[3] - v[0])), back(p[3], 0.618 * (v[3] - v[0]))],
       note: "Wave 5 stopped short of the wave 3 end. This is rare, follows a very strong wave 3, and warns of a sharp reversal.", checks: impulseChecks(B, q, thr),
     });
-    if (tripleThree(v)) {
+    if (tripleThree(v, q.map(x => x.i))) {
       const three = [0, 2, 4].map(k => splitsInto(3, B, q[k], q[k + 1], thr));
       if (three.filter(Boolean).length >= 2) out.push({
         stage: "triple correction", title: `Triple correction (W-X-Y-X-Z) done; ${opp} move expected`, bias: opp, points: pts(["0", "W", "X", "Y", "X", "Z"]), trigger: p[4], invalidation: p[5], targets: [back(p[5], 0.382 * (v[5] - v[0])), back(p[5], 0.618 * (v[5] - v[0]))],
@@ -230,7 +234,7 @@ function other(B: Bar[], q: Pivot[], thr: number): Omit<Count, "swing">[] {
     }
   }
   if (q.length === 7) {
-    const wedge = diagonalKind(v.slice(0, 6)), r = (v[5] - v[6]) / (v[5] - v[0]), dir = up ? "up" as const : "down" as const;
+    const wedge = diagonalKind(v.slice(0, 6), q.slice(0, 6).map(x => x.i)), r = (v[5] - v[6]) / (v[5] - v[0]), dir = up ? "up" as const : "down" as const;
     if (wedge && r >= RETRACE[0] && r <= RETRACE[1]) out.push({
       stage: "leading diagonal", title: `Leading diagonal ${dir} and wave 2 done; wave 3 possible`, bias: dir, points: pts(["0", "i", "ii", "iii", "iv", "1", "2"]), trigger: p[5], invalidation: p[6], targets: [1, 1.618].map(k => floor(p[6] + s * k * (v[5] - v[0]))),
       note: `Five overlapping waves at the start of a move, then a pullback of ${pct(r)}. A leading diagonal is wave 1 of a new trend, and is less common than a normal five.`,

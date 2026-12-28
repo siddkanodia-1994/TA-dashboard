@@ -235,12 +235,18 @@ test("the bigger picture reads double corrections, expanded flats and a five-wav
   assert.equal(w.trend, true); assert.equal(w.dir, "up"); assert.equal(w.insideOne.kind, "five");
   assert.deepEqual([w.origin.p, w.one!.p, w.two!.p].map(Math.round), [212, 5690, 2009]); assert.equal(w.stage, "wave 3 possible");
 });
+test("Karnataka Bank is not an expanding diagonal, in the wave prices or on the page", () => {
+  // Wave iii is longer than wave i in rupees but not in percent, and the two trendlines close instead of opening.
+  assert.equal(diagonalKind([162.2, 212.8, 169.1, 220.4, 175.3, 370.8], [0, 68, 122, 184, 228, 422]), null);
+  const b = bigPicture(legs(175, 180, 175, 180, 175, 180, 162.2, 212.8, 169.1, 220.4, 175.3, 345.9, 288, 370.8, 266.7), 0.12, 750)!;
+  assert.equal(b.insideOne.form, "impulse"); assert.deepEqual(b.insideOne.points.map(p => Math.round(p.p)), [213, 169, 346, 288, 371]);
+});
 test("every Elliott shape has a name", () => {
   assert.deepEqual([[0, 100, 5, 102], [0, 100, -20, 120], [0, 100, -20, 90], [0, 100, 50, 150]].map(flatKind), ["regular", "expanded", "running", null]);
   const t = (v: number[], rising = true) => triangleKind(v, rising);
   assert.equal(t([0, 100, 20, 80, 40, 65]), "contracting"); assert.equal(t([0, 100, -15, 80, 20, 60]), "running"); assert.equal(t([0, 100, 20, 99, 50, 90]), "ascending");
   assert.equal(t([0, 100, 20, 70, 21, 50]), "descending"); assert.equal(t([0, 100, 20, 70, 21, 50], false), "ascending"); assert.equal(t([0, 100, -10, 130, -60, 170]), "expanding");
-  assert.equal(diagonalKind([0, 100, 40, 125, 90, 140]), "contracting"); assert.equal(diagonalKind([0, 50, 20, 90, 40, 150]), "expanding"); assert.equal(diagonalKind([0, 50, 20, 120, 80, 150]), null);
+  assert.equal(diagonalKind([100, 200, 140, 225, 190, 240]), "contracting"); assert.equal(diagonalKind([100, 150, 120, 190, 140, 250]), "expanding"); assert.equal(diagonalKind([100, 150, 120, 220, 180, 250]), null);
   assert.ok(truncated([0, 50, 20, 150, 100, 140])); assert.ok(!truncated([0, 50, 20, 150, 100, 160]));
   assert.ok(tripleThree([0, 100, 50, 120, 60, 170])); assert.ok(!tripleThree([0, 50, 20, 120, 80, 150]));
   assert.equal(extended([0, 50, 20, 150, 100, 150]), 3); assert.equal(extended([0, 50, 20, 75, 55, 110]), null);

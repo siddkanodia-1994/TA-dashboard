@@ -22,12 +22,13 @@ export function triangleKind(v: number[], rising: boolean): TriangleKind | null 
   return null;
 }
 export type DiagonalKind = "contracting" | "expanding";
-/** Five waves in a wedge, the one five-wave form in which wave 4 enters wave 1. */
-export function diagonalKind(v: number[]): DiagonalKind | null {
+/** Five waves in a wedge, the one five-wave form in which wave 4 enters wave 1. `t` holds the bar of each point; without it the points are evenly spaced.
+ * Wave lengths are measured as shares of price, and the line through the ends of waves 1 and 3 must close on (or open from) the line through 2 and 4. */
+export function diagonalKind(v: number[], t: number[] = v.map((_, k) => k)): DiagonalKind | null {
   if (v.length !== 6 || !(v[2] > v[0] && v[3] > v[1] && v[4] > v[2] && v[4] <= v[1] && v[5] > v[3])) return null;
-  const w = sizes(v);
-  if (w[2] < w[0] && w[3] < w[1] && w[4] < w[2]) return "contracting";
-  return w[2] > w[0] && w[3] > w[1] && w[4] > w[2] ? "expanding" : null;
+  const y = v.map(x => Math.sign(x) * Math.log(Math.abs(x))), w = sizes(y), slope = (a: number, b: number) => (y[b] - y[a]) / (t[b] - t[a]), odd = slope(1, 3), even = slope(2, 4);
+  if (w[2] < w[0] && w[3] < w[1] && w[4] < w[2]) return odd < even ? "contracting" : null;
+  return w[2] > w[0] && w[3] > w[1] && w[4] > w[2] && odd > even ? "expanding" : null;
 }
 /** Five waves whose fifth stops short of the third. It needs a dominant wave 3 and a real wave 5. */
 export function truncated(v: number[]): boolean {
@@ -36,8 +37,8 @@ export function truncated(v: number[]): boolean {
   return v[1] > v[0] && v[2] > v[0] && v[3] > v[1] && v[4] > v[1] && v[5] > v[4] && v[5] <= v[3] && w[2] > w[0] && w[4] >= 0.618 * w[3];
 }
 /** Three corrections joined by two X waves: each push goes further, but the overlap rules out a five. */
-export function tripleThree(v: number[]): boolean {
-  return v.length === 6 && v[1] > v[0] && v[2] > v[0] && v[3] > v[1] && v[4] > v[2] && v[5] > v[3] && v[4] <= v[1] && !diagonalKind(v);
+export function tripleThree(v: number[], t?: number[]): boolean {
+  return v.length === 6 && v[1] > v[0] && v[2] > v[0] && v[3] > v[1] && v[4] > v[2] && v[5] > v[3] && v[4] <= v[1] && !diagonalKind(v, t);
 }
 /** Which of waves 1, 3 and 5 is extended: at least 1.618 times the next longest. */
 export function extended(v: number[]): 1 | 3 | 5 | null {
