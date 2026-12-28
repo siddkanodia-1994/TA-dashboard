@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import Menu from "./Menu";
 import record from "@/lib/record.json";
 import { day } from "@/lib/explain";
 import { FLOOR, FRESH, pickRows, sortLines, targetMove, usable, type Line, type Method, type Reading, type SortValue, type Wave3List } from "@/lib/wave3";
@@ -73,22 +74,11 @@ function List({ lines, hidden, sort, setSort, ...v }: View & { lines: Line[]; hi
   </>;
 }
 
-/** The column menu. It closes on Escape or a click outside. */
 function Columns({ hidden, hide }: { hidden: string[]; hide: (ids: string[]) => void }) {
-  const [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const click = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); }, key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("mousedown", click); document.addEventListener("keydown", key);
-    return () => { document.removeEventListener("mousedown", click); document.removeEventListener("keydown", key); };
-  }, [open]);
-  return <div className="menu" ref={box}>
-    <button type="button" className="control" aria-expanded={open} onClick={() => setOpen(!open)}>Columns <span className="mute">{COLUMNS.length - hidden.length}/{COLUMNS.length}</span></button>
-    {open && <div className="panel" role="group" aria-label="Columns to show">
-      {COLUMNS.map(c => <label key={c.id}><input type="checkbox" checked={!hidden.includes(c.id)} onChange={() => hide(hidden.includes(c.id) ? hidden.filter(x => x !== c.id) : [...hidden, c.id])} />{c.name}</label>)}
-      <div className="actions"><button type="button" onClick={() => hide([])}>Show all</button><button type="button" onClick={() => hide(START_HIDDEN)}>Reset</button></div>
-    </div>}
-  </div>;
+  return <Menu label="Columns to show" title={<>Columns <span className="mute">{COLUMNS.length - hidden.length}/{COLUMNS.length}</span></>}>
+    {COLUMNS.map(c => <label key={c.id}><input type="checkbox" checked={!hidden.includes(c.id)} onChange={() => hide(hidden.includes(c.id) ? hidden.filter(x => x !== c.id) : [...hidden, c.id])} />{c.name}</label>)}
+    <div className="actions"><button type="button" onClick={() => hide([])}>Show all</button><button type="button" onClick={() => hide(START_HIDDEN)}>Reset</button></div>
+  </Menu>;
 }
 
 export default function Wave3() {
