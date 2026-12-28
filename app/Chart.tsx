@@ -32,6 +32,8 @@ export default function Chart({ data, view, plan, pattern, zones, divergence, tr
       return a;
     } });
     if (view === "waves" && big) {
+      // Long counts cover large price multiples, so equal percentage moves are drawn at equal height.
+      candles.priceScale().applyOptions({ mode: 1 });
       const draw = (points: { time: string; value: number; label: string }[], color: string, width: 1 | 2 | 3, style = LineStyle.Solid) => {
         const shown = points.filter(p => p.time >= data.bars[0].time); if (shown.length < 2) return;
         const w = line(shown.map(p => ({ time: p.time, value: p.value })), color, width); w.applyOptions({ lineStyle: style });
@@ -92,6 +94,7 @@ export default function Chart({ data, view, plan, pattern, zones, divergence, tr
     line(data.rsi, "#444", 1, 1);
     const r = chart.addSeries(LineSeries, { color: "transparent", priceLineVisible: false, lastValueVisible: false }, 1);
     r.setData(data.rsi);
+    chart.priceScale("right", 1).applyOptions({ mode: 0 }); // RSI stays linear
     [30, 70].forEach(v => r.createPriceLine({ price: v, color: "#bbb", lineStyle: LineStyle.Dotted, lineWidth: 1 }));
     if (study) {
       r.createPriceLine({ price: 50, color: "#ddd", lineStyle: LineStyle.Dotted, lineWidth: 1, axisLabelVisible: false });

@@ -192,7 +192,7 @@ function shapeText(l: Legs, from?: number): string {
     case "diagonal": return "an overlapping wedge called a diagonal, which is weaker evidence than a normal five";
     case "expanding diagonal": return "an expanding diagonal, a rare wedge that is weak evidence of a five";
     default: {
-      const k = from == null ? null : extended([from, ...l.points.map(p => p.p)]);
+      const k = from == null ? null : extended([from, ...l.points.map(p => p.p)].map(Math.log)) /* lengths as shares of price */;
       return k ? `wave ${l.points[k - 1].label} is extended, at 1.6 times the next longest or more` : "no wave is clearly extended";
     }
   }
