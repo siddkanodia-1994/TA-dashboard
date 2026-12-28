@@ -193,14 +193,14 @@ export default function Page() {
               </td></tr>)}
             </tbody></table>}
         </section>
-        <section className="card">
-          <h2>How buy signals did on this stock (up to 10 years)</h2>
+        <details className="card fold">
+          <summary><h2>How buy signals did on this stock (up to 10 years)</h2></summary>
           {data.history.length === 0 ? <p>Not enough history.</p> :
             <table><thead><tr><th>Signal</th><th>Cases</th><th>Winners</th><th>Average per trade</th><th>All stocks: average</th></tr></thead><tbody>
               {data.history.map(h => <tr key={h.name}><td>{h.name}</td><td>{h.n}{h.n < 10 && <span className="mute"> (too few)</span>}</td><td>{h.win.toFixed(0)}%</td><td className={h.avg >= 0 ? "up" : "dn"}>{pct(h.avg)}</td><td>{pct((record.buy as any)[h.name]?.avg ?? 0)}</td></tr>)}
             </tbody></table>}
           <div className="mute">Buy at next open, stop at the signal low, target twice the risk, exit after 60 days, 0.3% cost. A random entry across all stocks averaged {pct(record.buy["Random day (benchmark)"].avg)}. Past results do not predict future ones.</div>
-        </section>
+        </details>
         </>}
       </>}
     </main>
