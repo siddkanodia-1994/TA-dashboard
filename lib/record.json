@@ -1366,48 +1366,48 @@
  },
  "levels": {
   "stocks": 1618,
-  "asOf": "2026-09-24",
+  "asOf": "2026-09-25",
   "room": 1,
   "confirmed": {
-   "n": 36163,
-   "hit1": 76,
-   "randomHit1": 75,
-   "stopped": 20,
-   "randomStopped": 21,
-   "avg": 0.3,
-   "randomAvg": 0,
-   "risk": 12,
-   "rr": 0.54,
+   "n": 34826,
+   "hit1": 72,
+   "randomHit1": 70,
+   "stopped": 23,
+   "randomStopped": 24,
+   "avg": 0.5,
+   "randomAvg": 0.1,
+   "risk": 13.3,
+   "rr": 0.62,
    "excess": -0.2,
-   "se": 0.12
+   "se": 0.1
   },
   "support": {
-   "n": 130063,
+   "n": 130025,
    "in5": 9,
-   "in20": 30,
-   "random20": 31,
-   "tight": 31,
-   "tightIn5": 12,
-   "breaks": 64522,
+   "in20": 32,
+   "random20": 32,
+   "tight": 34,
+   "tightIn5": 6,
+   "breaks": 67139,
    "back10": 69,
    "excess": -0.5,
-   "se": 0.19
+   "se": 0.18
   }
  },
  "levelFrames": {
   "weekly": {
-   "stocks": 1593,
-   "n": 15844,
-   "hit1": 79,
-   "randomHit1": 78,
-   "in5": 9,
-   "gap": 17.4
+   "stocks": 1594,
+   "n": 15742,
+   "hit1": 73,
+   "randomHit1": 71,
+   "in5": 10,
+   "gap": 16.5
   },
   "monthly": {
    "stocks": 1302,
    "n": 4374,
    "hit1": 78,
-   "randomHit1": 77,
+   "randomHit1": 78,
    "in5": 10,
    "gap": 34
   }

@@ -35,6 +35,18 @@ export function zones(B: Bar[], scale: ZoneScale): Zone[] {
   const i = B.length - 1; return zonesFrom(known(pivots(B, scale.swing), i, scale), atrSeries(B)[i] / B[i].c, scale);
 }
 
+const SHOWN = 3;
+/**
+ * The zones the page lists, highest first: up to three each side of the price with two or more turns, and any the price is in.
+ * With fewer than two zones on a side, the nearest single swings fill the gap, because they are the only other references.
+ */
+export function listed(all: Zone[], price: number): Zone[] {
+  const many = all.filter(z => z.touches.length > 1);
+  const above = (a: Zone[]) => a.filter(z => z.lo > price), below = (a: Zone[]) => a.filter(z => z.hi < price).reverse();
+  const side = (pick: (a: Zone[]) => Zone[]) => { const z = pick(many).slice(0, SHOWN), one = pick(all).filter(x => x.touches.length === 1).slice(0, Math.max(0, 2 - z.length)); return pick([...z, ...one].sort((a, b) => a.lo - b.lo)); };
+  return [...side(above).reverse(), ...many.filter(z => z.lo <= price && z.hi >= price), ...side(below)];
+}
+
 export type EventName = "Broke above resistance" | "Broke below support" | "Bounced off support" | "Turned back at resistance" | "Failed breakout" | "Failed breakdown" | "Breakout retest held" | "Breakdown retest held";
 export type ZoneEvent = { name: EventName; side: "up" | "down"; i: number; zone: Zone };
 export const QUIET = 10;  // bars before the same event at the same zone is reported again

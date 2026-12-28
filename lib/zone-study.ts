@@ -1,14 +1,14 @@
 import type { Bar } from "./engine/indicators";
 import { atrSeries } from "./engine/indicators";
 import { pivots } from "./engine/elliott";
-import { zones, zoneEvents, structure, flipped, DAILY_ZONES, WEEKLY_ZONES, EventName, Zone } from "./engine/zones";
+import { zones, zoneEvents, structure, flipped, listed, DAILY_ZONES, WEEKLY_ZONES, EventName, Zone } from "./engine/zones";
 import { rupees as f, day, span, signed, Frame, Section, FOLLOWED } from "./explain";
 import record from "./record.json";
 // Turns the zone engine's findings into the "Support and resistance" and "Price action" text and the bands on the chart.
 type HoldRecord = { n: number; reached: number; held: number; random: number };
 type EventRecord = { n: number; right: number; random: number };
 const REC = record.zones as unknown as Record<Frame, { hold: Record<"support" | "resistance", HoldRecord>; events: Record<string, EventRecord | undefined> }>;
-const SHOWN = 3, RECENT = 20, EVENTS = 4;
+const RECENT = 20, EVENTS = 4;
 export type ZoneView = { lo: number; hi: number; role: "support" | "resistance" | "at price"; touches: { time: string; value: number }[]; text: string; away: number };
 const WHAT: Record<EventName, (z: string) => string> = {
   "Broke above resistance": z => `closed above resistance at ${z}`, "Broke below support": z => `closed below support at ${z}`,
@@ -27,16 +27,13 @@ export function zoneStudy(B: Bar[], tf: Frame, done = B.length) {
   // Zones and events use finished bars only. Where price stands among them uses the latest price.
   const all = zones(F, scale), many = all.filter(z => z.touches.length > 1), window = B.slice(-scale.window), top = Math.max(...window.map(b => b.h)), low = Math.min(...window.map(b => b.l));
   const on = (i: number) => `${tf === "daily" ? "on " : "in the week of "}${day(B[i].d)}`, atr = atrSeries(F)[done - 1], length = tf === "daily" ? `${window.length} trading days` : `${window.length} weeks`;
-  const above = (a: Zone[]) => a.filter(z => z.lo > price), below = (a: Zone[]) => a.filter(z => z.hi < price).reverse();
-  // With fewer than two zones on a side, the nearest single swings fill the gap, because they are the only other references.
-  const pickSide = (side: (a: Zone[]) => Zone[]) => { const z = side(many).slice(0, SHOWN), one = side(all).filter(x => x.touches.length === 1).slice(0, Math.max(0, 2 - z.length)); return side([...z, ...one].sort((a, b) => a.lo - b.lo)); };
   const view = (z: Zone): ZoneView => {
     const role = z.lo > price ? "resistance" : z.hi < price ? "support" : "at price", away = role === "at price" ? 0 : ((role === "support" ? z.hi : z.lo) / price - 1) * 100, last = z.touches[z.touches.length - 1], k = z.touches.length;
     return { lo: z.lo, hi: z.hi, role, away, touches: z.touches.map(t => ({ time: B[t.i].d, value: t.p })),
       text: `${k === 1 ? `a single swing ${last.t === "H" ? "high" : "low"}` : `turned ${k} times, last`} ${on(last.i)}${flipped(z) ? "; has been both support and resistance" : ""}` };
   };
-  const up = pickSide(above), down = pickSide(below), inside = many.filter(z => z.lo <= price && z.hi >= price);
-  const list: ZoneView[] = [...up.slice().reverse(), ...inside, ...down].map(view), r = up[0], d = down[0], sections: Section[] = [];
+  const picked = listed(all, price), list: ZoneView[] = picked.map(view), sections: Section[] = [];
+  const up = picked.filter(z => z.lo > price).reverse(), down = picked.filter(z => z.hi < price), inside = picked.filter(z => z.lo <= price && z.hi >= price), r = up[0], d = down[0];
   const room = r ? r.lo - price : null, risk = d ? price - d.lo : null;
   const at = inside.length ? `Price is inside a zone at ${band(inside[0])}, so it is being tested now. A close above ${f(inside[0].hi)} or below ${f(inside[0].lo)} shows which side won. ` : "";
   sections.push({ title: "Where price is", text: at + (r && d ? `The next resistance starts ${signed((r.lo / price - 1) * 100)} away and the next support ${signed((d.hi / price - 1) * 100)} away. Rising to resistance would gain ${f(room!)}, and falling to the far side of support would lose ${f(risk!)}, a ratio of ${(room! / risk!).toFixed(1)} to 1.`

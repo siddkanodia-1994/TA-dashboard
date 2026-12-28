@@ -4,7 +4,8 @@
 // Usage: npx tsx research/levels.ts <folder of Yahoo files from universe.py>
 import { Bar, atrSeries } from "../lib/engine/indicators";
 import { pivots } from "../lib/engine/elliott";
-import { cardLevels, LEVEL_SWING, ROOM } from "../lib/engine/levels";
+import { cardLevels, zoneLevels, LEVEL_SWING, ROOM } from "../lib/engine/levels";
+import { zonesFrom, listed, DAILY_ZONES } from "../lib/engine/zones";
 import { stocks, study, save, mean, round, share, FRAMES } from "./common";
 const all = stocks(process.argv[2]), s = study(all, "daily"), { ahead: H, first } = FRAMES.daily;
 /** Buy the next open, leave at the stop or target 1, or after 60 days. 0.3% cost. If one bar touches both, the stop counts. */
@@ -23,11 +24,13 @@ type Up = Trade & { d: string; at: [number, number]; risk: number; rr: number; r
 type Down = { d: string; tight: boolean; in5: number; in20: number; random20: number[]; brk: [number, number] | null; back: number };
 const ups: Record<number, Up[]> = { 0: [], [ROOM]: [], 2: [] }, downs: Record<number, Down[]> = { 0: [], [ROOM]: [], 2: [] }, rooms = Object.keys(ups).map(Number);
 s.bars.forEach((B, k) => {
-  const P = pivots(B, LEVEL_SWING), atr = atrSeries(B); let known = 0, last = -H;
+  const P = pivots(B, LEVEL_SWING), atr = atrSeries(B), ZP = pivots(B, DAILY_ZONES.swing), seen: typeof P = []; let known = 0, last = -H;
   for (let i = first; i + H + 1 < B.length; i++) {
     const p = i - 1; while (known < P.length && P[known].seen <= p) known++;
+    while (seen.length < ZP.length && ZP[seen.length].seen <= p) seen.push(ZP[seen.length]);
     if (!s.usable(k, i)) continue;
-    const at = (room: number) => cardLevels(B, P.slice(Math.max(0, known - 30), known), atr[p], p, room), { trigger } = at(ROOM);
+    const price = B[p].c, bands = listed(zonesFrom(seen.filter(x => x.i > p - DAILY_ZONES.window), atr[p] / price, DAILY_ZONES), price);
+    const at = (room: number) => zoneLevels(price, atr[p], bands, cardLevels(B, P.slice(Math.max(0, known - 30), known), atr[p], p, room), room), { trigger } = at(ROOM);
     // The levels are those shown the evening before the close above confirmation.
     if (B[i].c > trigger && B[p].c <= trigger && i - last >= H) {
       last = i; const ref = s.days(k);
