@@ -3,7 +3,7 @@
 ## Decisions (27 Dec 2026)
 - Users: owner and colleagues only. Swing horizon (weeks). Coverage: all NSE and BSE.
 - Wanted: refresh every 15 minutes and a broker feed. Email alerts were dropped (27 Dec).
-- Database: add one on a free plan, Neon or Supabase. Not started.
+- Database: Neon free plan (`neon-copper-flame`, Singapore), connected to Vercel for Production on 27 Dec.
 - Signals are deterministic code. Any AI-written text must use computed values only.
 
 ## Layout
@@ -84,13 +84,13 @@
 
 ## State (27 Dec 2026)
 - Version 1 is deployed on Vercel (project `ta-dashboard`); pushes to `main` deploy to production.
-- Prices come from Yahoo. BSE listings with under 250 days fall back to the NSE listing of the same company.
+- Prices come from Yahoo. BSE listings with under 250 days fall back to the NSE listing of the same company. Measured in market hours on 28 Dec: NSE prices were seconds old, BSE ones about 15 minutes. The page asks for a new price every 15 minutes and must not use the browser cache.
 - `npm test` (65 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
 - The log covers stocks someone opens, not the whole market, so its score is not a fair sample until the screener (step 3) logs every stock. Bars logged before 16:00 IST are marked provisional.
 - The owner wants colleagues-only access. First confirm that `APP_PASSWORD` is set in Vercel and that this repository is private.
 
 ## Next
-1. Free database. Suggested: Neon, via the Vercel Marketplace. Its free plan does not pause idle projects as Supabase's does, and the owner's Supabase account already holds two projects. Recheck current limits, and ask the owner before creating anything.
+1. Free database: done.
 2. Score the logged calls (use rows with `provisional = false`, and adjust old prices for later splits using the logged price); then a watchlist. Keep database credentials in Vercel environment variables, never in the repository.
 3. Screener across the universe on a schedule.
 4. Broker feed adapter in lib/data.ts. Check the broker's terms first: Kite restricts showing its data to others, and its token needs a daily login.
