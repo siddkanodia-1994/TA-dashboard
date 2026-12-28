@@ -11,8 +11,8 @@ const FRAMES: [CardFrame, string][] = [["daily", "Daily"], ["weekly", "Weekly"],
 const RANGES: [string, number][] = [["6M", 6], ["1Y", 12], ["3Y", 36], ["5Y", 60], ["10Y", 120]];
 const START: Record<CardFrame, number> = { daily: 60, weekly: 60, monthly: 120 };
 const back = (d: string, months: number) => { const t = new Date(d); t.setUTCMonth(t.getUTCMonth() - months); return t.toISOString().slice(0, 10); };
-/** Averages of daily closes, also on weekly and monthly charts. The longer the average, the darker its blue. */
-const EMAS: [number, string][] = [[20, "#8fabd8"], [50, "#668ac4"], [100, "#4568a5"], [200, "#22396a"]];
+/** Averages of daily closes, also on weekly and monthly charts. Each has its own colour, away from the blue, green and red of the levels. */
+const EMAS: [number, string][] = [[20, "#d97706"], [50, "#a02fb8"], [100, "#0097a7"], [200, "#1f2328"]];
 /** What is switched off, remembered by the browser. Levels from other timeframes start off, to keep the chart clean: "weekly", "monthly" or the days of an EMA. */
 const OFF = "card-lines-off";
 const BIGGER = [["weekly", "Weekly"], ["monthly", "Monthly"]] as const;
@@ -37,7 +37,8 @@ export default function Summary({ data, full }: { data: Analysis; full: boolean 
     let k = 0; const ends = set.map((_, i) => { while (k + 1 < all.length && (i + 1 === set.length || all[k + 1].d < set[i + 1].d)) k++; return k; });
     return { bars: set.slice(start), ends: ends.slice(start) };
   }, [data, tf, months]);
-  const averages: Average[] = emas.filter(e => !off.includes(String(e.n))).map(e => ({ color: e.color, values: ends.map(k => e.daily[k]) }));
+  const shown = emas.filter(e => !off.includes(String(e.n)) && Number.isFinite(e.daily.at(-1)!));
+  const averages: Average[] = shown.map(e => ({ color: e.color, values: ends.map(k => e.daily[k]) }));
   // On the daily view, the levels of the weekly and monthly views. Equal ones share a line.
   const bigger: { label: string; price: number; color: string }[] = [];
   for (const [id, name] of BIGGER) for (const [what, color] of [["confirmation", "#137a43"], ["support", "#b3261e"]] as const) {
@@ -69,6 +70,7 @@ export default function Summary({ data, full }: { data: Analysis; full: boolean 
           </Menu>
         </div>
         <LevelsChart bars={bars} tf={tf} levels={levels} bigger={bigger} averages={averages} />
+        {shown.length > 0 && <div className="key">{shown.map(e => <span key={e.n}><i style={{ background: e.color }} />EMA {e.n}</span>)}</div>}
         <table className="ladder">
           <tbody>{levels.map(l => <tr key={l.name} className={l.name === "Price now" ? "now" : undefined}><th scope="row">{l.name}</th><td><b>{rupees(l.price)}</b></td><td className="mute">{l.name === "Price now" ? "" : signed((l.price / price - 1) * 100)}</td></tr>)}</tbody>
         </table>

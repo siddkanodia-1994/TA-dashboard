@@ -68,7 +68,7 @@ export default function LevelsChart({ bars: all, tf, levels, bigger, averages }:
           const top = y(Math.max(b.o, b.c)), color = b.c >= b.o ? "#5fae86" : "#d58079";
           return <g key={b.d}><line x1={x(i)} x2={x(i)} y1={y(b.h)} y2={y(b.l)} stroke={color} /><rect x={x(i) - body / 2} width={body} y={top} height={Math.max(1, y(Math.min(b.o, b.c)) - top)} fill={color} /></g>;
         })}
-        {lines.map(a => <polyline key={a.color} points={a.values.flatMap((v, i) => (Number.isFinite(v) ? [`${x(i)},${y(v)}`] : [])).join(" ")} fill="none" stroke={a.color} strokeWidth={1.3} strokeLinejoin="round" />)}
+        {lines.map(a => <polyline key={a.color} points={a.values.flatMap((v, i) => (Number.isFinite(v) ? [`${x(i)},${y(v)}`] : [])).join(" ")} fill="none" stroke={a.color} strokeWidth={1.7} strokeLinejoin="round" />)}
         {levels.map((l, k) => <g key={l.name} opacity={inside(l.price) ? 1 : 0.45}>
           {inside(l.price) && <line x1={0} x2={right} y1={y(l.price)} y2={y(l.price)} stroke={l.color} strokeDasharray={l.price === now ? "1 3" : undefined} opacity={0.6} />}
           {inside(l.price) && <line x1={right} x2={right + 8} y1={y(l.price)} y2={tags[k]} stroke={l.color} opacity={0.4} />}
