@@ -28,3 +28,24 @@ export function cardLevels(B: Bar[], swings: Pivot[], atr: number, i = B.length 
   const t2 = further.find(x => x > t1 * 1.03) ?? t1 + (trigger - support);
   return { support, near: latest != null && latest > support ? latest : null, trigger, targets: [t1, t2] as [number, number], stop: support * 0.995 };
 }
+
+type Band = { lo: number; hi: number };
+/**
+ * The card's levels taken from the support and resistance bands of the Patterns tab, so the page shows one set of levels.
+ * Confirmation is the top of the nearest band that reaches above the price, because a break needs a close beyond the whole band.
+ * Support is the bottom of the nearest band with room for normal movement. Targets are where the next bands start, each 3% apart.
+ * `single` (the single swing levels above) fills a side that has no band.
+ */
+export function zoneLevels(price: number, atr: number, bands: Band[], single: ReturnType<typeof cardLevels>, room = ROOM) {
+  const cap = Math.min(price * 0.995, price - room * atr);
+  const under = bands.filter(z => z.lo < price * 0.995).sort((a, b) => b.lo - a.lo), over = bands.filter(z => z.hi > price * 1.005).sort((a, b) => a.hi - b.hi);
+  const base = under.find(z => z.lo < cap), roof = over[0];
+  const support = base?.lo ?? single.support, trigger = roof?.hi ?? single.trigger;
+  const near = under[0] && under[0].lo > support ? under[0].lo : null;
+  const further = bands.map(z => z.lo).filter(x => x > trigger * 1.03).sort((a, b) => a - b);
+  const t1 = further[0] ?? trigger + (trigger - support), next = further.find(x => x > t1 * 1.03), t2 = next ?? t1 + (trigger - support);
+  return {
+    support, near, trigger, targets: [t1, t2] as [number, number], stop: support * 0.995,
+    projected: [further[0] == null, next == null], supportBand: base ?? null, triggerBand: roof ?? null,
+  };
+}

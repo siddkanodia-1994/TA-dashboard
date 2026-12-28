@@ -62,7 +62,7 @@
 - lib/zone-study.ts writes the text; app/zone-bands.ts shades the zones, and a checkbox hides them. A pattern's text lists the zones on the way to target 2.
 - lib/record.json "zones" is written by research/zones.ts. Rerun it when a rule in zones.ts changes. Finding: zones held as often as levels placed at random the same distance away (daily support 38% against 38%, resistance 38% against 39%), more touches did not help, and no event beat random days by more than about 2 points. So zones carry no strength rating, and the record is always shown.
 - No candlestick patterns here: the owner left them out on 27 Dec.
-- These zones differ from the summary card's support and confirmation, which are single swings (levels.ts).
+- The daily and weekly summary card takes its levels from these zones (`zoneLevels()` in levels.ts, owner asked 28 Dec 2026): confirmation is the top of the nearest zone above, support the bottom of the nearest zone with 1 ATR of room, targets the start of further zones. Monthly has no zones and keeps single swings. These card levels are not yet backtested.
 
 ## Unfinished bars and demergers
 - An unfinished day or week (`done` in lib/analyze.ts) can hit a stop or target but cannot confirm a pattern or a divergence. Signals on it carry `provisional`.
