@@ -4,6 +4,7 @@ import { patternSignals, rsiDivergence, Signal } from "./engine/patterns";
 import { readWaves, wave3Signals, pivots, DAILY_SWING, DAILY_FINE, WEEKLY_SWING, WEEKLY_FINE } from "./engine/elliott";
 import { dailyReading, Nested } from "./engine/nesting";
 import { BIG_WINDOW, Big } from "./engine/bigpicture";
+import { bigCorrection, CORRECTION_SWINGS } from "./engine/correction";
 import { chartPatterns, DAILY, WEEKLY, STRONG } from "./engine/shapes";
 import { explainPattern, explainDemark, planText, noPlanText, explainWaves, explainBig, rupees as f, day, Frame } from "./explain";
 import { cardLevels, zoneLevels, LEVEL_FRAMES, ROOM } from "./engine/levels";
@@ -115,7 +116,8 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
     const ahead = last && next.length ? { from: at(last), to: next[0] } : null;
     // The feed holds ten years. A count whose first wave starts where the feed starts does not know its real starting point.
     const edge = b.trend && Date.parse(B[B.length - 1].d) - Date.parse(B[0].d) > 9.8 * 365.25 * 864e5 && Date.parse(bars[b.start.i].d) - Date.parse(B[0].d) < 30 * 7 * 864e5;
-    const view = explainBig(b, bars, tf, nested), fromStart = edge && !b.four; // here the fail level is the start itself
+    const found = bigCorrection(b, bars, CORRECTION_SWINGS[tf]), fix = found?.c ?? null, vague = edge && !found?.before; // the zone is a share of a move whose start is not known
+    const view = explainBig(b, bars, tf, nested, found, vague), fromStart = edge && !b.four; // here the fail level is the start itself
     // The real start of a rise is at or below the first price, and at least zero, so a target measured from it can only move up by that much times its multiple of wave (1).
     // A fall has no such limit, and a high first price moves the targets too far to quote.
     const wave1 = edge ? Math.abs(b.one!.p - b.start.p) : 0, from = b.four ?? b.two;
@@ -128,12 +130,18 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
         : fromStart && s.title.startsWith("Level") ? { ...s, text: s.text.replace(/Count fails: .*$/, `Count fails: a move past the real start, which is ${limit}.`) } : s);
       view.sections.unshift({ title: "Start not certain", text: `This count starts at ${f(b.start.p)} (${day(bars[b.start.i].d)}), which is only where the ten-year price history begins. The real start is ${limit}, and older prices could change the reading.${quoted ? "" : " No targets are shown, because they depend too much on the start."}` });
     }
+    // While C is running, its next level is the scenario to draw. An upside line would start from a low that is not final.
+    const waves = fix ? [fix.a, fix.b, fix.c?.i === fix.b?.i ? null : fix.c].filter(p => p != null) : [], nextC = fix?.targets.find(t => (t.p - fix.c!.p) * (fix.dir === "up" ? 1 : -1) > 0 && t.p >= price * 0.4);
+    const fixLevels = !fix || fix.stage === "done" ? [] : fix.stage === "A" ? [...(vague ? [] : [{ price: fix.zone[0], label: "correction: 38% back" }, { price: fix.zone[1], label: "correction: 62% back" }]), { price: fix.four, label: "wave iv end" }]
+      : fix.stage === "B" ? [...(fix.back! > 0.786 ? [] : [{ price: fix.bZone![0], label: "B: 38% of A" }, { price: fix.bZone![1], label: "B: 79% of A" }]), { price: fix.a!.p, label: `A end: C starts ${fix.dir === "up" ? "above" : "below"}` }]
+      : fix.targets.map(t => ({ price: t.p, label: t.k === 1 ? "C = A" : `C = ${t.k} × A` }));
     return {
-      ...view, dir: b.dir, stage: b.stage, bars: bars.length - b.start.i, ahead: edge && !quoted ? null : ahead,
+      ...view, dir: b.dir, stage: b.stage, bars: bars.length - b.start.i, ahead: fix?.stage === "C" ? (nextC ? { from: at(fix.c!), to: nextC.p, correction: true } : null) : edge && !quoted || !ahead ? null : { ...ahead, correction: false },
+      correction: fix && { stage: fix.stage, dir: fix.dir, points: waves.length ? leg(fix.from, waves) : [], levels: fixLevels.filter(l => l.price >= price * 0.4) },
       prior: b.trend ? [] : b.prior.points.length ? leg(b.start, b.prior.points, "Start") : leg(b.start, [{ ...b.origin, label: "" }], "Start"), main: main.map(at),
       priorInner: b.prior.inner ? leg(b.prior.points[1], [...b.prior.inner, { ...b.prior.points[2], label: "" }]) : [],
       insideThree: b.insideThree.kind === "five" ? leg(b.two!, b.insideThree.points) : [], insideFour: b.insideFour.points.length ? leg(b.three!, b.insideFour.points) : [],
-      insideOne: b.insideOne.points.length ? leg(b.origin, b.insideOne.points) : [], insideTwo: b.one && b.insideTwo.points.length ? leg(b.one, b.insideTwo.points) : [],
+      insideOne: b.insideOne.points.length ? leg(b.origin, b.insideOne.points) : [], insideTwo: b.one && b.insideTwo.points.length && !(fix && !found!.before && fix.b) ? leg(b.one, b.insideTwo.points) : [],
       levels: { first: b.first, hurdle: b.hurdle === b.first ? null : b.hurdle, turn: b.turn, confirm: b.confirm, warning: b.warning, invalid: b.invalid, fromStart, targets: edge && !quoted ? [] : next, approx: edge },
     };
   };

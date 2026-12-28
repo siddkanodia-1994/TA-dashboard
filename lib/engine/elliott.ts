@@ -1,5 +1,6 @@
 import { Bar } from "./indicators";
 import { flatKind, triangleKind, diagonalKind, tripleThree, truncated } from "./forms";
+import { type Correction, correction } from "./correction";
 // Elliott wave counts from published rules (Frost and Prechter's three rules, plus the usual guidelines).
 // Rules decide whether a count exists. Guidelines only grade how well it fits, and are listed on the page.
 export type Pivot = { t: "H" | "L"; i: number; p: number; seen: number };
@@ -8,7 +9,7 @@ export type Point = { i: number; p: number; label: string };
 export type Stage = "wave 2 forming" | "wave 3 possible" | "wave 3 started" | "wave 4 forming" | "wave 5 possible" | "wave 5 started" | "five waves done" | "diagonal done" | "three-part move" | "flat" | "triangle" | "double correction" | "triple correction" | "leading diagonal";
 /** A guideline and whether the count meets it. */
 export type Check = { ok: boolean; text: string };
-export type Count = { stage: Stage; title: string; points: Point[]; invalidation: number; trigger: number; targets: number[]; bias: "up" | "down"; note: string; checks: Check[]; /** Swing size that defined the waves, such as 0.12. */ swing: number };
+export type Count = { stage: Stage; title: string; points: Point[]; invalidation: number; trigger: number; targets: number[]; bias: "up" | "down"; note: string; checks: Check[]; /** The A-B-C move after a finished five. */ correction?: Correction; /** Swing size that defined the waves, such as 0.12. */ swing: number };
 /** Zigzag pivots, each stamped with the bar on which it became knowable. */
 export function pivots(B: Bar[], thr: number): Pivot[] {
   const P: Pivot[] = []; let d = 1, ei = 0;
@@ -134,16 +135,17 @@ function abcChecks(B: Bar[], q: Pivot[], thr: number, flat: boolean): Check[] {
 }
 const floor = (x: number) => Math.max(x, 0.05);
 /** `q` holds confirmed waves only; `live` is the leg still moving and is drawn with a question mark. */
-function describe(B: Bar[], q: Pivot[], after: Pivot[], live: Pivot | null): Omit<Count, "points" | "checks" | "swing"> & { labels: string[] } | null {
+function describe(B: Bar[], q: Pivot[], after: Pivot[], live: Pivot | null, thr: number): Omit<Count, "points" | "checks" | "swing"> & { labels: string[] } | null {
   const p = q.map(x => x.p), end = q.length - 1, s = q[0].t === "L" ? 1 : -1, up = s === 1, w1 = (p[1] - p[0]) * s;
   const dir = up ? "up" as const : "down" as const, opp = up ? "down" as const : "up" as const, at = (from: number, k: number) => floor(from + s * k * w1);
   const past = (x: number) => B.slice(q[end].seen).some(b => (b.c - x) * s > 0), nums = (n: number) => Array.from({ length: n }, (_, k) => String(k));
   if (end === 5) {
     const range = (p[5] - p[0]) * s, tail = [...after, ...(live ? [live] : [])], ext = tail.length ? tail.reduce((x, y) => (y.p - x) * s < 0 ? y.p : x, p[5]) : p[5];
     if (tail.length > 3 || (ext - p[0]) * s < 0 || tail.some(x => (x.p - p[5]) * s > 0)) return null;
+    const c = correction(B, { start: q[0], four: q[4], five: q[5] }, thr) ?? undefined;
     return {
-      stage: "five waves done", title: `Five waves ${dir} done; correction in progress`, bias: opp, labels: [...nums(6), ...tail.map((_, k) => "ABC"[k] + (k === tail.length - 1 ? "?" : ""))],
-      trigger: tail.length ? tail[0].p : p[4], invalidation: p[5], targets: [floor(p[5] - s * range * 0.382), floor(p[5] - s * range * 0.618)],
+      stage: "five waves done", title: `Five waves ${dir} done; ${c?.stage === "done" ? "A-B-C correction may be complete" : "correction in progress"}`, bias: opp, labels: nums(6), correction: c,
+      trigger: c?.a?.p ?? p[4], invalidation: p[5], targets: c?.targets.length ? c.targets.map(t => t.p) : [floor(p[5] - s * range * 0.382), floor(p[5] - s * range * 0.618)],
       note: `A normal correction retraces 38-62% of the whole move. A move beyond ${p[5].toFixed(2)} means the fifth wave is still extending.`,
     };
   }
@@ -262,11 +264,12 @@ export function elliott(B: Bar[], thr: number): Count[] {
       const q = P.slice(start, start + len), after = P.slice(start + len);
       if (!valid(q, s) || q.some(x => (x.p - q[0].p) * s < 0)) continue;
       if (len > 2) { const r = retrace(q); if (r < RETRACE[0] || r > RETRACE[1]) continue; }
-      const d = describe(B, q, after, live); if (!d) continue;
+      const d = describe(B, q, after, live, thr); if (!d) continue;
       const { labels, ...c } = d;
       // Bars since the last confirmed wave may not have broken the cancel level.
       if (!intact(q[len - 1].i, c)) continue;
       const points = [...q, ...after, ...(live ? [live] : [])].slice(0, labels.length).map((x, k) => ({ i: x.i, p: x.p, label: labels[k] }));
+      if (c.correction) points.push(...[c.correction.a, c.correction.b, c.correction.c?.i === c.correction.b?.i ? null : c.correction.c].filter(x => x != null));
       const checks = c.stage === "three-part move" ? abcChecks(B, q, thr, false) : impulseChecks(B, q, thr);
       keep({ ...c, points, checks, swing: thr }, q, after.length);
     }

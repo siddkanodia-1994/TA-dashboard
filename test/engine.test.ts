@@ -8,6 +8,7 @@ import { cardLevels, LEVEL_SWING } from "../lib/engine/levels";
 import { flatKind, triangleKind, diagonalKind, truncated, tripleThree, extended } from "../lib/engine/forms";
 import { dailyReading, nestDaily } from "../lib/engine/nesting";
 import { bigPicture } from "../lib/engine/bigpicture";
+import { bigCorrection, correction, CORRECTION_SWINGS } from "../lib/engine/correction";
 import { setups, pickRows, read, collect, targetMove, sortLines, FRESH } from "../lib/wave3";
 import { demark, demarkPlan, followPlan, lastThirteen } from "../lib/engine/demark";
 import { adjust } from "../lib/data";
@@ -574,4 +575,41 @@ test("a price with no trades for over 10 days is flagged as old", () => {
   const h = { symbol: "TEST.NS", name: "Test", bars: series, asOf: new Date().toISOString(), adjustments: [] };
   const old = (days: number) => analyze(h, null, Date.parse(`${series.at(-1)!.d}T12:00:00+05:30`) + days * 864e5).warnings.some(w => w.startsWith("No trades in the feed"));
   assert.deepEqual([old(0), old(10), old(11)], [false, false, true]);
+});
+/** Bars that run in straight lines between the given prices, ten bars a leg. */
+const route = (p: number[]) => barsOf([p[0], ...p.slice(1).flatMap((x, k) => Array.from({ length: 10 }, (_, j) => p[k] + ((x - p[k]) * (j + 1)) / 10))]);
+const FIVE = { start: { p: 100 }, four: { p: 160 }, five: { i: 0, p: 200 } };
+const abc = (f: typeof FIVE, ...p: number[]) => { const B = route(p); f = { ...f, five: { i: 0, p: p[0] > f.start.p ? B[0].h : B[0].l } }; return { B, f, c: correction(B, f, 0.08) }; };
+test("A-B-C correction: each wave gets levels only after the one before it ends", () => {
+  const near = (x: number, y: number) => assert.ok(Math.abs(x - y) < 2.5, `${x} is not near ${y}`);
+  const a = abc(FIVE, 200, 170).c!; assert.equal(a.stage, "A"); assert.equal(a.a!.label, "A?"); near(a.zone[0], 161.8); near(a.zone[1], 138.2); assert.deepEqual([a.b, a.bZone, a.targets], [null, null, []]);
+  const b = abc(FIVE, 200, 160, 176).c!; assert.equal(b.stage, "B"); near(b.bZone![0], 175.3); near(b.bZone![1], 191.4); assert.equal(b.targets.length, 0);
+  // B gave back half of A, so C at 0.618 times A still passes the end of A and all three are kept.
+  const c = abc(FIVE, 200, 160, 180, 163).c!; assert.equal(c.stage, "C"); assert.deepEqual(c.targets.map(t => t.k), [0.618, 1, 1.618]); near(c.targets[1].p, 140); near(c.back!, 0.5);
+  assert.deepEqual(abc(FIVE, 200, 160, 190, 165).c!.targets.map(t => t.k), [1, 1.618]); // 0.618 would stop short of A
+  const d = abc(FIVE, 200, 160, 180, 145, 162).c!; assert.equal(d.stage, "done"); assert.deepEqual([d.a, d.b, d.c].map(x => x!.label), ["A", "B", "C"]); near(d.c!.p, 145);
+  assert.ok(abc(FIVE, 200, 160, 198, 170).c!.flat);
+});
+test("A-B-C correction: a small bounce stays inside A, and a move past wave 5 ends the reading", () => {
+  const c = abc(FIVE, 200, 150, 164, 130).c!; assert.equal(c.stage, "A"); assert.ok(c.a!.p < 132);
+  assert.equal(abc(FIVE, 200, 170, 215).c, null);
+  // The first swing is far too small for the fall that follows, so all of it is A.
+  const e = abc(FIVE, 200, 180, 196, 130, 142).c!; assert.equal(e.stage, "B"); assert.ok(e.a!.p < 132);
+});
+test("A-B-C correction after a fall is the mirror image", () => {
+  const down = { start: { p: 200 }, four: { p: 130 }, five: { i: 0, p: 100 } }, c = abc(down, 100, 140, 120, 138).c!;
+  assert.equal(c.dir, "up"); assert.equal(c.stage, "C"); assert.ok(c.targets.every(t => t.p > c.a!.p)); assert.ok(c.zone[0] > 100 && c.zone[1] > c.zone[0]);
+});
+test("A-B-C correction: rules hold on random prices", () => {
+  const seen: Record<string, number> = {};
+  for (const w of walks) for (let cut = 200; cut < 1500; cut += 25) {
+    const B = w.slice(0, cut), big = bigPicture(B, 0.12, 750), r = big && bigCorrection(big, B, CORRECTION_SWINGS.daily); if (!r) continue;
+    const { c } = r, s = c.dir === "down" ? 1 : -1; seen[c.stage] = (seen[c.stage] ?? 0) + 1;
+    assert.ok(B.slice(c.from.i + 1).every(b => (s === 1 ? b.h <= c.from.p : b.l >= c.from.p)));
+    if (c.b) { assert.ok(c.a!.i < c.b.i && (c.b.p - c.a!.p) * s > 0); }
+    if (c.stage === "C" || c.stage === "done") assert.ok(c.back! >= 0.382);
+    if (c.stage === "done") assert.ok((c.a!.p - c.c!.p) * s > 0 || c.c!.i > c.b!.i);
+    for (const t of c.targets) assert.ok((c.a!.p - t.p) * s > 0);
+  }
+  assert.ok((seen.A ?? 0) > 0 && Object.keys(seen).length >= 3, JSON.stringify(seen));
 });

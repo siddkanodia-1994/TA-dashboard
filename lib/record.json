@@ -799,15 +799,15 @@
     "chance": 52
    },
    "five waves done|down": {
-    "n": 1180,
-    "decided": 1119,
-    "reached": 66,
+    "n": 1188,
+    "decided": 1118,
+    "reached": 65,
     "chance": 71
    },
    "five waves done|up": {
-    "n": 1279,
-    "decided": 1169,
-    "reached": 69,
+    "n": 1274,
+    "decided": 1161,
+    "reached": 70,
     "chance": 65
    },
    "flat|down": {
@@ -969,14 +969,14 @@
     "chance": 51
    },
    "five waves done|down": {
-    "n": 1224,
-    "decided": 1045,
-    "reached": 63,
+    "n": 1231,
+    "decided": 1050,
+    "reached": 64,
     "chance": 71
    },
    "five waves done|up": {
-    "n": 1007,
-    "decided": 903,
+    "n": 1025,
+    "decided": 917,
     "reached": 67,
     "chance": 65
    },
@@ -1855,6 +1855,133 @@
      "excess": -1,
      "se": 0.35
     }
+   }
+  }
+ },
+ "corrections": {
+  "stocks": 1618,
+  "daily": {
+   "C 0.618|down": {
+    "n": 770,
+    "decided": 719,
+    "reached": 72,
+    "random": 71
+   },
+   "C 0.618|up": {
+    "n": 524,
+    "decided": 499,
+    "reached": 75,
+    "random": 75
+   },
+   "C 1.618|down": {
+    "n": 2360,
+    "decided": 2127,
+    "reached": 39,
+    "random": 41
+   },
+   "C 1.618|up": {
+    "n": 1598,
+    "decided": 1485,
+    "reached": 52,
+    "random": 53
+   },
+   "C 1|down": {
+    "n": 2104,
+    "decided": 1985,
+    "reached": 55,
+    "random": 56
+   },
+   "C 1|up": {
+    "n": 1350,
+    "decided": 1295,
+    "reached": 60,
+    "random": 62
+   },
+   "zone 0.382|down": {
+    "n": 3794,
+    "decided": 3785,
+    "reached": 23,
+    "random": 24
+   },
+   "zone 0.382|up": {
+    "n": 1758,
+    "decided": 1669,
+    "reached": 31,
+    "random": 31
+   },
+   "zone 0.618|down": {
+    "n": 3987,
+    "decided": 3777,
+    "reached": 13,
+    "random": 15
+   },
+   "zone 0.618|up": {
+    "n": 1878,
+    "decided": 1698,
+    "reached": 23,
+    "random": 26
+   }
+  },
+  "weekly": {
+   "C 0.618|down": {
+    "n": 670,
+    "decided": 620,
+    "reached": 71,
+    "random": 70
+   },
+   "C 0.618|up": {
+    "n": 393,
+    "decided": 366,
+    "reached": 82,
+    "random": 80
+   },
+   "C 1.618|down": {
+    "n": 1721,
+    "decided": 1485,
+    "reached": 36,
+    "random": 35
+   },
+   "C 1.618|up": {
+    "n": 1041,
+    "decided": 956,
+    "reached": 52,
+    "random": 54
+   },
+   "C 1|down": {
+    "n": 1715,
+    "decided": 1556,
+    "reached": 56,
+    "random": 53
+   },
+   "C 1|up": {
+    "n": 927,
+    "decided": 887,
+    "reached": 63,
+    "random": 66
+   },
+   "zone 0.382|down": {
+    "n": 4718,
+    "decided": 4675,
+    "reached": 20,
+    "random": 20
+   },
+   "zone 0.382|up": {
+    "n": 1848,
+    "decided": 1702,
+    "reached": 20,
+    "random": 23
+   },
+   "zone 0.618|down": {
+    "n": 4746,
+    "decided": 4345,
+    "reached": 7,
+    "random": 8
+   },
+   "zone 0.618|up": {
+    "n": 1880,
+    "decided": 1641,
+    "reached": 12,
+    "random": 17
    }
   }
  }

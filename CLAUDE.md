@@ -40,6 +40,9 @@
 - lib/engine/nesting.ts fits the daily count inside the weekly one: the weekly count is read first, and the daily count must contain the end of the weekly correction (wave (2) or (4)) and point the same way, unless that correction is still open. If the daily chart's own count fails this, one starting at the weekly turning point is used. It is never forced: five waves into that point, or no valid count, is shown as a conflict. Always get the daily count from `dailyReading()`, not from `bigPicture()` alone. In 2,338 past cases where the two methods differed, weekly-first reached confirmation 72% (chance 66%) against 52% (chance 58%).
 - lib/record.json "waves" is written by research/waves.ts. Rerun it when a rule changes. Finding: counts reach their confirmation level about as often as chance, so always show the record.
 
+- lib/engine/correction.ts reads the A-B-C correction after a finished five (owner asked 28 Dec), in "Bigger picture" (`bigCorrection()`: the move before the count, or wave (1) itself) and in "Latest swings" ("five waves done"). It is not tied to calling the fall wave (2). A wave gets a price only once the wave before it has ended: first a zone (38.2% to 61.8% given back, and the end of wave 4), then B at 38% to 79% of A, then C at 0.618, 1 and 1.618 times A, past the end of A. Never give wave A a target, because the published guidelines have none. A C longer than 2.618 times A means that the first swing was too small, so all of it is A. If the start of the five is where the feed begins, the zone is left out. Not covered: the pullback after five waves inside wave (3), which is wave (4).
+- lib/record.json "corrections" is written by research/corrections.ts. Rerun it when a rule in correction.ts changes. Finding: the levels were reached about as often as from random days, so always show the record beside them.
+
 ## Wave 3 stocks tab
 - The owner's choices (27 Dec): all NSE and BSE stocks above ₹500 crore, one refresh a day after the close, 20 trading days on the list after wave 3 starts, rising and falling stocks in separate lists, and a default limit of ₹1,000 crore that the browser remembers. They approved the scheduled job and its table.
 - `COLUMNS` in app/Wave3.tsx defines every column. The Columns menu hides them, and the browser remembers it; `START_HIDDEN` lists those hidden at first. Every heading sorts its list on click (`sort` on each column, `sortLines()`); each list keeps its own order in the browser. The owner wants this tab tidy: one row of controls, the past record in one line, and explanations under "How to read this list". "Target upside" is the average of the two targets against the price (`targetMove()`).
@@ -86,7 +89,7 @@
 ## State (27 Dec 2026)
 - Version 1 is deployed on Vercel (project `ta-dashboard`); pushes to `main` deploy to production.
 - Prices come from Yahoo. BSE listings with under 250 days fall back to the NSE listing of the same company. Measured in market hours on 28 Dec: NSE prices were seconds old, BSE ones about 15 minutes. The page asks for a new price every 15 minutes and must not use the browser cache.
-- `npm test` (67 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
+- `npm test` (71 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
 - The log covers stocks someone opens, not the whole market, so its score is not a fair sample until the screener (step 3) logs every stock. Bars logged before 16:00 IST are marked provisional.
 - The owner wants colleagues-only access. First confirm that `APP_PASSWORD` is set in Vercel and that this repository is private.
 
