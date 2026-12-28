@@ -7,7 +7,7 @@ import { day, rupees, signed } from "@/lib/explain";
 export type CardFrame = keyof Analysis["plans"];
 export type Level = { name: string; price: number; color: string };
 /** One value per bar, or NaN where the average has too little history. */
-export type Average = { name: string; color: string; values: number[] };
+export type Average = { color: string; values: number[] };
 /** Narrower charts show only each level's price beside its line, and the card adds a table below. The same width is in globals.css. */
 const NARROW = 640;
 /** Pixels per candle. A period whose candles would get less than `least` opens on its latest ones at `wide` and scrolls back:
@@ -110,11 +110,10 @@ export default function LevelsChart({ bars: all, tf, levels, bigger, averages }:
         <div style={{ width: w + hidden * slot }} />
       </div>}
       <div className="at mute small">{scrolls && w > 0 && `${utc(bars[0].d, { month: "short", year: "numeric" })} to ${utc(bars[last].d, { month: "short", year: "numeric" })}${back < hidden ? ". Drag for earlier prices." : ""}`}</div>
-      {seen && <dl className="readout" style={{ top: Math.min(Math.max(0, at!.y - 60), Math.max(0, floor - 116 - 18 * lines.length)), ...(onLeft ? { right: w - x(at!.i) + 12 } : { left: x(at!.i) + 12 }) }}>
+      {seen && <dl className="readout" style={{ top: Math.min(Math.max(0, at!.y - 60), Math.max(0, floor - 122)), ...(onLeft ? { right: w - x(at!.i) + 12 } : { left: x(at!.i) + 12 }) }}>
         <dt className="head">{when(seen.d)}</dt>
         {([["Open", seen.o], ["High", seen.h], ["Low", seen.l], ["Close", seen.c]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{exact(v)}</dd></div>)}
         {before && <div><dt>Change</dt><dd className={seen.c >= before.c ? "up" : "dn"}>{signed((seen.c / before.c - 1) * 100)}</dd></div>}
-        {lines.filter(a => Number.isFinite(a.values[at!.i])).map(a => <div key={a.name}><dt><i style={{ background: a.color }} />{a.name}</dt><dd>{exact(a.values[at!.i])}</dd></div>)}
       </dl>}
     </div>
   );
