@@ -31,7 +31,7 @@ for (const tf of ["weekly", "monthly"] as const) {
         while (seen.length < ZP.length && ZP[seen.length].seen <= p) seen.push(ZP[seen.length]);
         if (!usable(i)) continue;
         const single = cardLevels(B, P.slice(Math.max(0, known - 30), known), atr[p], p, ROOM, year), price = B[p].c;
-        const l = tf === "weekly" ? zoneLevels(price, atr[p], listed(zonesFrom(seen.filter(x => x.i > p - WEEKLY_ZONES.window), atr[p] / price, WEEKLY_ZONES), price), single) : single;
+        const l = tf === "weekly" ? zoneLevels(price, atr[p], listed(zonesFrom(seen.filter(x => x.i > p - WEEKLY_ZONES.window), atr[p] / price, WEEKLY_ZONES), price, atr[p]), single) : single;
         if (i % 5 === 0) { in5.push(+B.slice(i, i + 5).some((b: Bar) => b.c < l.support)); gap.push(1 - l.support / B[p].c); }
         if (B[i].c > l.trigger && B[p].c <= l.trigger && i - last >= H) {
           last = i; hits.push(first(i, l.stop, l.targets[0]));

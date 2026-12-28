@@ -14,7 +14,7 @@ export const ROOM = 1;
 /**
  * The summary card's levels at bar i, from the swings known by then.
  * Confirmation is the nearest swing high above the price and the targets are the next ones up, each 3% apart.
- * Support is the latest swing low with room for normal movement. `near` is a closer low that was passed over.
+ * Support is the latest swing low with room for normal movement. `near` is a closer low that was passed over, and `major` is the nearest swing low at least 3% below support.
  */
 export function cardLevels(B: Bar[], swings: Pivot[], atr: number, i = B.length - 1, room = ROOM, year: number = LEVEL_FRAMES.daily.year) {
   const price = B[i].c, P = swings.slice(-30), cap = Math.min(price * 0.995, price - room * atr);
@@ -22,18 +22,21 @@ export function cardLevels(B: Bar[], swings: Pivot[], atr: number, i = B.length 
   for (let j = Math.max(0, i - year + 1); j <= i; j++) { low = Math.min(low, B[j].l); high = Math.max(high, B[j].h); }
   const lows = P.filter(p => p.t === "L"), latest = lows.findLast(p => p.p < price * 0.995)?.p;
   const support = lows.findLast(p => p.p < cap)?.p ?? Math.min(low, price - room * atr);
+  const major = lows.map(p => p.p).filter(x => x < support * 0.97).sort((a, b) => b - a)[0] ?? null;
   const highs = P.filter(p => p.t === "H" && p.p > price * 1.005).map(p => p.p).sort((a, b) => a - b);
   const trigger = highs[0] ?? high, further = highs.filter(x => x > trigger * 1.03);
   const t1 = further[0] ?? trigger + (trigger - support);
   const t2 = further.find(x => x > t1 * 1.03) ?? t1 + (trigger - support);
-  return { support, near: latest != null && latest > support ? latest : null, trigger, targets: [t1, t2] as [number, number], stop: support * 0.995 };
+  return { support, near: latest != null && latest > support ? latest : null, major, trigger, targets: [t1, t2] as [number, number], stop: support * 0.995 };
 }
 
-type Band = { lo: number; hi: number };
+/** turn: the price of the latest turn inside the band. turns: how many there were. */
+type Band = { lo: number; hi: number; turn?: number; turns?: number };
 /**
- * The card's levels taken from the support and resistance bands of the Patterns tab, so the page shows one set of levels.
+ * The card's levels taken from the support and resistance bands of the Patterns tab (a single turn is a band of one price), so the page shows one set of levels.
  * Confirmation is the top of the nearest band that reaches above the price, because a break needs a close beyond the whole band.
  * Support is the bottom of the nearest band with room for normal movement. Targets are where the next bands start, each 3% apart.
+ * `major`, the second support, is the latest turn in the next band at least 3% lower. A band with two or more turns goes before a nearer single turn.
  * `single` (the single swing levels above) fills a side that has no band.
  */
 export function zoneLevels(price: number, atr: number, bands: Band[], single: ReturnType<typeof cardLevels>, room = ROOM) {
@@ -42,10 +45,12 @@ export function zoneLevels(price: number, atr: number, bands: Band[], single: Re
   const base = under.find(z => z.lo < cap), roof = over[0];
   const support = base?.lo ?? single.support, trigger = roof?.hi ?? single.trigger;
   const near = under[0] && under[0].lo > support ? under[0].lo : null;
+  const lower = base ? under.filter(z => z.hi < base.lo).map(z => ({ p: z.turn ?? z.hi, zone: (z.turns ?? 1) > 1 })).filter(x => x.p < support * 0.97) : [];
+  const major = base ? (lower.find(x => x.zone) ?? lower[0])?.p ?? null : single.major;
   const further = bands.map(z => z.lo).filter(x => x > trigger * 1.03).sort((a, b) => a - b);
   const t1 = further[0] ?? trigger + (trigger - support), next = further.find(x => x > t1 * 1.03), t2 = next ?? t1 + (trigger - support);
   return {
-    support, near, trigger, targets: [t1, t2] as [number, number], stop: support * 0.995,
+    support, near, major, trigger, targets: [t1, t2] as [number, number], stop: support * 0.995,
     projected: [further[0] == null, next == null], supportBand: base ?? null, triggerBand: roof ?? null,
   };
 }

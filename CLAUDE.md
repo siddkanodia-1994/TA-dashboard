@@ -67,6 +67,7 @@
 - lib/record.json "zones" is written by research/zones.ts. Rerun it when a rule in zones.ts changes. Finding: zones held as often as levels placed at random the same distance away (daily support 38% against 38%, resistance 38% against 39%), more touches did not help, and no event beat random days by more than about 2 points. So zones carry no strength rating, and the record is always shown.
 - No candlestick patterns here: the owner left them out on 27 Dec.
 - The daily and weekly summary card takes its levels from these zones (`zoneLevels()` in levels.ts, owner asked 28 Dec 2026): confirmation is the top of the nearest zone above, support the bottom of the nearest zone with 1 ATR of room, targets the start of further zones. Monthly has no zones and keeps single swings. Backtest (28 Dec, 1,618 stocks): target 1 came first 72% against 70% on random days (weekly 73% against 71%), no edge from 2022 on, and no better than single swings. The reason to use zones is that the page shows one set of levels. The owner merged it on that basis. Pattern targets stay the pattern's own.
+- Single turns count too (owner, 28 Dec): `listed()` adds the nearest single swing low below the price (with 1 ATR of room) or single high above it when it is nearer than every zone. Case: BSE Limited weekly showed support at ₹2,866, 32% away, although price had turned once at ₹3,785. Single turns no longer push each other out in `zonesFrom()`; zones of two or more turns are unchanged. The card shows two supports, like the two targets: "Primary support" (`support`, where a close below ends the view) and "Major support" (`major`, the price of the latest turn in the next zone at least 3% lower, or a single turn if there is no zone; monthly uses the next lower swing low). Backtest on 1,618 stocks: target 1 first 72% against 70% on random days (weekly 73% against 72%), 71% against 71% from 2022, so still no edge.
 
 ## Unfinished bars and demergers
 - An unfinished day or week (`done` in lib/analyze.ts) can hit a stop or target but cannot confirm a pattern or a divergence. Signals on it carry `provisional`.
@@ -89,7 +90,7 @@
 ## State (27 Dec 2026)
 - Version 1 is deployed on Vercel (project `ta-dashboard`); pushes to `main` deploy to production.
 - Prices come from Yahoo. BSE listings with under 250 days fall back to the NSE listing of the same company. Measured in market hours on 28 Dec: NSE prices were seconds old, BSE ones about 15 minutes. The page asks for a new price every 15 minutes and must not use the browser cache.
-- `npm test` (71 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
+- `npm test` (72 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
 - The log covers stocks someone opens, not the whole market, so its score is not a fair sample until the screener (step 3) logs every stock. Bars logged before 16:00 IST are marked provisional.
 - The owner wants colleagues-only access. First confirm that `APP_PASSWORD` is set in Vercel and that this repository is private.
 

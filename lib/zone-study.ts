@@ -9,7 +9,7 @@ type HoldRecord = { n: number; reached: number; held: number; random: number };
 type EventRecord = { n: number; right: number; random: number };
 const REC = record.zones as unknown as Record<Frame, { hold: Record<"support" | "resistance", HoldRecord>; events: Record<string, EventRecord | undefined> }>;
 const RECENT = 20, EVENTS = 4;
-export type ZoneView = { lo: number; hi: number; role: "support" | "resistance" | "at price"; touches: { time: string; value: number }[]; text: string; away: number };
+export type ZoneView = { lo: number; hi: number; role: "support" | "resistance" | "at price"; touches: { time: string; value: number }[]; /** Price of the latest turn, and the number of turns. */ turn: number; turns: number; text: string; away: number };
 const WHAT: Record<EventName, (z: string) => string> = {
   "Broke above resistance": z => `closed above resistance at ${z}`, "Broke below support": z => `closed below support at ${z}`,
   "Bounced off support": z => `dipped into support at ${z} and closed back above it`, "Turned back at resistance": z => `reached resistance at ${z} and closed back below it`,
@@ -29,10 +29,10 @@ export function zoneStudy(B: Bar[], tf: Frame, done = B.length) {
   const on = (i: number) => `${tf === "daily" ? "on " : "in the week of "}${day(B[i].d)}`, atr = atrSeries(F)[done - 1], length = tf === "daily" ? `${window.length} trading days` : `${window.length} weeks`;
   const view = (z: Zone): ZoneView => {
     const role = z.lo > price ? "resistance" : z.hi < price ? "support" : "at price", away = role === "at price" ? 0 : ((role === "support" ? z.hi : z.lo) / price - 1) * 100, last = z.touches[z.touches.length - 1], k = z.touches.length;
-    return { lo: z.lo, hi: z.hi, role, away, touches: z.touches.map(t => ({ time: B[t.i].d, value: t.p })),
+    return { lo: z.lo, hi: z.hi, role, away, turn: last.p, turns: k, touches: z.touches.map(t => ({ time: B[t.i].d, value: t.p })),
       text: `${k === 1 ? `a single swing ${last.t === "H" ? "high" : "low"}` : `turned ${k} times, last`} ${on(last.i)}${flipped(z) ? "; has been both support and resistance" : ""}` };
   };
-  const picked = listed(all, price), list: ZoneView[] = picked.map(view), sections: Section[] = [];
+  const picked = listed(all, price, atr), list: ZoneView[] = picked.map(view), sections: Section[] = [];
   const up = picked.filter(z => z.lo > price).reverse(), down = picked.filter(z => z.hi < price), inside = picked.filter(z => z.lo <= price && z.hi >= price), r = up[0], d = down[0];
   const room = r ? r.lo - price : null, risk = d ? price - d.lo : null;
   const at = inside.length ? `Price is inside a zone at ${band(inside[0])}, so it is being tested now. A close above ${f(inside[0].hi)} or below ${f(inside[0].lo)} shows which side won. ` : "";

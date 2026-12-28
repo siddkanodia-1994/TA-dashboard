@@ -4,7 +4,7 @@ import { emaLine, adx, adxSeries, cmf, cmfSeries, bollinger, weekly, monthly, su
 import { indicatorPanel, rankOf, strength, weekFinished, sessionOpen } from "../lib/panel";
 import { Bar, rsi, sma, atrSeries } from "../lib/engine/indicators";
 import { Pivot, pivots, elliott, wave12, splitsInto } from "../lib/engine/elliott";
-import { cardLevels, LEVEL_SWING } from "../lib/engine/levels";
+import { cardLevels, zoneLevels, LEVEL_SWING } from "../lib/engine/levels";
 import { flatKind, triangleKind, diagonalKind, truncated, tripleThree, extended } from "../lib/engine/forms";
 import { dailyReading, nestDaily } from "../lib/engine/nesting";
 import { bigPicture } from "../lib/engine/bigpicture";
@@ -13,7 +13,7 @@ import { setups, pickRows, read, collect, targetMove, sortLines, FRESH } from ".
 import { demark, demarkPlan, followPlan, lastThirteen } from "../lib/engine/demark";
 import { adjust } from "../lib/data";
 import { scan, follow, chartPatterns, slipBack, DAILY, WEEKLY, STRONG } from "../lib/engine/shapes";
-import { zones, zonesFrom, zoneEvents, structure, DAILY_ZONES } from "../lib/engine/zones";
+import { zones, zonesFrom, listed, zoneEvents, structure, DAILY_ZONES, WEEKLY_ZONES } from "../lib/engine/zones";
 import { zoneStudy, inTheWay } from "../lib/zone-study";
 import { divergences, rsiEvents } from "../lib/engine/rsi";
 import { allSignals, analyze, simulate } from "../lib/analyze";
@@ -532,6 +532,16 @@ test("zones never overlap, stay narrow and hold every touch", () => {
     if (k) assert.ok(x.lo > z[k - 1].hi);
   });
   assert.deepEqual(zonesFrom([], 0.02, DAILY_ZONES), []);
+});
+test("a single turn nearer than every zone is a level, and the major support is the next zone below", () => {
+  const T = (t: "H" | "L", i: number, p: number): Pivot => ({ t, i, p, seen: i });
+  // A later single high within a zone's spacing of the single low must not push it out.
+  const Z = zonesFrom([T("H", 1, 300), T("L", 2, 298), T("L", 3, 250), T("H", 4, 252), T("L", 5, 378), T("H", 6, 350), T("H", 7, 440), T("H", 8, 520), T("H", 9, 522), T("H", 10, 560), T("H", 11, 562)], 0.06, WEEKLY_ZONES);
+  const shown = listed(Z, 420, 25), low = shown.filter(z => z.hi < 420).map(z => z.lo);
+  assert.deepEqual(low, [378, 298, 250]); assert.deepEqual(shown.filter(z => z.lo > 420).map(z => z.lo).at(-1), 440);
+  assert.ok(!listed(Z, 420, 60).some(z => z.lo === 378), "a single low within a normal bar's movement is left out");
+  const l = zoneLevels(420, 25, shown.map(z => ({ lo: z.lo, hi: z.hi, turn: z.touches.at(-1)!.p, turns: z.touches.length })), cardLevels([{ d: "2021-01-01", o: 420, h: 421, l: 419, c: 420, v: 1 }], [], 25));
+  assert.deepEqual([l.support, l.major, l.trigger], [378, 298, 440]);
 });
 test("price action at a zone: break, retest, failed break, bounce and rejection", () => {
   const names = (tail: number[]) => { const B = barsOf([...range, ...tail]); return zoneEvents(B, DAILY_ZONES, range.length).map(e => e.name); };

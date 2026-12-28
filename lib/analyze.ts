@@ -46,7 +46,7 @@ function cardPlan(B: Bar[], tf: keyof typeof LEVEL_FRAMES, trend: string, bands?
   const unit = { daily: "day", weekly: "week", monthly: "month" }[tf], atr = atrSeries(B)[B.length - 1], swings = pivots(B, swing);
   const single = cardLevels(B, swings, atr, B.length - 1, ROOM, year), banded = bands ? zoneLevels(B[B.length - 1].c, atr, bands, single) : null;
   // Daily and weekly use the bands of the Patterns tab. There are no monthly bands, so monthly keeps single swings.
-  const { support, near, trigger, targets, stop } = banded ?? single, [t1, t2] = targets;
+  const { support, near, major, trigger, targets, stop } = banded ?? single, [t1, t2] = targets;
   const zone = (z: { lo: number; hi: number } | null | undefined, edge: "Top" | "Bottom") => (z && f(z.lo) !== f(z.hi) ? ` ${edge} of the ${band(z)} zone.` : "");
   // A target with no past high at its price is projected from the gap between support and confirmation.
   const named = (t: number) => f(t) + ((banded ? banded.projected[targets.indexOf(t)] : !swings.some(p => p.t === "H" && p.p === t)) ? " (projected)" : ""), closes = tf === "daily" ? "it closes" : `a ${unit} closes`;
@@ -55,9 +55,9 @@ function cardPlan(B: Bar[], tf: keyof typeof LEVEL_FRAMES, trend: string, bands?
   const notes = [
     { title: "Trend", text: trend },
     { title: `If ${closes} above ${f(trigger)}`, text: `Opens ${named(t1)}, then ${named(t2)}.${zone(banded?.triggerBand, "Top")}` },
-    { title: `If ${closes} below ${f(support)}`, text: `The view fails.${zone(banded?.supportBand, "Bottom")}${near ? ` A dip below the nearer ${banded ? "support" : "low"} at ${f(near)} is within a normal ${unit}'s movement (${f(atr)}).` : ""}` },
+    { title: `If ${closes} below ${f(support)}`, text: `The view fails.${zone(banded?.supportBand, "Bottom")}${near ? ` A dip below the nearer ${banded ? "support" : "low"} at ${f(near)} is within a normal ${unit}'s movement (${f(atr)}).` : ""}${major != null ? ` The major support is then ${f(major)}.` : ""}` },
   ];
-  return { trigger, support, targets, rr, rr2, notes };
+  return { trigger, support, major, targets, rr, rr2, notes };
 }
 export function analyze(h: History, index: Close[] | null = null, now = Date.now()) {
   const B = h.bars;

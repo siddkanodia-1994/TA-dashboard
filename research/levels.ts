@@ -29,7 +29,7 @@ s.bars.forEach((B, k) => {
     const p = i - 1; while (known < P.length && P[known].seen <= p) known++;
     while (seen.length < ZP.length && ZP[seen.length].seen <= p) seen.push(ZP[seen.length]);
     if (!s.usable(k, i)) continue;
-    const price = B[p].c, bands = listed(zonesFrom(seen.filter(x => x.i > p - DAILY_ZONES.window), atr[p] / price, DAILY_ZONES), price);
+    const price = B[p].c, bands = listed(zonesFrom(seen.filter(x => x.i > p - DAILY_ZONES.window), atr[p] / price, DAILY_ZONES), price, ROOM * atr[p]);
     const at = (room: number) => zoneLevels(price, atr[p], bands, cardLevels(B, P.slice(Math.max(0, known - 30), known), atr[p], p, room), room), { trigger } = at(ROOM);
     // The levels are those shown the evening before the close above confirmation.
     if (B[i].c > trigger && B[p].c <= trigger && i - last >= H) {
