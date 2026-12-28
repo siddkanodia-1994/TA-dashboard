@@ -1,4 +1,4 @@
-import type { Bar } from "./engine/indicators";
+import { type Bar, weekly } from "./engine/indicators";
 import { wave12, DAILY_SWING, DAILY_FINE } from "./engine/elliott";
 import { BIG_LEAST, type BigStage } from "./engine/bigpicture";
 import { dailyReading, type Fit } from "./engine/nesting";
@@ -45,9 +45,9 @@ export function setups(B: Bar[], b = dailyReading(B).daily.big): Setup[] {
 
 /** One stock's reading. `row` is null when no wave 3 setup was found. */
 export type Read = { last: string; row: Row | null };
-export function read(c: Company, bars: Bar[], adjustments: string[] = []): Read | null {
+export function read(c: Company, bars: Bar[], adjustments: string[] = [], older: Bar[] = []): Read | null {
   if (bars.length < BIG_LEAST.daily) return null;
-  const last = bars[bars.length - 1], { daily, week } = dailyReading(bars), found = setups(bars, daily.big);
+  const last = bars[bars.length - 1], { daily, week } = dailyReading(bars, weekly([...older, ...bars])), found = setups(bars, daily.big);
   if (!found.length) return { last: last.d, row: null };
   const then = bars.findLast(b => b.d <= c.on) ?? bars[0];
   return { last: last.d, row: { symbol: c.symbol, name: c.name, price: last.c, bar: last.d, mcap: (c.cap * last.c) / then.c, daily: brief(daily.big), weekly: brief(week), fit: daily.fit, ...(adjustments.some(x => x.includes("demerger")) ? { demerged: true } : {}), setups: found } };

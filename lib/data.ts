@@ -2,7 +2,10 @@ import { Bar } from "./engine/indicators";
 // The only file that knows where prices come from. A licensed or broker feed replaces it.
 const UA = { "User-Agent": "Mozilla/5.0" };
 export type Close = { d: string; c: number };
-export type History = { symbol: string; name: string; bars: Bar[]; asOf: string; adjustments: string[] };
+/** `bars` are the last ten years. `older` are the days before them, read only by the weekly Elliott count, and `olderNotes` what was adjusted there. */
+export type History = { symbol: string; name: string; bars: Bar[]; asOf: string; adjustments: string[]; older?: Bar[]; olderNotes?: Restated[] };
+/** `d`: prices before this day were scaled. */
+export type Restated = { d: string; note: string };
 export async function search(q: string): Promise<{ symbol: string; name: string; exchange: string }[]> {
   const u = `https://query2.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=20&newsCount=0`;
   const r = await fetch(u, { headers: UA, next: { revalidate: 3600 } });
@@ -22,16 +25,32 @@ export async function history(symbol: string): Promise<History> {
 }
 async function fetchHistory(symbol: string): Promise<History> {
   if (!/^[A-Z0-9&\-]{1,20}\.(NS|BO)$/.test(symbol)) throw new Error("Unknown symbol format");
-  const u = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=10y&interval=1d`;
+  const u = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?period1=0&period2=9999999999&interval=1d`;
   const r = await fetch(u, { headers: UA, cache: "no-store" });
   if (!r.ok) throw new Error(r.status === 404 ? "No price data for this symbol" : `Price feed failed (${r.status})`);
   const res = (await r.json()).chart.result?.[0];
   if (!res?.timestamp) throw new Error("No price data for this symbol");
-  const bars = toBars(res);
-  return {
-    symbol, name: res.meta.longName || res.meta.shortName || symbol, bars,
-    asOf: new Date(res.meta.regularMarketTime * 1000).toISOString(), adjustments: adjust(bars),
-  };
+  return { symbol, name: res.meta.longName || res.meta.shortName || symbol, asOf: new Date(res.meta.regularMarketTime * 1000).toISOString(), ...eras(toBars(res)) };
+}
+/** First bar of the last ten years. */
+export function tenYears(all: Bar[]): number {
+  const last = all[all.length - 1]?.d ?? "", from = `${+last.slice(0, 4) - 10}${last.slice(4)}`;
+  return Math.max(0, all.findIndex(b => b.d >= from));
+}
+/**
+ * Splits a full history into the last ten years and the usable days before them, both adjusted.
+ * The feed's older prices have errors that later ones do not: a split entered on the wrong day shows as a fall and then a rise of several times.
+ * Price limits rule out such a rise, so nothing before the last one is used, nor anything before a gap of over half a year.
+ */
+export function eras(all: Bar[]): Required<Pick<History, "bars" | "older" | "adjustments" | "olderNotes">> {
+  const cut = tenYears(all); let from = cut;
+  for (; from > 0; from--) {
+    const a = all[from - 1], b = all[from];
+    if (Math.min(b.o, b.c) / a.c > 1.35 || Date.parse(b.d) - Date.parse(a.d) > 183 * 864e5) break;
+  }
+  const used = all.slice(from), notes = restate(used), older = used.slice(0, cut - from), bars = used.slice(cut - from), first = bars[0]?.d ?? "";
+  // A change on the first of the ten years moved only the prices before them.
+  return { bars, older, adjustments: notes.filter(x => x.d > first).map(x => x.note), olderNotes: notes.filter(x => x.d <= first) };
 }
 /** Daily bars from one Yahoo chart result, without days that had no trade. */
 export function toBars(res: any): Bar[] {
@@ -63,17 +82,18 @@ export async function nifty(): Promise<Close[] | null> {
  * Back-adjusts what the feed missed. An overnight fall of over 30% that also holds to the close is either a split or bonus
  * (it matches a simple ratio) or most likely a demerger. Smaller demergers cannot be told apart from bad news, so they stay as they are.
  */
-export function adjust(bars: Bar[]): string[] {
+export const adjust = (bars: Bar[]): string[] => restate(bars).map(x => x.note);
+function restate(bars: Bar[]): Restated[] {
   const ratios = [1 / 2, 1 / 3, 2 / 3, 1 / 4, 1 / 5, 1 / 10];
-  const notes: string[] = [];
+  const notes: Restated[] = [];
   for (let i = 1; i < bars.length; i++) {
     const g = bars[i].o / bars[i - 1].c;
     if (g > 0.7 || bars[i].c / bars[i - 1].c > 0.78) continue; // a price that recovers the same day was not restated
     const ratio = ratios.find(x => Math.abs(g / x - 1) < 0.04), f = ratio ?? g;
     // Volume scales with the share count, which a demerger does not change.
     for (let j = 0; j < i; j++) { const b = bars[j]; b.o *= f; b.h *= f; b.l *= f; b.c *= f; if (ratio) b.v /= f; }
-    notes.push(ratio ? `Prices before ${bars[i].d} multiplied by ${f.toFixed(3)} (apparent split or bonus; please verify)`
-      : `Prices before ${bars[i].d} multiplied by ${f.toFixed(3)}, because the ${((1 - g) * 100).toFixed(0)}% overnight fall looks like a demerger. Please verify: if it was a real fall, the older prices shown are too low.`);
+    notes.push({ d: bars[i].d, note: ratio ? `Prices before ${bars[i].d} multiplied by ${f.toFixed(3)} (apparent split or bonus; please verify)`
+      : `Prices before ${bars[i].d} multiplied by ${f.toFixed(3)}, because the ${((1 - g) * 100).toFixed(0)}% overnight fall looks like a demerger. Please verify: if it was a real fall, the older prices shown are too low.` });
   }
   return notes;
 }

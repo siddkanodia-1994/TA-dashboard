@@ -39,7 +39,7 @@ export function nestDaily(D: Bar[], W: Bar[], week: Big | null): Nested {
   }
   return { big, fit: "refitted", at, wave, five: false, week: week.dir };
 }
-/** Both readings as the stock page shows them, from daily bars alone. The page and any list of stocks should call this. */
+/** Both readings as the stock page shows them. The page and any list of stocks should call this. `W`: weekly bars of the full history, which goes back further than `D`. */
 export function dailyReading(D: Bar[], W = weekly(D)): { daily: Nested; week: Big | null } {
   const week = bigPicture(W, WEEKLY_SWING, BIG_WINDOW.weekly, BIG_LEAST.weekly);
   return { daily: nestDaily(D, W, week), week };
