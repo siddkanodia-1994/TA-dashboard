@@ -77,8 +77,8 @@ export default function Page() {
     ...(big.levels.hurdle != null ? [{ price: big.levels.hurdle, label: big.stage === "turning" ? "first sign of a turn" : "next hurdle", color: "#6b4fa0" }] : []),
     ...(big.levels.turn != null ? [{ price: big.levels.turn, label: "wave (3) may have ended", color: "#6b4fa0" }] : []),
     ...(big.levels.warning != null ? [{ price: big.levels.warning, label: "warning", color: "#d98200" }] : []),
-    ...(big.levels.invalid != null ? [{ price: big.levels.invalid, label: big.stage === "turning" ? `${big.dir === "up" ? "fall" : "rise"} continues` : "count fails", color: big.stage === "turning" ? "#2456c7" : "#b3261e" }] : []),
-    ...big.levels.targets.slice(0, big.stage === "wave 3" ? 2 : 1).map((t, k) => ({ price: t, label: k ? "target 2" : "target", color: "#137a43" })),
+    { price: big.levels.invalid, label: big.stage === "turning" ? `${big.dir === "up" ? "fall" : "rise"} continues` : big.levels.fromStart ? `count fails (here or ${big.dir === "up" ? "lower" : "higher"})` : "count fails", color: big.stage === "turning" ? "#2456c7" : "#b3261e" },
+    ...big.levels.targets.slice(0, big.stage === "wave 3" ? 2 : 1).map((t, k) => ({ price: t, label: `${k ? "target 2" : "target"}${big.levels.approx ? " (approx.)" : ""}`, color: "#137a43" })),
   ] : view === "waves" && count ? [
     { price: count.trigger, label: "confirms", color: count.bias === "up" ? "#137a43" : "#b3261e" }, { price: count.invalidation, label: "cancels", color: "#8a5a00" },
     ...count.targets.map((t, k) => ({ price: t, label: `target ${k + 1}`, color: "#2456c7" })),

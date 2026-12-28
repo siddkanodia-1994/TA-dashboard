@@ -112,17 +112,25 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
     // The feed holds ten years. A count whose first wave starts where the feed starts does not know its real starting point.
     const edge = b.trend && Date.parse(B[B.length - 1].d) - Date.parse(B[0].d) > 9.8 * 365.25 * 864e5 && Date.parse(bars[b.start.i].d) - Date.parse(B[0].d) < 30 * 7 * 864e5;
     const view = explainBig(b, bars, tf, nested), fromStart = edge && !b.four; // here the fail level is the start itself
+    // The real start of a rise is at or below the first price, and at least zero, so a target measured from it can only move up by that much times its multiple of wave (1).
+    // A fall has no such limit, and a high first price moves the targets too far to quote.
+    const wave1 = edge ? Math.abs(b.one!.p - b.start.p) : 0, from = b.four ?? b.two;
+    const highest = (t: number) => t + (Math.abs(t - (from?.p ?? t)) / wave1) * b.start.p;
+    const quoted = edge && b.dir === "up" && usable.length > 0 && usable.every(t => highest(t) / t - 1 <= 0.1);
+    const limit = `${f(b.start.p)} or ${b.dir === "up" ? "lower" : "higher"}`;
     if (edge) {
-      view.sections = view.sections.filter(s => !s.title.startsWith("Targets") && !(fromStart && s.title === "Past record")).map(s => (fromStart && s.title.startsWith("Level") ? { ...s, text: s.text.replace(/ Count fails: .*$/, "") } : s));
-      view.sections.unshift({ title: "Start unknown", text: `This count starts at ${f(b.start.p)} (${day(bars[b.start.i].d)}), which is only where the ten-year price history begins. The real start is earlier, so ${fromStart ? "no targets or count-fails level are" : "no targets are"} shown.` });
+      view.sections = view.sections.filter(s => quoted || !s.title.startsWith("Targets")).map(s =>
+        s.title.startsWith("Targets") ? { title: `${s.title} (approximate)`, text: `${s.text} With an earlier start, ${usable.map(t => `${f(t)} could be up to ${f(highest(t))}`).join(" and ")}.` }
+        : fromStart && s.title.startsWith("Level") ? { ...s, text: s.text.replace(/Count fails: .*$/, `Count fails: a move past the real start, which is ${limit}.`) } : s);
+      view.sections.unshift({ title: "Start not certain", text: `This count starts at ${f(b.start.p)} (${day(bars[b.start.i].d)}), which is only where the ten-year price history begins. The real start is ${limit}, and older prices could change the reading.${quoted ? "" : " No targets are shown, because they depend too much on the start."}` });
     }
     return {
-      ...view, dir: b.dir, stage: b.stage, bars: bars.length - b.start.i, ahead: edge ? null : ahead,
+      ...view, dir: b.dir, stage: b.stage, bars: bars.length - b.start.i, ahead: edge && !quoted ? null : ahead,
       prior: b.trend ? [] : b.prior.points.length ? leg(b.start, b.prior.points, "Start") : leg(b.start, [{ ...b.origin, label: "" }], "Start"), main: main.map(at),
       priorInner: b.prior.inner ? leg(b.prior.points[1], [...b.prior.inner, { ...b.prior.points[2], label: "" }]) : [],
       insideThree: b.insideThree.kind === "five" ? leg(b.two!, b.insideThree.points) : [], insideFour: b.insideFour.points.length ? leg(b.three!, b.insideFour.points) : [],
       insideOne: b.insideOne.points.length ? leg(b.origin, b.insideOne.points) : [], insideTwo: b.one && b.insideTwo.points.length ? leg(b.one, b.insideTwo.points) : [],
-      levels: { first: b.first, hurdle: b.hurdle === b.first ? null : b.hurdle, turn: b.turn, confirm: b.confirm, warning: b.warning, invalid: fromStart ? null : b.invalid, targets: edge ? [] : next },
+      levels: { first: b.first, hurdle: b.hurdle === b.first ? null : b.hurdle, turn: b.turn, confirm: b.confirm, warning: b.warning, invalid: b.invalid, fromStart, targets: edge && !quoted ? [] : next, approx: edge },
     };
   };
   const { daily: nested, week: weekBig } = dailyReading(B, W);
