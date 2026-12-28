@@ -94,6 +94,7 @@ export default function Chart({ data, view, plan, pattern, zones, divergence, tr
     line(data.rsi, "#444", 1, 1);
     const r = chart.addSeries(LineSeries, { color: "transparent", priceLineVisible: false, lastValueVisible: false }, 1);
     r.setData(data.rsi);
+    chart.priceScale("right", 1).applyOptions({ mode: 0 }); // RSI stays linear
     [30, 70].forEach(v => r.createPriceLine({ price: v, color: "#bbb", lineStyle: LineStyle.Dotted, lineWidth: 1 }));
     if (study) {
       r.createPriceLine({ price: 50, color: "#ddd", lineStyle: LineStyle.Dotted, lineWidth: 1, axisLabelVisible: false });

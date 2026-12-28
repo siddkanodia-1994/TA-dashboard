@@ -113,7 +113,7 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
     const edge = b.trend && Date.parse(B[B.length - 1].d) - Date.parse(B[0].d) > 9.8 * 365.25 * 864e5 && Date.parse(bars[b.start.i].d) - Date.parse(B[0].d) < 30 * 7 * 864e5;
     const view = explainBig(b, bars, tf, nested), fromStart = edge && !b.four; // here the fail level is the start itself
     if (edge) {
-      view.sections = view.sections.filter(s => !s.title.startsWith("Targets")).map(s => (fromStart && s.title.startsWith("Level") ? { ...s, text: s.text.replace(/ Count fails: .*$/, "") } : s));
+      view.sections = view.sections.filter(s => !s.title.startsWith("Targets") && !(fromStart && s.title === "Past record")).map(s => (fromStart && s.title.startsWith("Level") ? { ...s, text: s.text.replace(/ Count fails: .*$/, "") } : s));
       view.sections.unshift({ title: "Start unknown", text: `This count starts at ${f(b.start.p)} (${day(bars[b.start.i].d)}), which is only where the ten-year price history begins. The real start is earlier, so ${fromStart ? "no targets or count-fails level are" : "no targets are"} shown.` });
     }
     return {
