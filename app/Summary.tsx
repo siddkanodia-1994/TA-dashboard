@@ -38,7 +38,7 @@ export default function Summary({ data, full }: { data: Analysis; full: boolean 
     return { bars: set.slice(start), ends: ends.slice(start) };
   }, [data, tf, months]);
   const shown = emas.filter(e => !off.includes(String(e.n)) && Number.isFinite(e.daily.at(-1)!));
-  const averages: Average[] = shown.map(e => ({ color: e.color, values: ends.map(k => e.daily[k]) }));
+  const averages: Average[] = shown.map(e => ({ name: `EMA ${e.n}`, color: e.color, values: ends.map(k => e.daily[k]) }));
   // On the daily view, the levels of the weekly and monthly views. Equal ones share a line.
   const bigger: { label: string; price: number; color: string }[] = [];
   for (const [id, name] of BIGGER) for (const [what, color] of [["confirmation", "#137a43"], ["support", "#b3261e"]] as const) {
