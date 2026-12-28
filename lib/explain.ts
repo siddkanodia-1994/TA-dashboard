@@ -5,6 +5,7 @@ import { type Count, DAILY_FINE, WEEKLY_FINE } from "./engine/elliott";
 import type { Big, Legs } from "./engine/bigpicture";
 import { extended } from "./engine/forms";
 import type { Nested } from "./engine/nesting";
+import type { Correction, bigCorrection } from "./engine/correction";
 import { type Found, BREAKDOWN, STRONG } from "./engine/shapes";
 import record from "./record.json";
 // Plain-language explanations. Every number is computed; nothing here is written by a model.
@@ -173,6 +174,7 @@ export function explainWaves(counts: Count[], B: Bar[], tf: Frame): CountView[] 
         { title: "What confirms it", text: done ? `Price is already ${to} the confirmation level of ${f(c.trigger)}.` : `A close ${to} ${f(c.trigger)} (${signed((c.trigger / price - 1) * 100)}).` },
         { title: "Targets", text: usable.length ? `${usable.map(target).join(", then ")}.` : "None shown. The earlier wave is so large that a measured target would be more than 60% below the price." },
         { title: "What cancels it", text: `A move ${up ? "below" : "above"} ${f(c.invalidation)} (${signed((c.invalidation / price - 1) * 100)}).` },
+        ...(c.correction ? explainCorrection(c.correction, B, tf) : []),
         ...(c.checks.length ? [{ title: `Guidelines: ${met.length} of ${c.checks.length} met`, text: [...met, ...c.checks.filter(x => !x.ok)].map(x => x.text).join(" ") }] : []),
         { title: "Past record", text: `${waveRecord(c, tf, done)}${wave3 ? ` ${tf === "weekly" ? "Daily charts only: " : ""}${buyText("Elliott wave 3 entry", tf === "weekly" ? "buying the break above wave 1" : "Buying the break above wave 1")}` : ""}` },
       ],
@@ -180,6 +182,38 @@ export function explainWaves(counts: Count[], B: Bar[], tf: Frame): CountView[] 
   });
 }
 
+type CorrectionRecord = { n: number; decided: number; reached: number; random: number };
+const correctionRecord = (record as unknown as { corrections: Record<Frame, Record<string, CorrectionRecord | undefined>> }).corrections;
+/** The A-B-C move after five waves: where it stands, the levels that follow from the waves already finished, and how such levels did before. `vague`: the start of the five is not known, so shares of it are left out. `five`: smaller swings also split this move into five. */
+export function explainCorrection(c: Correction, B: Bar[], tf: Frame, vague = false, five = false): Section[] {
+  const down = c.dir === "down", price = B[B.length - 1].c, past = down ? "below" : "above", back = down ? "above" : "below", move = down ? "fall" : "rise";
+  const pt = (p: { i: number; p: number }) => `${f(p.p)} (${day(B[p.i].d)})`, away = (x: number) => signed((x / price - 1) * 100), share = c.back == null ? "" : `${(c.back * 100).toFixed(0)}%`;
+  const reached = (x: number) => [c.a, c.c].some(p => p && (down ? p.p <= x : p.p >= x)), to = (x: number) => `${f(x)} (${reached(x) ? "already reached" : away(x)})`, near = (x: number) => x >= price * 0.4;
+  const [z1, z2] = c.zone, zone = `${vague ? "" : near(z1) ? `The whole correction usually gives back 38% to 62% of the five waves: ${to(z1)} to ${near(z2) ? to(z2) : "a level more than 60% below the price"}. ` : ""}${near(c.four) ? `It often returns to the area of the earlier wave 4, which ended at ${to(c.four)}.` : ""}`.trim();
+  // Only the waves that exist at this stage are read.
+  const a = c.a!, w = c.b!, last = c.c!;
+  const where = {
+    A: () => `${c.a ? `Wave A ${c.dir} has so far reached ${pt(a)}.` : "Wave A has not started."} It has no usual length, so B and C get levels only after it ends.`,
+    B: () => `Wave A ran from ${pt(c.from)} to ${pt(a)}. Wave B has so far come back to ${pt(w)}, ${share} of A.`,
+    C: () => `Wave A ran from ${pt(c.from)} to ${pt(a)}. Wave B came back to ${pt(w)}, ${share} of A${c.flat ? ", which points to a flat (a sideways correction)" : c.back! > 0.786 ? ", more than the usual 38% to 79%" : ", which fits a zigzag (usual: 38% to 79%)"}. Wave C has so far reached ${pt(last)}.`,
+    done: () => `The three waves look complete: A ${pt(a)}, B ${pt(w)}, C ${pt(last)}. C is ${(Math.abs(last.p - w.p) / Math.abs(a.p - c.from.p)).toFixed(2)} times A (often 0.618, 1 or 1.618).`,
+  }[c.stage]();
+  const targets = c.targets.filter(t => near(t.p)), extra = five && c.stage !== "A" ? ` Smaller swings also split this ${move} into five waves. If that is right, all of it is only wave A, and a B and C would still follow.` : "";
+  const at = (x: number) => `${f(x)} (${away(x)})`, passed = (x: number) => (down ? last.p <= x : last.p >= x);
+  const levels = {
+    A: () => zone || "None shown. The usual levels are more than 60% below the price.",
+    B: () => `${c.back! > 0.786 ? `Wave B has gone past its usual end, 38% to 79% of A. ${c.flat ? "This much points to a flat (a sideways correction)." : "At 90% or more it would be a flat."}` : `Wave B usually ends between ${at(c.bZone![0])} and ${at(c.bZone![1])}, 38% to 79% of A.`} Wave C is confirmed by a close ${past} ${at(a.p)}. ${zone}`,
+    C: () => `${passed(a.p) ? "" : `Wave C is confirmed by a close ${past} the end of A at ${at(a.p)}. `}${targets.length ? `Wave C targets: ${targets.map(t => `${f(t.p)} (${passed(t.p) ? "already reached" : away(t.p)}) if C is ${t.k === 1 ? "as long as A" : `${t.k} times A`}`).join(", ")}. ` : ""}A close ${back} the end of B at ${at(w.p)} would mean that wave C is over or has not started. ${zone}`,
+    done: () => `${(price - w.p) * (down ? 1 : -1) > 0 ? `Price is ${back} the end of B at ${at(w.p)}, which supports this.` : `A close ${back} the end of B at ${at(w.p)} would support this.`} A move ${past} ${at(last.p)} would mean that the correction is not finished. A larger correction can also follow, with these three waves as its first part.`,
+  }[c.stage]().trim();
+  const r = correctionRecord[tf], side = down ? "after a rise" : "after a fall", cases = c.stage === "C" ? targets.map(t => ({ key: `C ${t.k}|${c.dir}`, name: t.k === 1 ? "C as long as A" : `C at ${t.k} times A` })) : c.stage === "A" && !vague ? [{ key: `zone 0.382|${c.dir}`, name: "the 38% level" }, { key: `zone 0.618|${c.dir}`, name: "the 62% level" }] : [];
+  const lines = cases.map(x => ({ ...x, r: r[x.key] })).filter(x => x.r && x.r.decided >= 100).map(x => `${x.name} ${x.r!.reached}% of the time (random days with the same distances: ${x.r!.random}%; ${x.r!.decided.toLocaleString("en-IN")} cases)`);
+  return [
+    { title: "A-B-C correction", text: `${where}${extra}` },
+    { title: "Correction levels", text: `${levels}${c.stage === "done" ? "" : ` A move ${back} ${f(c.from.p)} (${away(c.from.p)}) would mean that wave 5 is still running${c.stage === "A" ? "" : ", or that this is an expanded flat"}.`}` },
+    ...(lines.length ? [{ title: "Record of the correction levels", text: `On ${tf} charts ${side}, before price passed the end of wave 5 and within about a year, it reached ${lines.join(", ")}. Use the levels as a map, not as a forecast.` }] : []),
+  ];
+}
 /** What kind of correction or five a split is. `from` is the price it starts at. */
 function shapeText(l: Legs, from?: number): string {
   switch (l.form) {
@@ -206,8 +240,15 @@ function insideThree(b: Big): string {
   return `Wave (3) has to be a clean five-wave move (an impulse), and its swings do not form one${open ? " so far" : ""}. ${other}`;
 }
 /** The largest count on the chart, in words. */
-export function explainBig(b: Big, B: Bar[], tf: Frame, nested?: Nested): BigView {
-  const view = describeBig(b, B, tf); if (!nested) return view;
+export function explainBig(b: Big, B: Bar[], tf: Frame, nested?: Nested, fix: ReturnType<typeof bigCorrection> = null, vague = false): BigView {
+  const view = describeBig(b, B, tf);
+  if (fix) {
+    const { c, before } = fix, five = c.dir === "down" ? "up" : "down";
+    if (before && b.stage === "turning") view.heading = `Five waves ${five} may be complete; an A-B-C correction would come next`;
+    if (before && b.stage === "wave 1") view.heading = `Five waves ${five} look complete; wave A ${c.dir} may be under way`;
+    view.sections.splice(view.sections.findIndex(s => s.title === "Where it is now") + 1, 0, ...explainCorrection(c, B, tf, vague, !before && b.insideTwo.kind === "five"));
+  }
+  if (!nested) return view;
   const { fit, wave, at, five } = nested, end = at ? `the end of weekly wave ${wave} at ${f(at.p)} (${day(B[at.i].d)})` : "";
   view.sections.unshift({ title: "Fit with the weekly count", text: {
     fits: `Fits. This count includes ${end}, so it reads as part of the weekly move.${b.dir === nested.week ? "" : ` It points ${b.dir} because weekly wave ${wave} may still be running.`}`,
@@ -238,8 +279,7 @@ function describeBig(b: Big, B: Bar[], tf: Frame): BigView {
   else if (b.trend) out.push({ title: "The larger move", text: `The largest move on this chart, from ${pt(b.start)} to ${pt(b.one!)}, splits into five waves that pass the rules. It is therefore read as wave (1) itself, not as a correction.` });
   else out.push({ title: "The move before", text: `Price went from ${pt(b.start)} to ${pt(b.origin)}, a ${before} of ${Math.abs(b.priorPct * 100).toFixed(0)}%. ${b.prior.kind === "three" ? `It splits into ${b.prior.points.length === 5 ? "five overlapping" : "three"} waves (${list(b.prior)}): ${shape(b.prior)}.` : b.prior.kind === "five" ? `It splits into five waves (${list(b.prior)}), the shape of a full trend move. The ${move} since then could therefore be only a correction.` : "It does not split into a clear three or five waves."}` });
   if (!b.one) {
-    const done = b.prior.kind === "five" ? ` After five waves, a correction often returns to the end of wave 4, here ${f(b.prior.points[3].p)}.` : "";
-    out.push({ title: "Where it is now", text: `No clear wave (1) ${b.dir} stands out yet, so there is no larger count to follow.${done}` });
+    out.push({ title: "Where it is now", text: `No clear wave (1) ${b.dir} stands out yet, so there is no larger count to follow.` });
     out.push({ title: "Levels to watch", text: `A move ${under} ${f(b.origin.p)} (${away(b.origin.p)}) would extend the earlier ${before}.${b.hurdle != null ? ` The first sign of a turn is a close ${past} ${f(b.hurdle)} (${away(b.hurdle)}), the last swing ${up ? "high" : "low"} of that ${before}.` : ""}` });
     return { heading, sections: out };
   }
