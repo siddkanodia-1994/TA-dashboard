@@ -1,11 +1,12 @@
 // Backtests the summary card's weekly and monthly levels and writes them to "levelFrames" in lib/record.json.
 // Closes above the confirmation level shown one bar earlier: does target 1 come before the stop? The benchmark is the
 // same percentage stop and target from up to three random bars of the same stock. If one bar touches both, the stop counts.
-// Other swing sizes are printed for comparison. Daily levels are tested in levels.ts.
+// Weekly levels come from the zones, as on the card; monthly from single swings. Other swing sizes are printed for comparison. Daily levels are tested in levels.ts.
 // Usage: npx tsx research/frames.ts <folder of Yahoo files from universe.py>
 import { Bar, atrSeries, monthly, weekly } from "../lib/engine/indicators";
 import { pivots } from "../lib/engine/elliott";
-import { cardLevels, LEVEL_FRAMES, ROOM } from "../lib/engine/levels";
+import { cardLevels, zoneLevels, LEVEL_FRAMES, ROOM } from "../lib/engine/levels";
+import { zonesFrom, listed, WEEKLY_ZONES } from "../lib/engine/zones";
 import { stocks, save, round, share } from "./common";
 /** ahead: bars followed. jump: a one-bar move this large makes the bars around it unusable. */
 const TEST = {
@@ -21,14 +22,16 @@ for (const tf of ["weekly", "monthly"] as const) {
   for (const swing of swings) {
     const hits: number[] = [], random: number[] = [], in5: number[] = [], gap: number[] = [];
     for (const B of sets) {
-      const P = pivots(B, swing), atr = atrSeries(B), bad = [0]; let known = 0, last = -H;
+      const P = pivots(B, swing), atr = atrSeries(B), bad = [0], ZP = tf === "weekly" ? pivots(B, WEEKLY_ZONES.swing) : [], seen: typeof P = []; let known = 0, last = -H;
       for (let i = 1; i < B.length; i++) bad[i] = bad[i - 1] + (Math.abs(B[i].c / B[i - 1].c - 1) > jump ? 1 : 0);
       const usable = (i: number) => bad[i + H] === bad[Math.max(i - 30, 0)];
       const first = (i: number, stop: number, target: number) => { for (let j = i + 1; j <= i + H; j++) { if (B[j].l <= stop) return 0; if (B[j].h >= target) return 1; } return 0; };
       for (let i = least; i + H < B.length; i++) {
         const p = i - 1; while (known < P.length && P[known].seen <= p) known++;
+        while (seen.length < ZP.length && ZP[seen.length].seen <= p) seen.push(ZP[seen.length]);
         if (!usable(i)) continue;
-        const l = cardLevels(B, P.slice(Math.max(0, known - 30), known), atr[p], p, ROOM, year);
+        const single = cardLevels(B, P.slice(Math.max(0, known - 30), known), atr[p], p, ROOM, year), price = B[p].c;
+        const l = tf === "weekly" ? zoneLevels(price, atr[p], listed(zonesFrom(seen.filter(x => x.i > p - WEEKLY_ZONES.window), atr[p] / price, WEEKLY_ZONES), price), single) : single;
         if (i % 5 === 0) { in5.push(+B.slice(i, i + 5).some((b: Bar) => b.c < l.support)); gap.push(1 - l.support / B[p].c); }
         if (B[i].c > l.trigger && B[p].c <= l.trigger && i - last >= H) {
           last = i; hits.push(first(i, l.stop, l.targets[0]));

@@ -6,9 +6,9 @@ import { dailyReading, Nested } from "./engine/nesting";
 import { BIG_WINDOW, Big } from "./engine/bigpicture";
 import { chartPatterns, DAILY, WEEKLY, STRONG } from "./engine/shapes";
 import { explainPattern, explainDemark, planText, noPlanText, explainWaves, explainBig, rupees as f, day, Frame } from "./explain";
-import { cardLevels, LEVEL_FRAMES, ROOM } from "./engine/levels";
+import { cardLevels, zoneLevels, LEVEL_FRAMES, ROOM } from "./engine/levels";
 import { rsiStudy } from "./rsi-study";
-import { zoneStudy, inTheWay, band } from "./zone-study";
+import { zoneStudy, inTheWay, band, type ZoneView } from "./zone-study";
 import record from "./record.json";
 import type { Close, History } from "./data";
 import { indicatorPanel, sessionOpen, weekFinished } from "./panel";
@@ -40,18 +40,21 @@ function frame(B: Bar[], sizes: number[]) {
   };
 }
 /** The summary card on one timeframe: its levels and short notes. Null when there is too little history. */
-function cardPlan(B: Bar[], tf: keyof typeof LEVEL_FRAMES, trend: string) {
+function cardPlan(B: Bar[], tf: keyof typeof LEVEL_FRAMES, trend: string, bands?: ZoneView[]) {
   const { swing, year, least } = LEVEL_FRAMES[tf]; if (B.length < least) return null;
   const unit = { daily: "day", weekly: "week", monthly: "month" }[tf], atr = atrSeries(B)[B.length - 1], swings = pivots(B, swing);
-  const { support, near, trigger, targets, stop } = cardLevels(B, swings, atr, B.length - 1, ROOM, year), [t1, t2] = targets;
+  const single = cardLevels(B, swings, atr, B.length - 1, ROOM, year), banded = bands ? zoneLevels(B[B.length - 1].c, atr, bands, single) : null;
+  // Daily and weekly use the bands of the Patterns tab. There are no monthly bands, so monthly keeps single swings.
+  const { support, near, trigger, targets, stop } = banded ?? single, [t1, t2] = targets;
+  const zone = (z: { lo: number; hi: number } | null | undefined, edge: "Top" | "Bottom") => (z && f(z.lo) !== f(z.hi) ? ` ${edge} of the ${band(z)} zone.` : "");
   // A target with no past high at its price is projected from the gap between support and confirmation.
-  const named = (t: number) => f(t) + (swings.some(p => p.t === "H" && p.p === t) ? "" : " (projected)"), closes = tf === "daily" ? "it closes" : `a ${unit} closes`;
+  const named = (t: number) => f(t) + ((banded ? banded.projected[targets.indexOf(t)] : !swings.some(p => p.t === "H" && p.p === t)) ? " (projected)" : ""), closes = tf === "daily" ? "it closes" : `a ${unit} closes`;
   // Measured from the confirmation level, where the plan starts. From today's price the ratio balloons when the stop is just below it.
   const [rr, rr2] = targets.map(t => (t - trigger) / (trigger - stop));
   const notes = [
     { title: "Trend", text: trend },
-    { title: `If ${closes} above ${f(trigger)}`, text: `Opens ${named(t1)}, then ${named(t2)}.` },
-    { title: `If ${closes} below ${f(support)}`, text: `The view fails.${near ? ` A dip below the nearer low at ${f(near)} is within a normal ${unit}'s movement (${f(atr)}).` : ""}` },
+    { title: `If ${closes} above ${f(trigger)}`, text: `Opens ${named(t1)}, then ${named(t2)}.${zone(banded?.triggerBand, "Top")}` },
+    { title: `If ${closes} below ${f(support)}`, text: `The view fails.${zone(banded?.supportBand, "Bottom")}${near ? ` A dip below the nearer ${banded ? "support" : "low"} at ${f(near)} is within a normal ${unit}'s movement (${f(atr)}).` : ""}` },
   ];
   return { trigger, support, targets, rr, rr2, notes };
 }
@@ -85,7 +88,8 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
   const main = d.counts[0] ?? null, alt = d.counts[1] ?? null, big = w.counts[0] ?? null;
   const waveConflict = main && big && main.bias !== big.bias ? `The daily count points ${main.bias} but the weekly count points ${big.bias}, so treat both with caution.` : null;
   const trend = `${Number.isFinite(d.sma200) ? `${above(d.sma200) ? "Above" : "Below"} the 200-day simple average. ` : ""}RSI is ${d.rsi.toFixed(0)} daily${Number.isFinite(w.rsi) ? ` and ${w.rsi.toFixed(0)} weekly` : ""}.`;
-  const plans = { daily: cardPlan(B, "daily", trend)!, weekly: cardPlan(W, "weekly", trend), monthly: cardPlan(monthly(B), "monthly", trend) };
+  const bands = { daily: zoneStudy(B, "daily", done.daily), weekly: zoneStudy(W, "weekly", done.weekly) };
+  const plans = { daily: cardPlan(B, "daily", trend, bands.daily.list)!, weekly: cardPlan(W, "weekly", trend, bands.weekly.list), monthly: cardPlan(monthly(B), "monthly", trend) };
   const elliott: string[] = [];
   const warnings = [...h.adjustments], idle = Math.floor((now - Date.parse(`${B[B.length - 1].d}T00:00:00+05:30`)) / 864e5);
   if (idle > 10) warnings.unshift(`No trades in the feed for ${idle} days, so this price is old. Trading may be suspended or very rare.`);
@@ -155,7 +159,7 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
     const away = (v: number) => (v / price - 1) * 100;
     return { ...planText(p, bars, tf, done[tf]), side: p.side, trigger: p.trigger, stop: p.stop, target: p.target, fired: p.fired == null ? null : bars[p.fired].d, bars: bars.length - p.i, away: { target: away(p.target), stop: away(p.stop) } };
   };
-  const view = (bars: Bar[], x: ReturnType<typeof frame>, tf: Frame, zones = zoneStudy(bars, tf, done[tf])) => ({ zones, patterns: patterns(bars, tf, zones), demark: explainDemark(x.demark, bars, tf, done[tf]), plan: plan(bars, x, tf), noPlan: noPlanText(x.demark, bars, tf, done[tf]), waves: explainWaves(x.counts, bars, tf), big: tf === "daily" ? bigDaily : bigWeekly, rsi: rsiStudy(bars, x.rsiSeries, tf, done[tf]) });
+  const view = (bars: Bar[], x: ReturnType<typeof frame>, tf: Frame, zones = bands[tf]) => ({ zones, patterns: patterns(bars, tf, zones), demark: explainDemark(x.demark, bars, tf, done[tf]), plan: plan(bars, x, tf), noPlan: noPlanText(x.demark, bars, tf, done[tf]), waves: explainWaves(x.counts, bars, tf), big: tf === "daily" ? bigDaily : bigWeekly, rsi: rsiStudy(bars, x.rsiSeries, tf, done[tf]) });
   const strip = (x: ReturnType<typeof frame>) => ({
     rsi: x.rsi, macd: x.macd, macdSignal: x.macdSignal, adx: x.adx, cmf: x.cmf, atr: x.atr,
     sma20: x.sma20, sma50: x.sma50, sma200: x.sma200, divergence: x.divergence, counts: x.counts,
