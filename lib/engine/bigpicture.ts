@@ -20,7 +20,7 @@ export type Big = {
   start: Point; origin: Point; one: Point | null; two: Point | null; three: Point | null; four: Point | null; insideOne: Legs; insideTwo: Legs; insideThree: Legs; insideFour: Legs;
   /** Share of wave (1) given back, or of wave (3) when wave (4) is the latest, 0 to 1. */ back: number;
   /** Levels in the order price would meet them. `first` is the b wave inside wave (2), if there is one. `hurdle` is the last swing against us that price has not passed. */
-  first: number | null; hurdle: number | null; confirm: number | null; warning: number | null; invalid: number; targets: number[]; /** Best price since wave (2). */ best: number;
+  first: number | null; hurdle: number | null; confirm: number | null; warning: number | null; invalid: number; targets: number[]; /** What the targets are measured by, starting from the end of the last pullback. */ by: "wave 1" | "wave 4"; /** Best price since wave (2). */ best: number;
   /** The last swing inside wave (3) against its direction. A close past it is the first sign that wave (3) has ended. */ turn: number | null;
   /** Other valid readings of the same swings, start point first. */ running: Point[] | null; truncated: Point[] | null;
 };
@@ -60,6 +60,14 @@ function triangleAfter(all: Bar[], from: Point, swing: number): Legs | null {
     if (kind) return { kind: "three", form: "triangle", triangle: kind, points: P.map((x, k) => ({ i: x.i + from.i, p: x.p, label: "abcde"[k] })) };
   }
   return null;
+}
+/**
+ * Usual ends of wave (5): 0.618, 1 and 1.618 times wave (1). When wave (1) is so small that none of them passes the end of wave (3),
+ * the usual least size is used instead: 1.236 to 1.618 times wave (4). `s` is +1 for a rising count.
+ */
+export function wave5Targets(s: number, first: number, three: number, four: number): { targets: number[]; by: "wave 1" | "wave 4" } {
+  const one = [0.618, 1, 1.618].map(k => four + s * k * first).filter(t => (t - three) * s > 0).slice(0, 2);
+  return one.length ? { targets: one, by: "wave 1" } : { targets: [1.236, 1.618].map(k => four + k * (three - four)), by: "wave 4" };
 }
 /** Splits a leg into five waves if some swing size gives a valid five, otherwise into three. The ends are not included. */
 function split(B: Bar[], a: Point, b: Point, names = { five: FIVE, three: ABC, combo: ["w", "x", "y", "x2", "z"] }, lead = false): Legs {
@@ -123,7 +131,7 @@ export function bigPicture(all: Bar[], swing: number, window: number, least = BI
         stage, trend: true, dir: up ? "down" : "up", prior: { kind: "none", points: [] }, priorPct: 0, start: { ...start, label: "0" }, origin: { ...start, label: "0" },
         one: { ...origin, label: "(1)" }, two: { ...two, label: stage === "wave 3 possible" ? "(2)" : "(2)?" }, three: null, four: null, insideThree: NONE, insideFour: NONE, insideOne: { ...prior, points: prior.points.map((p, k) => ({ ...p, label: FIVE[k] })) }, insideTwo, back,
         first: b != null && (price - b) * s > 0 ? b : null, hurdle: swings(origin.i, two.i, against).filter(x => (price - x.p) * s > 0).at(-1)?.p ?? null,
-        confirm: origin.p, warning: stage === "wave 3 possible" ? two.p : null, invalid: start.p, targets: [1, 1.618].map(k => two.p + k * size), best: turned ? turn.p : price, turn: null, running: null, truncated: null,
+        confirm: origin.p, warning: stage === "wave 3 possible" ? two.p : null, invalid: start.p, targets: [1, 1.618].map(k => two.p + k * size), by: "wave 1", best: turned ? turn.p : price, turn: null, running: null, truncated: null,
       };
     }
   }
@@ -137,7 +145,7 @@ export function bigPicture(all: Bar[], swing: number, window: number, least = BI
         stage, trend: true, dir: up ? "down" : "up", prior: NONE, priorPct: 0, start: { ...start, label: "0" }, origin: { ...start, label: "0" },
         one: { ...a, label: "(1)" }, two: { ...b, label: "(2)" }, three: { ...origin, label: "(3)" }, four: { ...four, label: stage === "wave 4" ? "(4)?" : "(4)" },
         insideOne: NONE, insideTwo: NONE, insideThree: split(all, b, origin), insideFour, back, first: level != null && (price - level) * s > 0 ? level : null, hurdle: null,
-        confirm: origin.p, warning: four.p, invalid: a.p, targets: [0.618, 1, 1.618].map(k => four.p - s * k * first).filter(t => (origin.p - t) * s > 0).slice(0, 2), best: turned ? turn.p : price, turn: null, running: null, truncated: null,
+        confirm: origin.p, warning: four.p, invalid: a.p, ...wave5Targets(-s, first, origin.p, four.p), best: turned ? turn.p : price, turn: null, running: null, truncated: null,
       };
     }
   }
@@ -150,7 +158,7 @@ export function bigPicture(all: Bar[], swing: number, window: number, least = BI
     if (third > first && r >= RETRACE[0] && r <= RETRACE[1] && far < 0.236 && passed) return {
       stage: "wave 3", trend: true, dir: up ? "down" : "up", prior: NONE, priorPct: 0, start: { ...start, label: "0" }, origin: { ...start, label: "0" },
       one: { ...a, label: "(1)" }, two: { ...b, label: "(2)" }, three: { ...origin, label: "(3)?" }, four: null, insideOne, insideTwo: split(all, a, b), insideThree: split(all, b, origin), insideFour: NONE, back: r,
-      first: null, hurdle: null, confirm: a.p, warning: b.p, invalid: start.p, targets: [1, 1.618].map(k => b.p - s * k * first), best: origin.p, turn: swings(b.i, origin.i, with_).filter(x => (x.p - price) * s > 0).at(-1)?.p ?? null, running: null, truncated: null,
+      first: null, hurdle: null, confirm: a.p, warning: b.p, invalid: start.p, targets: [1, 1.618].map(k => b.p - s * k * first), by: "wave 1", best: origin.p, turn: swings(b.i, origin.i, with_).filter(x => (x.p - price) * s > 0).at(-1)?.p ?? null, running: null, truncated: null,
     };
   }
   const hurdle = swings(start.i, origin.i, with_).filter(x => (x.p - price) * s > 0).at(-1)?.p ?? null;
@@ -161,7 +169,7 @@ export function bigPicture(all: Bar[], swing: number, window: number, least = BI
     if (!(ratio > 1 && ratio <= 1.618 && (a.p - two.p) * s > 0 && r >= RETRACE[0] && r <= RETRACE[1])) return null;
     return { one: { i: h.i, p: h.p, label: "" }, inside: { kind: "three", form: "expanded flat", points: [a, one, two].map((p, k) => ({ i: p.i, p: p.p, label: ABC[k] })) } };
   };
-  const base = { trend: false, hurdle, dir: up ? "up" as const : "down" as const, prior, priorPct: origin.p / start.p - 1, start, origin: { ...origin, label: "0" }, one: null, two: null, three: null, four: null, insideThree: NONE, insideFour: NONE, insideOne: split(all, origin, origin), insideTwo: split(all, origin, origin), back: 0, first: null, turn: null, confirm: null, warning: null, invalid: origin.p, targets: [], best: price, running: null, truncated: null };
+  const base = { trend: false, hurdle, dir: up ? "up" as const : "down" as const, prior, priorPct: origin.p / start.p - 1, start, origin: { ...origin, label: "0" }, one: null, two: null, three: null, four: null, insideThree: NONE, insideFour: NONE, insideOne: split(all, origin, origin), insideTwo: split(all, origin, origin), back: 0, first: null, turn: null, confirm: null, warning: null, invalid: origin.p, targets: [], by: "wave 1" as const, best: price, running: null, truncated: null };
   if (origin.i >= n - 2) return { ...base, stage: "turning" };
   const one = extreme(with_, origin.i + 1), size = (one.p - origin.p) * s;
   if (Math.abs(one.p / origin.p - 1) < 1.5 * swing) return { ...base, stage: "turning" };

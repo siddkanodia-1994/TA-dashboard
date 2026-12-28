@@ -43,7 +43,7 @@ export default function Chart({ data, view, plan, pattern, zones, divergence, tr
       draw(big.prior, "#b3513c", 2); draw(big.priorInner, "#b3513c", 1, LineStyle.Dotted);
       // The end of each inner leg is already labelled by the main line.
       const inner = (l: typeof big.main) => l.map((p, k) => (k === l.length - 1 ? { ...p, label: "" } : p));
-      draw(inner(big.insideOne), "#7f9cc9", 1, LineStyle.Dotted); draw(inner(big.insideTwo), "#d98200", 1, LineStyle.Dashed); 
+      draw(inner(big.insideOne), "#7f9cc9", 1, LineStyle.Dotted); draw(inner(big.insideTwo), "#d98200", 1, LineStyle.Dashed);
       // The correction's waves sit close together, so they carry letters only. Where C is also the end of the main count, that label names both.
       const abc = big.correction?.points ?? [], ends = abc.at(-1), shared = (p: { time: string }) => !!ends && big.main.some(m => m.time === ends.time) && p.time === ends.time;
       draw(abc.map(p => (shared(p) ? { ...p, label: "" } : p)), "#d98200", 2, LineStyle.Dashed, false);
