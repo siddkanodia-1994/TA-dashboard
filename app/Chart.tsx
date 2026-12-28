@@ -121,7 +121,7 @@ export default function Chart({ data, view, plan, pattern, zones, divergence, tr
       if (view === "patterns") chart.applyOptions({ handleScale: { mouseWheel: false } });
       const phone = view === "patterns" && narrow, shown = Math.max(phone ? 80 : 160, view === "patterns" ? Math.max(pattern ? pattern.bars + 20 : 0, zones.length && !phone ? 250 : 0) : 0, drawn ? drawn.bars + 20 : 0, view === "waves" ? Math.min(waveBars + 15, n) : 0);
       // Zone names need their own space beside the level names.
-      const names = view === "patterns" && zones.length ? Math.min((narrow ? 30 : 90) + (pattern ? (narrow ? 60 : 125) : 0), wide * 0.45) : 0, after = Math.round((shown * names) / (wide - names));
+      const names = view === "patterns" && zones.length ? Math.min((narrow ? 95 : 205) + (pattern ? (narrow ? 75 : 125) : 0), wide * (narrow ? 0.55 : 0.45)) : 0, after = Math.round((shown * names) / (wide - names));
       chart.timeScale().setVisibleLogicalRange({ from: n - shown, to: n + Math.max(after, (view === "patterns" && pattern) || (view === "waves" && waveBars > 0) || (drawn && levels.length) ? (phone ? 0 : room) : 5) });
     }
     return () => chart.remove();
