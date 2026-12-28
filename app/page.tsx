@@ -34,7 +34,8 @@ export default function Page() {
     if (!quiet) { setBusy(true); setData(null); }
     setErr("");
     try {
-      const j = await (await fetch(`/api/analyze?symbol=${encodeURIComponent(s)}`)).json();
+      // The browser's own copy can be as old as the refresh interval, so every load asks for the current price.
+      const j = await (await fetch(`/api/analyze?symbol=${encodeURIComponent(s)}`, { cache: "no-store" })).json();
       if (j.error) throw new Error(j.error);
       setData(j);
     } catch (e) { setErr(e instanceof Error ? e.message : "Could not load"); }

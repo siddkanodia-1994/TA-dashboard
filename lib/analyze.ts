@@ -87,7 +87,8 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
   const trend = `${Number.isFinite(d.sma200) ? `${above(d.sma200) ? "Above" : "Below"} the 200-day simple average. ` : ""}RSI is ${d.rsi.toFixed(0)} daily${Number.isFinite(w.rsi) ? ` and ${w.rsi.toFixed(0)} weekly` : ""}.`;
   const plans = { daily: cardPlan(B, "daily", trend)!, weekly: cardPlan(W, "weekly", trend), monthly: cardPlan(monthly(B), "monthly", trend) };
   const elliott: string[] = [];
-  const warnings = [...h.adjustments];
+  const warnings = [...h.adjustments], idle = Math.floor((now - Date.parse(`${B[B.length - 1].d}T00:00:00+05:30`)) / 864e5);
+  if (idle > 10) warnings.unshift(`No trades in the feed for ${idle} days, so this price is old. Trading may be suspended or very rare.`);
   if (turnover < 2e7) warnings.push("Thinly traded (under ₹2 crore a day): signals are less reliable and exits can be hard.");
   if (B.length < 250) warnings.push("Less than one year of history: long averages and track record are incomplete.");
 
