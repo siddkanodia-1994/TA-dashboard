@@ -86,7 +86,8 @@ export default function Page() {
     ...count.targets.map((t, k) => ({ price: t, label: `target ${k + 1}`, color: "#2456c7" })),
     ...count.zone.map(l => ({ ...l, color: "#d98200" })),
   ] : [
-    ...([["breakout", "breakout level", "#137a43"], ["s1", "primary support", "#b3261e"], ["t1", "target 1", "#2456c7"]] as const).flatMap(([k, label, color]) => { const l = data.cards.daily?.[k]; return l ? [{ price: l.ref, label, color }] : []; }),
+    { price: data.plans.daily.trigger, label: "trigger", color: "#137a43" }, { price: data.plans.daily.support, label: "support", color: "#b3261e" },
+    { price: data.plans.daily.targets[0], label: "target 1", color: "#2456c7" },
   ], [data, view, plan, pattern, divergence, count, big]);
   // Both daily Elliott views can be scrolled back to the first price. The other views keep the last 750 days.
   const full = useMemo(() => (data && view === "waves" && tf === "daily" ? fullDaily(data) : null), [data, view, tf]);
@@ -105,9 +106,9 @@ export default function Page() {
   return (
     <main>
       <h1>Technical analysis dashboard</h1>
-      <div className="mute">NSE and BSE stocks, ETFs and indices. Rule-based readings from delayed data. Not investment advice.</div>
+      <div className="mute">NSE and BSE stocks. Rule-based readings from delayed data. Not investment advice.</div>
       <form className="search" onSubmit={e => { e.preventDefault(); if (hits[0]) pick(hits[0].symbol); }}>
-        <input aria-label="Search stock, ETF or index" placeholder="Type a company, ETF or index name, or an NSE/BSE symbol" value={q} onChange={e => setQ(e.target.value)} />
+        <input aria-label="Search stock" placeholder="Type a company name or NSE/BSE symbol" value={q} onChange={e => setQ(e.target.value)} />
         {hits.length > 0 && <ul>{hits.map(h => <li key={h.symbol}><button type="button" onClick={() => pick(h.symbol)}><span>{h.name}</span><span className="mute">{h.symbol}</span></button></li>)}</ul>}
       </form>
       <nav className="pagetabs" aria-label="Sections">

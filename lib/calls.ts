@@ -7,8 +7,8 @@ import type { Analysis } from "./analyze";
  * 8: targets are the nearest past highs.
  * 9: weekly support needs half an ATR of room, and single swings count old highs as support.
  * 10: support stays until a finished bar closes below it, however close price is.
- * 12: the level engine in lib/engine/card.ts. The trigger is the top of the breakout zone and support the bottom of primary support, the prices a close must pass. A level that does not exist is null. */
-export const RULES_VERSION = 12;
+ * 11: targets are past highs only, without an ATR of distance, and projected ones use the last fall from the top. */
+export const RULES_VERSION = 11;
 
 const SCHEMA = `
 create table if not exists calls (
@@ -22,18 +22,17 @@ create table if not exists signals (
   symbol text not null, signal text not null, signal_date date not null, provisional boolean not null, rules_version int not null,
   logged_at timestamptz not null default now(), bearish boolean not null, close float8 not null, stop float8,
   primary key (symbol, signal, signal_date, provisional, rules_version)
-);
-alter table calls alter column trigger_level drop not null, alter column support drop not null, alter column target1 drop not null, alter column target2 drop not null, alter column reward_risk drop not null;`;
+);`;
 
 /** True until 16:00 IST on the day of the last bar: that bar can still change, and a signal on it can disappear. */
 export const isProvisional = (lastBar: string, now: Date) => now.getTime() < Date.parse(`${lastBar}T16:00:00+05:30`);
 
 export async function saveCall(db: Pick<Client, "query">, a: Analysis, now: Date): Promise<void> {
-  const provisional = isProvisional(a.lastBar, now), plan = a.cards.daily; // Only the daily levels are logged.
+  const provisional = isProvisional(a.lastBar, now), plan = a.plans.daily; // Only the daily levels are logged.
   await db.query(
     `insert into calls (symbol, bar_date, provisional, rules_version, feed_time, name, price, state, trigger_level, support, target1, target2, reward_risk)
      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) on conflict do nothing`,
-    [a.symbol, a.lastBar, provisional, RULES_VERSION, a.asOf, a.name, a.price, a.state, plan?.breakout?.hi ?? null, plan?.s1?.lo ?? null, plan?.t1?.ref ?? null, plan?.t2?.ref ?? null, plan?.rr ?? null]);
+    [a.symbol, a.lastBar, provisional, RULES_VERSION, a.asOf, a.name, a.price, a.state, plan.trigger, plan.support, plan.targets[0], plan.targets[1], plan.rr]);
   for (const s of a.recent) await db.query(
     `insert into signals (symbol, signal, signal_date, provisional, rules_version, bearish, close, stop)
      values ($1,$2,$3,$4,$5,$6,$7,$8) on conflict do nothing`,

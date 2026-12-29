@@ -1,15 +1,14 @@
 "use client";
 import { useLayoutEffect, useRef, useState } from "react";
+import type { Analysis } from "@/lib/analyze";
 import type { Bar } from "@/lib/engine/indicators";
-import type { Tf } from "@/lib/engine/card";
 import { day, rupees, signed } from "@/lib/explain";
 
-export type CardFrame = Tf;
-/** `lo` and `hi` are the edges of the zone around the price. A level with an `id` can be clicked. */
-export type Level = { id?: string; name: string; price: number; color: string; lo?: number; hi?: number };
+export type CardFrame = keyof Analysis["plans"];
+export type Level = { name: string; price: number; color: string };
 /** One value per bar, or NaN where the average has too little history. */
 export type Average = { color: string; values: number[] };
-/** Narrower charts show only each level's price beside its line. The same width is in globals.css. */
+/** Narrower charts show only each level's price beside its line, and the card adds a table below. The same width is in globals.css. */
 const NARROW = 640;
 /** Pixels per candle. A period whose candles would get less than `least` opens on its latest ones at `wide` and scrolls back:
  *  on a computer about a year of days, two years of weeks or four years of months. */
@@ -26,15 +25,15 @@ const exact = (v: number) => v.toLocaleString("en-IN", { minimumFractionDigits: 
 const axis = (v: number, gap: number) => { const d = gap >= 1 ? 0 : gap >= 0.1 ? 1 : 2; return v.toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d }); };
 
 /** Prices with the summary card's levels. `levels` runs from the highest to the lowest. */
-export default function LevelsChart({ bars: all, tf, levels, bigger, averages, open, onOpen }: { bars: Bar[]; tf: CardFrame; levels: Level[]; bigger: { label: string; price: number; color: string }[]; averages: Average[]; open?: string; onOpen: (id: string) => void }) {
+export default function LevelsChart({ bars: all, tf, levels, bigger, averages }: { bars: Bar[]; tf: CardFrame; levels: Level[]; bigger: { label: string; price: number; color: string }[]; averages: Average[] }) {
   const box = useRef<HTMLDivElement>(null), [{ w, h }, setSize] = useState({ w: 0, h: 0 }), [at, setAt] = useState<{ i: number; y: number } | null>(null);
   const scroller = useRef<HTMLDivElement>(null), drag = useRef<{ x: number; left: number } | null>(null), [scrolled, setScrolled] = useState(0);
   useLayoutEffect(() => {
     const o = new ResizeObserver(([e]) => setSize({ w: e.contentRect.width, h: e.contentRect.height }));
     o.observe(box.current!); return () => o.disconnect();
   }, []);
-  const narrow = w < NARROW, now = levels.find(l => l.name === "Price now")!.price, length = Math.max(...levels.map(l => rupees(l.price).length)), long = length > 7;
-  const TAG = narrow ? Math.max(58, 14 + 7.6 * length) : long ? 262 : 240, GAP = narrow ? 19 : 24;
+  const narrow = w < NARROW, now = levels.find(l => l.name === "Price now")!.price, long = Math.max(...levels.map(l => rupees(l.price).length)) > 7;
+  const TAG = narrow ? (long ? 74 : 58) : long ? 262 : 240, GAP = narrow ? 19 : 24;
   // The price axis on the left is as wide as its longest price.
   const left = 14 + 6.5 * Math.max(4, rupees(Math.max(...all.map(b => b.h), ...levels.map(l => l.price))).length - 1);
   const right = w - TAG, room = right - 8 - left, fit = room / all.length, share = narrow ? PHONE[tf] : 1;
@@ -76,8 +75,6 @@ export default function LevelsChart({ bars: all, tf, levels, bigger, averages, o
       {w > 0 && <svg width={w} height={h} role="img" aria-label={`Prices since ${day(bars[0].d)} with ${levels.map(l => `${l.name.toLowerCase()} ${rupees(l.price)}`).join(", ")}`}>
         {grid.map(g => <g key={g}><line x1={left} x2={right} y1={y(g)} y2={y(g)} stroke="#f0f0ec" /><text x={left - 8} y={y(g) + 4} textAnchor="end" fontSize={11} fill="#77797f">{axis(g, gap)}</text></g>)}
         {dates.map(i => <text key={i} x={x(i)} y={floor + 20} fontSize={11} fill="#77797f">{dated(i)}</text>)}
-        {/* Each level is a zone: a faint band with its reference price as the line. */}
-        {levels.map(l => { if (l.lo == null || l.hi == null || l.hi < lo || l.lo > hi) return null; const top = y(Math.min(l.hi, hi)); return <rect key={l.name} x={left} width={right - left} y={top} height={Math.max(1, y(Math.max(l.lo, lo)) - top)} fill={l.color} opacity={0.08} />; })}
         {/* The averages stay thin, light and behind the candles, which are the main thing on the chart. */}
         {lines.map(a => <polyline key={a.color} points={a.values.flatMap((v, i) => (Number.isFinite(v) ? [`${x(i)},${y(v)}`] : [])).join(" ")} fill="none" stroke={a.color} strokeWidth={1.1} opacity={0.65} strokeLinejoin="round" />)}
         {bars.map((b, i) => {
@@ -112,8 +109,6 @@ export default function LevelsChart({ bars: all, tf, levels, bigger, averages, o
         }} onPointerLeave={e => { if (e.pointerType === "mouse") setAt(null); }}>
         <div style={{ width: w + hidden * slot }} />
       </div>}
-      {/* The labels are drawn in the picture; these buttons lie over them. */}
-      {w > 0 && levels.map((l, k) => l.id && <button key={l.id} type="button" className="level" aria-expanded={open === l.id} aria-label={`${l.name} ${rupees(l.price)}, reasons`} style={{ left: right + 8, width: TAG - 8, top: tags[k] - GAP / 2, height: GAP, color: l.color }} onClick={() => onOpen(l.id!)} />)}
       <div className="at mute small">{scrolls && w > 0 && `${utc(bars[0].d, { month: "short", year: "numeric" })} to ${utc(bars[last].d, { month: "short", year: "numeric" })}${back < hidden ? ". Drag for earlier prices." : ""}`}</div>
       {seen && <dl className="readout" style={{ top: Math.min(Math.max(0, at!.y - 60), Math.max(0, floor - 122)), ...(onLeft ? { right: w - x(at!.i) + 12 } : { left: x(at!.i) + 12 }) }}>
         <dt className="head">{when(seen.d)}</dt>

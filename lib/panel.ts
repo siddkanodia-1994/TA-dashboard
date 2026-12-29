@@ -116,7 +116,6 @@ function divergenceCell(B: Bar[], tf: Frame): Cell {
 }
 /** `done` is the last finished bar, because part of a day or week always looks quiet. */
 function volumeCell(B: Bar[], done: number, tf: Frame): Cell {
-  if (B.every(b => !b.v)) return none("An index has no traded volume of its own.");
   const V = B.slice(0, done + 1).map(b => b.v), avg = sma(V, 20), ratio = V.map((v, i) => (i ? v / avg[i - 1] : NaN)), x = ratio[done];
   if (!ok(x)) return none(`Needs 21 finished ${tf}s of history.`);
   const up = B[done].c >= B[done - 1].c, high = x >= 1.5, low = x < 0.7;
@@ -128,7 +127,6 @@ function volumeCell(B: Bar[], done: number, tf: Frame): Cell {
   };
 }
 function flowCell(B: Bar[], tf: Frame): Cell {
-  if (B.every(b => !b.v)) return none("An index has no traded volume of its own.");
   const a = cmfSeries(B), v = a[a.length - 1];
   if (!ok(v)) return none(`Needs 20 ${tf}s of history.`);
   const dir = v > 0.05 ? 1 : v < -0.05 ? -1 : 0;

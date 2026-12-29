@@ -1,4 +1,4 @@
-import { Bar, sma, ema, rsi, adx, cmf, atrSeries, weekly, monthly } from "./engine/indicators";
+import { Bar, sma, ema, emaLine, rsi, adx, cmf, atrSeries, weekly, monthly } from "./engine/indicators";
 import { demark, demarkPlan, PLAN_BARS } from "./engine/demark";
 import { patternSignals, rsiDivergence, Signal } from "./engine/patterns";
 import { readWaves, wave3Signals, pivots, DAILY_SWING, DAILY_FINE, WEEKLY_SWING, WEEKLY_FINE } from "./engine/elliott";
@@ -8,7 +8,7 @@ import { bigCorrection, CORRECTION_SWINGS } from "./engine/correction";
 import { bigPullback } from "./engine/pullback";
 import { chartPatterns, DAILY, WEEKLY, STRONG } from "./engine/shapes";
 import { explainPattern, explainDemark, planText, noPlanText, explainWaves, explainBig, zoneLines, rupees as f, day, Frame } from "./explain";
-import { cards } from "./card";
+import { levelsNow, levelUnder, type LevelFrame } from "./engine/levels";
 import { rsiStudy } from "./rsi-study";
 import { zoneStudy, inTheWay, band } from "./zone-study";
 import record from "./record.json";
@@ -41,6 +41,32 @@ function frame(B: Bar[], sizes: number[]) {
     counts: readWaves(B, sizes), demark: demark(B), divergence: rsiDivergence(B), rsiSeries: r,
   };
 }
+/**
+ * The summary card on one timeframe: its levels and short notes. `done` counts the finished bars and `close` is the last finished day's: levels rest on them alone, so a move during the day shifts nothing.
+ * An EMA is named when it lies within `beside` rupees of the support. Null when there is too little history.
+ */
+function cardPlan(B: Bar[], tf: LevelFrame, done: number, close: number, trend: string, emas: [number, number][], beside: number, weeks: Bar[] = []) {
+  const now = levelsNow(B.slice(0, done), tf, close, weeks); if (!now) return null;
+  const { support, major, majorTurns, trigger, targets, projected, stop, supportLevel, triggerLevel, atr, levels, lost } = now, [t1, t2] = targets, price = B[B.length - 1].c;
+  const unit = { daily: "day", weekly: "week", monthly: "month" }[tf], zone = (z: { lo: number; hi: number } | null, edge: "Top" | "Bottom") => (z && f(z.lo) !== f(z.hi) ? ` ${edge} of the ${band(z)} zone.` : "");
+  // A target with no past high at its price is projected from the last fall from the top.
+  const named = (t: number) => f(t) + (projected[targets.indexOf(t)] ? " (projected)" : ""), closes = tf === "daily" ? "it closes" : `a ${unit} closes`;
+  // Measured from the confirmation level, where the plan starts. From today's price the ratio balloons when the stop is just below it.
+  const [rr, rr2] = targets.map(t => (t - trigger) / (trigger - stop));
+  // What kind of level the support is: how often price turned there, or the single swing it comes from.
+  const turns = supportLevel?.touches ?? [], one = turns[0], when = (d: string) => (tf === "daily" ? `on ${day(d)}` : tf === "weekly" ? `in the week of ${day(d)}` : `in ${new Date(d).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" })}`);
+  const kind = turns.length > 1 ? ` Price has turned there ${turns.length} times.` : one ? ` ${f(support)} is the ${one.t === "H" ? "high" : "low"} set ${when(B[one.i].d)}.` : "";
+  const below = levelUnder(levels, price)?.lo ?? null;
+  const state = price < support ? ` Price is below it now, but the day has not closed.${below != null && below < support ? ` If it closes here, support moves to ${f(below)}.` : ""}` : price - support < atr ? ` It is within a normal ${unit}'s movement (${f(atr)}), so a dip below it is common and only the close counts.` : "";
+  const moved = lost != null ? ` Support moved down from ${f(lost)} after a daily close below it.` : "";
+  const averages = emas.filter(([, x]) => Math.abs(x - support) < beside).map(([n]) => n);
+  const notes = [
+    { title: "Trend", text: trend },
+    { title: `If ${closes} above ${f(trigger)}`, text: `Opens ${named(t1)}, then ${named(t2)}.${zone(triggerLevel, "Top")}${price > trigger ? ` Price is above it now, but the ${unit} has not closed.` : ""}` },
+    { title: `If ${closes} below ${f(support)}`, text: `The view fails.${zone(supportLevel, "Bottom")}${kind}${moved}${state}${averages.length ? ` The ${averages.join(" and ")}-day EMA ${averages.length > 1 ? "are" : "is"} close to ${f(support)}.` : ""}${major != null ? ` The major support is ${f(major)}${majorTurns > 1 ? `, where price has turned ${majorTurns} times` : ""}.` : ""}` },
+  ];
+  return { trigger, support, major, targets, rr, rr2, notes };
+}
 /** Date, open, high, low and close. Very low old prices keep four digits, so that none rounds to zero. */
 const compact = (B: Bar[]) => B.map(b => [b.d, ...[b.o, b.h, b.l, b.c].map(x => +(x < 10 ? x.toPrecision(4) : x.toFixed(2)))] as [string, number, number, number, number]);
 export function analyze(h: History, index: Close[] | null = null, now = Date.now()) {
@@ -52,6 +78,9 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
   // Signals are confirmed by closes, so an unfinished day or week cannot confirm one.
   const open = sessionOpen(B[B.length - 1].d, h.asOf, now), done = { daily: B.length - (open ? 1 : 0), weekly: W.length - (weekFinished(B[B.length - 1].d, h.asOf, now) ? 0 : 1) };
   const price = B[B.length - 1].c, prev = B[B.length - 2].c;
+  const above = (x: number) => Number.isFinite(x) && price > x;
+  const score = [above(d.sma50), above(d.sma200), above(w.sma20), d.sma50 > d.sma200, d.macd > d.macdSignal].filter(Boolean).length;
+  const state = score >= 4 ? "Uptrend" : score <= 1 ? "Downtrend" : "Mixed / basing";
   const sigs = allSignals(B);
   const recent = sigs.filter(s => s.i >= B.length - 15).map(s => {
     const buy = !BEARISH.includes(s.name);
@@ -71,12 +100,15 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
 
   const main = d.counts[0] ?? null, alt = d.counts[1] ?? null, big = w.counts[0] ?? null;
   const waveConflict = main && big && main.bias !== big.bias ? `The daily count points ${main.bias} but the weekly count points ${big.bias}, so treat both with caution.` : null;
+  const closes = B.map(b => b.c), emas = [20, 50, 200].map(n => [n, emaLine(closes, n).at(-1)!] as [number, number]).filter(([, x]) => Number.isFinite(x)), e200 = emas.find(([n]) => n === 200)?.[1], lag = record.levels.ema200.below.excess;
+  const trend = `${e200 ? `${above(e200) ? "Above" : "Below"} the 200-day EMA${!above(e200) && lag < 0 ? `, where past breakouts did ${Math.abs(lag)} points worse than the average stock over 60 days` : ""}. ` : ""}RSI is ${d.rsi.toFixed(0)} daily${Number.isFinite(w.rsi) ? ` and ${w.rsi.toFixed(0)} weekly` : ""}.`;
   const bands = { daily: zoneStudy(B, "daily", done.daily), weekly: zoneStudy(W, "weekly", done.weekly) };
-  const levels = cards(B, { ...done, monthly: monthly(B).length - (monthFinished(B[B.length - 1].d, h.asOf, now) ? 0 : 1) }, !h.index);
+  const M = monthly(B), months = M.length - (monthFinished(B[B.length - 1].d, h.asOf, now) ? 0 : 1), shut = B[done.daily - 1].c;
+  const plans = { daily: cardPlan(B, "daily", done.daily, shut, trend, emas, d.atr / 2) ?? cardPlan(B, "daily", B.length, price, trend, emas, d.atr / 2)!, weekly: cardPlan(W, "weekly", done.weekly, shut, trend, emas, d.atr / 2), monthly: cardPlan(M, "monthly", months, shut, trend, emas, d.atr / 2, W.slice(0, done.weekly)) };
   const elliott: string[] = [];
   const warnings = [...h.adjustments], idle = Math.floor((now - Date.parse(`${B[B.length - 1].d}T00:00:00+05:30`)) / 864e5);
   if (idle > 10) warnings.unshift(`No trades in the feed for ${idle} days, so this price is old. Trading may be suspended or very rare.`);
-  if (!h.index && turnover < 2e7) warnings.push("Thinly traded (under ₹2 crore a day): signals are less reliable and exits can be hard.");
+  if (turnover < 2e7) warnings.push("Thinly traded (under ₹2 crore a day): signals are less reliable and exits can be hard.");
   if (B.length < 250) warnings.push("Less than one year of history: long averages and track record are incomplete.");
 
   const chart = (bars: Bar[], x: Pick<ReturnType<typeof frame>, "rsiSeries" | "counts"> & { demark: Pick<ReturnType<typeof demark>, "marks"> }, keep: number) => {
@@ -162,7 +194,7 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
   const views = { daily: view(B, d, "daily"), weekly: view(W, w, "weekly") };
   return {
     symbol: h.symbol, name: h.name, asOf: h.asOf, lastBar: B[B.length - 1].d, price, change: (price / prev - 1) * 100,
-    index: !!h.index, state: levels.daily?.trend.text ?? "Sideways", cards: levels, splits: h.splits ?? [], prices: compact(B), /** Usable days before the last ten years, for the daily Elliott chart only. `adjusted`: splits or demergers were applied to them. */ older: { prices: compact(h.older ?? []), adjusted: !!h.olderNotes?.length }, elliott, warnings, mainCount: main, altCount: alt, waveConflict,
+    state, plans, prices: compact(B), /** Usable days before the last ten years, for the daily Elliott chart only. `adjusted`: splits or demergers were applied to them. */ older: { prices: compact(h.older ?? []), adjusted: !!h.olderNotes?.length }, elliott, warnings, mainCount: main, altCount: alt, waveConflict,
     daily: strip(d), weekly: strip(w), panel: indicatorPanel(B, W, h.asOf, index, now), forming: views.daily.patterns.filter(p => p.stage === "forming").map(p => ({ name: p.name, level: p.level, note: `Confirmed only by a close ${p.side === "up" ? "above" : "below"} this level.` })), recent, history,
     charts: { /** The Elliott view draws `fullDaily()` instead. */ daily: chart(B, d, BIG_WINDOW.daily), weekly: chart(W, w, W.length), /** The full history, for the weekly Elliott count only. Null when there is nothing older than ten years. */ long: long && chart(long, { rsiSeries: rsi(long.map(b => b.c)), counts: [], demark: { marks: [] } }, long.length) },
     views,
