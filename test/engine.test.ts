@@ -8,6 +8,7 @@ import { cardLevels, LEVEL_SWING } from "../lib/engine/levels";
 import { flatKind, triangleKind, diagonalKind, truncated, tripleThree, extended } from "../lib/engine/forms";
 import { dailyReading, nestDaily } from "../lib/engine/nesting";
 import { bigPicture, majorTurn, wave5Targets } from "../lib/engine/bigpicture";
+import { explainBig } from "../lib/explain";
 import { bigPullback, countPullback, pullbackZone } from "../lib/engine/pullback";
 import { bigCorrection, correction, CORRECTION_SWINGS } from "../lib/engine/correction";
 import { setups, pickRows, read, collect, targetMove, sortLines, FRESH } from "../lib/wave3";
@@ -339,6 +340,12 @@ test("a daily count starts at a 52-week low or high, not where the window begins
   assert.ok(up[path.length - 750].l > 200);
   const spike = up.map((b, i) => (i === 200 ? { ...b, h: 9000 } : b)), at = majorTurn(spike, { i: 300, p: spike[300].l, label: "" }, { i: 830, p: 4447, label: "" });
   assert.equal(at.i, 201);
+});
+test("the page says so when the daily and weekly charts number the same turn differently", () => {
+  const D = legs(440, 460, 440, 460, 445, 460, 430, 816, 498, 1270, 882, 1131), b = bigPicture(D, 0.12, 750)!; assert.ok(b.four);
+  const text = (at: typeof b.four, wave: "(2)" | "(4)") => explainBig(b, D, "daily", { big: b, fit: "fits", at, wave, five: false, week: "up" }).sections.find(x => x.title === "Fit with the weekly count")!.text;
+  assert.match(text(b.four, "(2)"), /^Partly\..*weekly chart numbers that turn wave \(2\) and this one wave \(4\)/); assert.match(text(b.two, "(4)"), /^Partly\..*wave \(4\) and this one wave \(2\)/);
+  assert.match(text(b.four, "(4)"), /^Fits\./); assert.match(text(b.origin, "(2)"), /^Fits\./);
 });
 test("every finished wave 1 and 2 appears on the stock page", () => {
   let seen = 0;

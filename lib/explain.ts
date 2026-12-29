@@ -285,8 +285,10 @@ export function explainBig(b: Big, B: Bar[], tf: Frame, nested?: Nested, fix: Re
   }
   if (!nested) return view;
   const { fit, wave, at, five } = nested, end = at ? `the end of weekly wave ${wave} at ${f(at.p)} (${day(B[at.i].d)})` : "";
+  // The same turn with another wave number: the two charts disagree on how far the move has come. A daily count that starts there is a smaller part of the weekly wave, so its own numbers are right.
+  const mine = !at ? null : b.four?.i === at.i ? "(4)" : b.two?.i === at.i ? "(2)" : null, other = mine !== wave ? mine : null;
   view.sections.unshift({ title: "Fit with the weekly count", text: {
-    fits: `Fits. This count includes ${end}, so it reads as part of the weekly move.${b.dir === nested.week ? "" : ` It points ${b.dir} because weekly wave ${wave} may still be running.`}`,
+    fits: other ? `Partly. Both counts turn at ${f(at!.p)} (${day(B[at!.i].d)}) and point ${b.dir}, but the weekly chart numbers that turn wave ${wave} and this one wave ${other}. ${other === "(4)" ? "The weekly count expects a wave (3) next, and this one only a last wave (5)" : "The weekly count expects only a last wave (5) next, and this one a wave (3)"}, so their targets differ. Give the further targets less weight.` : `Fits. This count includes ${end}, so it reads as part of the weekly move.${b.dir === nested.week ? "" : ` It points ${b.dir} because weekly wave ${wave} may still be running.`}`,
     refitted: `Fits. This count was chosen because it starts from ${b.origin.i === at?.i ? end : `${f(b.origin.p)} (${day(B[b.origin.i].d)}), where weekly wave ${wave} seems to have ended after moving sideways from ${f(at?.p ?? 0)}`}. Read alone, the daily chart would favour a different count.`,
     conflict: `Does not fit. ${five ? `The move into ${f(at!.p)} has five waves, and a correction does not end after only five, so weekly wave ${wave} may not be finished.` : `No valid daily count starts from ${end}.`} Give both counts less weight until price settles it.`,
     unclear: "The weekly chart has no clear finished correction to fit into, so this count is read from the daily chart alone.",
