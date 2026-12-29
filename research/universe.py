@@ -1,7 +1,7 @@
 """Builds lib/universe.json: every NSE and BSE company the wave 3 scan covers, with its market cap on a reference day.
 Usage: python3 research/universe.py <work folder>. Rerun every quarter, for new listings and new share issues.
 NSE stocks, SME ones included: NSE's own daily market cap file. BSE-only stocks: AMFI's half-yearly average market cap, moved by the price since.
-Prices are saved in <work folder>/data in the format research/wave3.ts reads. Needs openpyxl."""
+Prices are saved in <work folder>/data in the format research/wave3.ts reads, with the full history of each stock. Needs openpyxl."""
 import csv, datetime, io, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request, zipfile
 from concurrent.futures import ThreadPoolExecutor
 import openpyxl
@@ -39,7 +39,7 @@ for r in openpyxl.load_workbook(io.BytesIO(get(AMFI)), read_only=True).worksheet
 def bars(s):
     path = f'{work}/data/{s}.json'
     if not os.path.exists(path):
-        d = get(f'https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(s)}?range=10y&interval=1d')
+        d = get(f'https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(s)}?period1=0&period2=9999999999&interval=1d')
         if not d: return []
         open(path, 'wb').write(d)
     res = (json.load(open(path))['chart']['result'] or [{}])[0]; q = res.get('indicators', {}).get('quote', [{}])[0]

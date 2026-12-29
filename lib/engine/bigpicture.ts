@@ -24,7 +24,8 @@ export type Big = {
   /** The last swing inside wave (3) against its direction. A close past it is the first sign that wave (3) has ended. */ turn: number | null;
   /** Other valid readings of the same swings, start point first. */ running: Point[] | null; truncated: Point[] | null;
 };
-export const BIG_WINDOW = { daily: 750, weekly: 520 };
+/** Bars searched for the largest move. The weekly count reads every price there is: a fixed start would make a later wave look like wave (1). */
+export const BIG_WINDOW = { daily: 750, weekly: Infinity };
 /** Fewest bars needed for a reading. */
 export const BIG_LEAST = { daily: 100, weekly: 40 };
 const NONE: Legs = { kind: "none", points: [] };
@@ -70,7 +71,7 @@ export function wave5Targets(s: number, first: number, three: number, four: numb
   return one.length ? { targets: one, by: "wave 1" } : { targets: [1.236, 1.618].map(k => four + k * (three - four)), by: "wave 4" };
 }
 /** Splits a leg into five waves if some swing size gives a valid five, otherwise into three. The ends are not included. */
-function split(B: Bar[], a: Point, b: Point, names = { five: FIVE, three: ABC, combo: ["w", "x", "y", "x2", "z"] }, lead = false): Legs {
+export function split(B: Bar[], a: Point, b: Point, names = { five: FIVE, three: ABC, combo: ["w", "x", "y", "x2", "z"] }, lead = false): Legs {
   const none: Legs = { kind: "none", points: [] }; if (b.i - a.i < 5) return none;
   const s = b.p > a.p ? 1 : -1, leg = B.slice(a.i, b.i + 1), size = 1 - Math.min(a.p, b.p) / Math.max(a.p, b.p);
   const end = (x: Point, i: number, t: "H" | "L"): Pivot => ({ t, i, p: x.p, seen: i });

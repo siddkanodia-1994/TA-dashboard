@@ -63,6 +63,8 @@ function cardPlan(B: Bar[], tf: keyof typeof LEVEL_FRAMES, trend: string, bands?
 export function analyze(h: History, index: Close[] | null = null, now = Date.now()) {
   const B = h.bars;
   if (B.length < 60) throw new Error("Too little price history to analyse (under 60 days)");
+  // Only the weekly Elliott count reads prices older than ten years. Everything else, and its past record, uses the last ten.
+  const full = h.older?.length ? [...h.older, ...B] : B, long = h.older?.length ? weekly(full) : null;
   const W = weekly(B), d = frame(B, [DAILY_SWING, DAILY_FINE]), w = frame(W, [WEEKLY_SWING, WEEKLY_FINE]);
   // Signals are confirmed by closes, so an unfinished day or week cannot confirm one.
   const open = sessionOpen(B[B.length - 1].d, h.asOf, now), done = { daily: B.length - (open ? 1 : 0), weekly: W.length - (weekFinished(B[B.length - 1].d, h.asOf, now) ? 0 : 1) };
@@ -98,7 +100,7 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
   if (turnover < 2e7) warnings.push("Thinly traded (under ₹2 crore a day): signals are less reliable and exits can be hard.");
   if (B.length < 250) warnings.push("Less than one year of history: long averages and track record are incomplete.");
 
-  const chart = (bars: Bar[], x: ReturnType<typeof frame>, keep: number) => {
+  const chart = (bars: Bar[], x: Pick<ReturnType<typeof frame>, "rsiSeries" | "counts"> & { demark: Pick<ReturnType<typeof demark>, "marks"> }, keep: number) => {
     const from = Math.max(0, bars.length - keep), C = bars.map(b => b.c);
     const line = (a: number[]) => a.slice(from).map((v, k) => ({ time: bars[from + k].d, value: v })).filter(p => Number.isFinite(p.value));
     return {
@@ -113,10 +115,9 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
     if (!b) return null;
     const at = (p: { i: number; p: number; label: string }) => ({ time: bars[p.i].d, value: p.p, label: p.label }), leg = (from: { i: number; p: number }, points: { i: number; p: number; label: string }[], name = "") => [{ ...from, label: name }, ...points].map(at);
     const main = [b.origin, b.one, b.two, b.three, b.four].filter(p => p != null), usable = b.targets.filter(t => t >= price * 0.4);
-    const next = usable.filter(t => (t - b.best) * (b.dir === "up" ? 1 : -1) > 0), last = b.four ?? (b.stage === "wave 2" || b.stage === "wave 3 possible" ? b.two : null);
-    const ahead = last && next.length ? { from: at(last), to: next[0] } : null;
-    // The feed holds ten years. A count whose first wave starts where the feed starts does not know its real starting point.
-    const edge = b.trend && Date.parse(B[B.length - 1].d) - Date.parse(B[0].d) > 9.8 * 365.25 * 864e5 && Date.parse(bars[b.start.i].d) - Date.parse(B[0].d) < 30 * 7 * 864e5;
+    const next = usable.filter(t => (t - b.best) * (b.dir === "up" ? 1 : -1) > 0);
+    // A count whose first wave starts where a long price history starts does not know its real starting point.
+    const edge = b.trend && Date.parse(B[B.length - 1].d) - Date.parse(full[0].d) > 9.8 * 365.25 * 864e5 && Date.parse(bars[b.start.i].d) - Date.parse(full[0].d) < 30 * 7 * 864e5;
     const found = bigCorrection(b, bars, CORRECTION_SWINGS[tf]), fix = found?.c ?? null, vague = edge && !found?.before; // the zone is a share of a move whose start is not known
     // Where the A-B-C reading already gives levels for the same pullback, only those are shown: it is that correction, or its wave B.
     const pull = fix && (!found!.before || fix.stage !== "A") ? null : bigPullback(b, bars, edge);
@@ -131,26 +132,28 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
       view.sections = view.sections.filter(s => quoted || !loose || !s.title.startsWith("Targets")).map(s =>
         loose && s.title.startsWith("Targets") ? { title: `${s.title} (approximate)`, text: `${s.text} With an earlier start, ${usable.map(t => `${f(t)} could be up to ${f(highest(t))}`).join(" and ")}.` }
         : fromStart && s.title.startsWith("Level") ? { ...s, text: s.text.replace(/Count fails: .*$/, `Count fails: a move past the real start, which is ${limit}.`) } : s);
-      view.sections.unshift({ title: "Start not certain", text: `This count starts at ${f(b.start.p)} (${day(bars[b.start.i].d)}), which is only where the ten-year price history begins. The real start is ${limit}, and older prices could change the reading.${quoted || !loose ? "" : " No targets are shown, because they depend too much on the start."}` });
+      view.sections.unshift({ title: "Start not certain", text: `This count starts at ${f(b.start.p)} (${day(bars[b.start.i].d)}), which is only where the usable price history begins. The real start is ${limit}, and older prices could change the reading.${quoted || !loose ? "" : " No targets are shown, because they depend too much on the start."}` });
     }
-    // While C is running, its next level is the scenario to draw. An upside line would start from a low that is not final.
-    const waves = fix ? [fix.a, fix.b, fix.c?.i === fix.b?.i ? null : fix.c].filter(p => p != null) : [], nextC = fix?.targets.find(t => (t.p - fix.c!.p) * (fix.dir === "up" ? 1 : -1) > 0 && t.p >= price * 0.4);
+    // The count rests on these prices, so the reader should know that they were changed.
+    const scaled = (tf === "weekly" ? h.olderNotes ?? [] : []).filter(x => x.d > bars[b.start.i].d);
+    if (scaled.length) view.sections.push({ title: "Old prices adjusted", text: scaled.map(x => x.note.replace(/\.?$/, ".")).join(" ") });
+    const waves = fix ? [fix.a, fix.b, fix.c?.i === fix.b?.i ? null : fix.c].filter(p => p != null) : [];
     const fixLevels = !fix || fix.stage === "done" ? [] : fix.stage === "A" ? [...(vague ? [] : [{ price: fix.zone[0], label: "correction: 38% back" }, { price: fix.zone[1], label: "correction: 62% back" }]), { price: fix.four, label: "wave iv end" }]
       : fix.stage === "B" ? [...(fix.back! > 0.786 ? [] : [{ price: fix.bZone![0], label: "B: 38% of A" }, { price: fix.bZone![1], label: "B: 79% of A" }]), { price: fix.a!.p, label: `A end: C starts ${fix.dir === "up" ? "above" : "below"}` }]
       : fix.targets.map(t => ({ price: t.p, label: t.k === 1 ? "C = A" : `C = ${t.k} × A` }));
     return {
-      ...view, dir: b.dir, stage: b.stage, bars: bars.length - b.start.i, ahead: fix?.stage === "C" ? (nextC ? { from: at(fix.c!), to: nextC.p, correction: true } : null) : loose && !quoted || !ahead ? null : { ...ahead, correction: false },
+      ...view, dir: b.dir, stage: b.stage, bars: bars.length - b.start.i,
       correction: fix && { stage: fix.stage, dir: fix.dir, points: waves.length ? leg(fix.from, waves) : [], levels: fixLevels.filter(l => l.price >= price * 0.4) },
       zone: pull && !fix && pull.state !== "past" ? zoneLines(pull, price, `wave (${pull.wave})`) : [],
       prior: b.trend ? [] : b.prior.points.length ? leg(b.start, b.prior.points, "Start") : leg(b.start, [{ ...b.origin, label: "" }], "Start"), main: main.map(at),
       priorInner: b.prior.inner ? leg(b.prior.points[1], [...b.prior.inner, { ...b.prior.points[2], label: "" }]) : [],
       insideThree: b.insideThree.kind === "five" ? leg(b.two!, b.insideThree.points) : [], insideFour: b.insideFour.points.length ? leg(b.three!, b.insideFour.points) : [],
-      insideOne: b.insideOne.points.length ? leg(b.origin, b.insideOne.points) : [], insideTwo: b.one && b.insideTwo.points.length && !(fix && !found!.before && fix.b) ? leg(b.one, b.insideTwo.points) : [],
+      insideOne: b.insideOne.points.length ? leg(b.origin, b.insideOne.points) : [], insideTwo: b.one && b.insideTwo.points.length && !(fix && !found!.before) ? leg(b.one, b.insideTwo.points) : [],
       levels: { first: b.first, hurdle: b.hurdle === b.first ? null : b.hurdle, turn: b.turn, confirm: b.confirm, warning: b.warning, invalid: b.invalid, fromStart, targets: loose && !quoted ? [] : next, approx: loose },
     };
   };
-  const { daily: nested, week: weekBig } = dailyReading(B, W);
-  const bigDaily = bigView(nested.big, B, "daily", nested), bigWeekly = bigView(weekBig, W, "weekly");
+  const { daily: nested, week: weekBig } = dailyReading(B, long ?? W);
+  const bigDaily = bigView(nested.big, B, "daily", nested), bigWeekly = bigView(weekBig, long ?? W, "weekly");
   elliott.push(bigDaily ? `${bigDaily.heading}. ${bigDaily.sections.find(s => s.title.startsWith("Level"))!.text}` : "Too little history for an Elliott reading.");
   if (bigDaily && bigWeekly && nested.fit !== "fits" && nested.fit !== "refitted" && bigDaily.dir !== bigWeekly.dir) elliott.push(`The weekly Elliott reading points ${bigWeekly.dir} and the daily one points ${bigDaily.dir}. When they disagree, give the daily count less weight.`);
   const patterns = (bars: Bar[], tf: Frame, zones: ReturnType<typeof zoneStudy>) => chartPatterns(bars, tf === "daily" ? DAILY : WEEKLY, done[tf]).map((p, _, found) => {
@@ -182,7 +185,7 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
     symbol: h.symbol, name: h.name, asOf: h.asOf, lastBar: B[B.length - 1].d, price, change: (price / prev - 1) * 100,
     state, plans, prices: B.map(b => [b.d, ...[b.o, b.h, b.l, b.c].map(x => +x.toFixed(2))] as [string, number, number, number, number]), elliott, warnings, mainCount: main, altCount: alt, waveConflict,
     daily: strip(d), weekly: strip(w), panel: indicatorPanel(B, W, h.asOf, index, now), forming: views.daily.patterns.filter(p => p.stage === "forming").map(p => ({ name: p.name, level: p.level, note: `Confirmed only by a close ${p.side === "up" ? "above" : "below"} this level.` })), recent, history,
-    charts: { daily: chart(B, d, BIG_WINDOW.daily), weekly: chart(W, w, BIG_WINDOW.weekly) },
+    charts: { daily: chart(B, d, BIG_WINDOW.daily), weekly: chart(W, w, W.length), /** The full history, for the weekly Elliott count only. Null when there is nothing older than ten years. */ long: long && chart(long, { rsiSeries: rsi(long.map(b => b.c)), counts: [], demark: { marks: [] } }, long.length) },
     views,
   };
 }

@@ -18,7 +18,7 @@ export async function scanAll(companies = COMPANIES, load = history, workers = 1
     await Promise.all(Array.from({ length: n }, async () => {
       for (let c = queue.shift(); c; c = queue.shift()) {
         try {
-          const h = await load(c.symbol), r = read(c, h.bars, h.adjustments);
+          const h = await load(c.symbol), r = read(c, h.bars, h.adjustments, h.older);
           if (r) reads.push(r);
         } catch { failed.push(c); }
       }

@@ -1,8 +1,8 @@
 import type { Bar } from "./engine/indicators";
 import { sma } from "./engine/indicators";
 import { type DeMark, type DeMarkPlan, demarkPlan, followPlan, lastThirteen, PLAN_BARS, REACT } from "./engine/demark";
-import { type Count, DAILY_FINE, WEEKLY_FINE } from "./engine/elliott";
-import type { Big, Legs } from "./engine/bigpicture";
+import { type Count, type Point, DAILY_FINE, WEEKLY_FINE } from "./engine/elliott";
+import { type Big, type Legs, split } from "./engine/bigpicture";
 import { extended } from "./engine/forms";
 import type { Nested } from "./engine/nesting";
 import type { Correction, bigCorrection } from "./engine/correction";
@@ -257,9 +257,15 @@ function shapeText(l: Legs, from?: number): string {
 }
 export type BigView = { heading: string; sections: Section[] };
 /** Wave (3) has to be an impulse. Any other shape is stated, because it weakens the count. */
-function insideThree(b: Big): string {
+/** Names waves i, iii and v of a five that do not split into five themselves, as each should. */
+function unsplit(l: Legs, from: Point, B: Bar[]): string {
+  if (l.kind !== "five" || l.form !== "impulse") return "";
+  const q = [from, ...l.points], bad = [1, 3, 5].filter(k => split(B, q[k - 1], q[k]).kind !== "five").map(k => ["i", "iii", "v"][(k - 1) / 2]);
+  return bad.length ? ` Waves i, iii and v should each split into five as well, but ${bad.length > 1 ? `${bad.slice(0, -1).join(", ")} and ${bad.at(-1)} do` : `${bad[0]} does`} not clearly do so here.` : "";
+}
+function insideThree(b: Big, B: Bar[]): string {
   const l = b.insideThree, list = l.points.map(p => `${p.label} ${f(p.p)}`).join(", "), open = b.stage === "wave 3", other = `${open ? "Either wave (3) is unfinished, or the" : "The"} move ${open ? "is" : "could instead be"} the last leg of a three-part correction (A-B-C), which weakens this count.`;
-  if (l.kind === "five" && l.form === "impulse") return `Wave (3) splits into five smaller waves that pass the rules (${list}), which supports the count.${open ? " It may be close to its end." : ""}`;
+  if (l.kind === "five" && l.form === "impulse") return `Wave (3) splits into five smaller waves that pass the rules (${list}), which supports the count.${unsplit(l, b.two!, B)}${open ? " It may be close to its end." : ""}`;
   if (l.kind === "five") return `Wave (3) has to be a clean five-wave move (an impulse). Its swings${open ? " so far" : ""} overlap and read as a diagonal (${list}), a shape that belongs in wave 5 or C. ${other}`;
   return `Wave (3) has to be a clean five-wave move (an impulse), and its swings do not form one${open ? " so far" : ""}. ${other}`;
 }
@@ -272,6 +278,10 @@ export function explainBig(b: Big, B: Bar[], tf: Frame, nested?: Nested, fix: Re
     if (before && b.stage === "turning") view.heading = `Five waves ${five} may be complete; an A-B-C correction would come next`;
     if (before && b.stage === "wave 1") view.heading = `Five waves ${five} look complete; wave A ${c.dir} may be under way`;
     view.sections.splice(view.sections.findIndex(s => s.title === "Where it is now") + 1, 0, ...explainCorrection(c, B, tf, vague, !before && b.insideTwo.kind === "five"));
+  }
+  // While wave A may still be running, three parts inside it do not mean that the correction has ended.
+  if (fix && !fix.before && fix.c.stage === "A" && b.insideTwo.kind === "three") {
+    const s = view.sections.find(s => s.title === "Inside wave (2)"); if (s) s.text += " They may be only the inside of wave A, so this alone does not show that wave (2) has ended.";
   }
   if (!nested) return view;
   const { fit, wave, at, five } = nested, end = at ? `the end of weekly wave ${wave} at ${f(at.p)} (${day(B[at.i].d)})` : "";
@@ -294,7 +304,7 @@ function describeBig(b: Big, B: Bar[], tf: Frame): BigView {
     const usual = b.back <= 0.55 ? "" : ", which is deep for a wave (4)";
     out.push({ title: "The larger move", text: `From ${pt(b.start)}, wave (1) ran to ${pt(b.one!)}, wave (2) to ${pt(b.two!)} and wave (3) to ${pt(b.three!)}. Wave (3) is longer than wave (1), and the move since then has stayed out of wave (1), so the rules allow a fifth wave.` });
     out.push({ title: "Where it is now", text: `Wave (4) ${b.stage === "wave 4" ? "has so far reached" : "may have ended at"} ${pt(b.four)}, giving back ${(b.back * 100).toFixed(0)}% of wave (3)${usual}.` });
-    out.push({ title: "Inside the waves", text: `${insideThree(b)}${b.insideFour.kind === "three" ? ` Wave (4) reads as ${list(b.insideFour)}: ${shape(b.insideFour)}.` : ""}` });
+    out.push({ title: "Inside the waves", text: `${insideThree(b, B)}${b.insideFour.kind === "three" ? ` Wave (4) reads as ${list(b.insideFour)}: ${shape(b.insideFour)}.` : ""}` });
     out.push({ title: "Levels to watch", text: [b.first != null && `First confirmation: a close ${past} ${f(b.first)} (${away(b.first)}).`, `Full confirmation: a close ${past} the wave (3) end at ${f(b.confirm!)} (${away(b.confirm!)}).`, `Warning: a move ${under} ${f(b.warning!)} (${away(b.warning!)}), which would mean wave (4) is not finished.`, `Count fails: a move ${under} the wave (1) end at ${f(b.invalid)} (${away(b.invalid)}).`].filter(Boolean).join(" ") });
     const base = b.by === "wave 4" ? b.confirm! : b.one!.p, from = b.by === "wave 4" ? b.four.p : b.start.p, by = b.by === "wave 4" ? "wave (4)" : "wave (1)";
     out.push({ title: "Targets if confirmed", text: usable.length ? `${usable.map(t => { const k = Math.abs(t - b.four!.p) / Math.abs(base - from); return `${f(t)} (${(up ? b.best >= t : b.best <= t) ? "already reached" : away(t)}) if wave (5) is ${Math.abs(k - 1) < 0.01 ? "as long as" : `${k.toFixed(3)} times`} ${by}`; }).join(", and ")}. ${b.by === "wave 4" ? "Wave (1) is too small to measure by here, so these use the usual least size of wave (5). " : ""}These move if wave (4) goes further.` : "None shown. A measured target would be more than 60% below the price." });
@@ -313,10 +323,10 @@ function describeBig(b: Big, B: Bar[], tf: Frame): BigView {
   }
   const gave = `gave back ${(b.back * 100).toFixed(0)}% of wave (1)`;
   out.push({ title: "Where it is now", text: `Wave (1) ran from ${pt(b.origin)} to ${pt(b.one)}. ${!b.two ? "There has been no real pullback yet." : `Wave (2) ${b.stage === "wave 2" || b.stage === "deep" ? "has so far reached" : "ended at"} ${pt(b.two)} and ${gave}${b.stage === "deep" ? ". That is more than the usual 38% to 79%, so this count is weak" : b.back < 0.382 ? ", less than the usual 38% to 79%" : " (usual: 38% to 79%)"}.`}${b.three ? ` Price has since passed wave (1) and reached ${pt(b.three)}.` : ""}` });
-  out.push({ title: "Inside wave (1)", text: b.insideOne.kind === "five" ? `It splits into five smaller waves that pass the rules (${list(b.insideOne)}): ${shapeText(b.insideOne, b.origin.p)}. This supports the count.`
+  out.push({ title: "Inside wave (1)", text: b.insideOne.kind === "five" ? `It splits into five smaller waves that pass the rules (${list(b.insideOne)}): ${shapeText(b.insideOne, b.origin.p)}. This supports the count.${unsplit(b.insideOne, b.origin, B)}`
     : b.insideOne.kind === "three" ? `It splits into only ${b.insideOne.points.length === 5 ? "a triple correction" : "three smaller waves"} (${list(b.insideOne)}), not a valid five. The ${move} could therefore be a three-part correction, which makes wave (3) less certain.` : "Its smaller swings do not form a valid five waves, which makes wave (3) less certain." });
   if (b.two) out.push({ title: "Inside wave (2)", text: b.insideTwo.kind === "three" ? `It splits into ${b.insideTwo.points.length === 5 ? "five overlapping" : "three"} smaller waves (${list(b.insideTwo)}): ${shape(b.insideTwo)}.` : b.insideTwo.kind === "five" ? `It splits into five smaller waves (${list(b.insideTwo)}). ${b.three ? "A correction should not have five, which weakens this count." : "A correction rarely stops after five, so it may go further."}` : "Its smaller swings do not split clearly." });
-  if (b.three) out.push({ title: "Inside wave (3)", text: insideThree(b) });
+  if (b.three) out.push({ title: "Inside wave (3)", text: insideThree(b, B) });
   const other = [b.trend && b.three && `The same three legs can be a correction: A ${f(b.one!.p)}, B ${f(b.two!.p)}, C ${f(b.three.p)}. That would fit only inside a larger ${up ? "fall" : "rise"} that this price history does not show.`,
     b.running && `Wave (1) may have ended earlier, at ${f(b.running[0].p)}, with a running flat after it (a ${f(b.running[1].p)}, b ${f(b.running[2].p)}, c ${f(b.running[3].p)}). Running flats are rare.`,
     b.truncated && `The ${move} can also be five waves with a truncated fifth (${b.truncated.slice(1).map(p => `${p.label} ${f(p.p)}`).join(", ")}). Truncation is rare.`].filter(Boolean);

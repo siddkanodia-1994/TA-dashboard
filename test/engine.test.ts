@@ -12,7 +12,7 @@ import { bigPullback, countPullback, pullbackZone } from "../lib/engine/pullback
 import { bigCorrection, correction, CORRECTION_SWINGS } from "../lib/engine/correction";
 import { setups, pickRows, read, collect, targetMove, sortLines, FRESH } from "../lib/wave3";
 import { demark, demarkPlan, followPlan, lastThirteen } from "../lib/engine/demark";
-import { adjust } from "../lib/data";
+import { adjust, eras } from "../lib/data";
 import { scan, follow, chartPatterns, slipBack, DAILY, WEEKLY, STRONG } from "../lib/engine/shapes";
 import { zones, zonesFrom, zoneEvents, structure, DAILY_ZONES } from "../lib/engine/zones";
 import { zoneStudy, inTheWay } from "../lib/zone-study";
@@ -242,6 +242,36 @@ test("Karnataka Bank is not an expanding diagonal, in the wave prices or on the 
   assert.equal(diagonalKind([162.2, 212.8, 169.1, 220.4, 175.3, 370.8], [0, 68, 122, 184, 228, 422]), null);
   const b = bigPicture(legs(175, 180, 175, 180, 175, 180, 162.2, 212.8, 169.1, 220.4, 175.3, 345.9, 288, 370.8, 266.7), 0.12, 750)!;
   assert.equal(b.insideOne.form, "impulse"); assert.deepEqual(b.insideOne.points.map(p => Math.round(p.p)), [213, 169, 346, 288, 371]);
+});
+/** One bar a week along straight lines, so that a few prices stand for many years. */
+const yearly = (from: string, ...p: number[]): Bar[] => legs(...p).map((b, k) => ({ ...b, d: new Date(Date.parse(from) + k * 7 * 864e5).toISOString().slice(0, 10) }));
+test("the weekly count reads the full history, so Karnataka Bank's rise from 2020 is wave (3) and not wave (1)", () => {
+  const before = [16, 12, 5.4, 43, 21, 94, 51, 195, 38, 143, 47, 147, 51, 165, 84, 128, 34.2], rise = [81.85, 55.2, 168.5, 124.5, 285, 162.2, 213, 169, 346, 288, 370.8, 266.7];
+  const full = yearly("2015-01-05", ...before, ...rise), cut = 10 * (before.length - 1) - 5, B = full.slice(cut), h = { symbol: "T", name: "T", bars: B, asOf: "2030-01-01T00:00:00Z", adjustments: [] };
+  const view = (older?: Bar[]) => analyze({ ...h, older }), short = view(), long = view(full.slice(0, cut));
+  assert.equal(short.views.weekly.big!.stage, "wave 2"); assert.equal(short.charts.long, null);
+  const b = long.views.weekly.big!; assert.equal(b.stage, "wave 4");
+  assert.deepEqual(b.main.map(p => `${p.label} ${Math.round(p.value)}`), ["0 5", "(1) 195", "(2) 34", "(3) 371", "(4)? 267"]); assert.equal(b.levels.invalid, 195);
+  // Every point must exist on the chart it is drawn on, and nothing but the Elliott count may change.
+  const days = new Set(long.charts.long!.bars.map(x => x.time)); assert.ok(b.main.every(p => days.has(p.time)));
+  assert.deepEqual([long.plans, long.charts.weekly, long.views.weekly.demark, long.views.weekly.zones], [short.plans, short.charts.weekly, short.views.weekly.demark, short.views.weekly.zones]);
+  assert.deepEqual(read({ symbol: "T", name: "T", cap: 1000, on: B[0].d }, B, [], full.slice(0, cut))?.last, B.at(-1)!.d);
+});
+test("a fall still in wave A is not also drawn as a finished a-b-c", () => {
+  const b = analyze({ symbol: "T", name: "T", bars: yearly("2016-01-04", 40, 38, 40, 34.2, 81.85, 55.2, 285, 162.2, 370.8, 312, 327, 266.7), asOf: "2030-01-01T00:00:00Z", adjustments: [] }).views.weekly.big!;
+  assert.equal(b.stage, "wave 2"); assert.equal(b.correction?.stage, "A"); assert.deepEqual(b.insideTwo, []);
+});
+test("history is split at ten years, and prices before an impossible jump or a long gap are not used", () => {
+  const day = (k: number) => new Date(Date.UTC(2010, 0, 1) + k * 864e5).toISOString().slice(0, 10), flat = () => Array.from({ length: 5000 }, (_, k): Bar => ({ d: day(k), o: 100, h: 101, l: 99, c: 100, v: 1000 }));
+  const whole = eras(flat()); assert.equal(whole.older.length + whole.bars.length, 5000); assert.equal(whole.older[0].d, day(0));
+  const last = whole.bars.at(-1)!.d; assert.equal(whole.bars[0].d, `${+last.slice(0, 4) - 10}${last.slice(4)}`);
+  // A split entered too early: a fall to a fifth, then back up.
+  const wrong = flat(); for (let k = 300; k < 400; k++) { const b = wrong[k]; b.o /= 5; b.h /= 5; b.l /= 5; b.c /= 5; }
+  const w = eras(wrong); assert.equal(w.older[0].d, day(400)); assert.deepEqual(w.olderNotes, []);
+  const gap = eras(flat().filter((_, k) => k < 200 || k > 450)); assert.equal(gap.older[0].d, day(451));
+  // A plain old split is adjusted, noted apart from recent ones, and moves only the days before it.
+  const old = flat(); for (let k = 0; k < 500; k++) { const b = old[k]; b.o *= 2; b.h *= 2; b.l *= 2; b.c *= 2; }
+  const s = eras(old); assert.equal(s.older[0].c, 100); assert.deepEqual([s.olderNotes.map(x => x.d), s.adjustments], [[day(500)], []]);
 });
 test("every Elliott shape has a name", () => {
   assert.deepEqual([[0, 100, 5, 102], [0, 100, -20, 120], [0, 100, -20, 90], [0, 100, 50, 150]].map(flatKind), ["regular", "expanded", "running", null]);

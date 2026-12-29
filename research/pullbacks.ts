@@ -2,13 +2,9 @@
 // "wave 2" and "wave 4": price reaches the near edge of the usual zone before it passes the end of the wave before. "... turn": once there, it passes that end before the limit.
 // "wave 5 by ...": price reaches the first wave (5) target still ahead before the count fails, by what the target is measured from.
 // Each pullback counts once, on the first tested day it was seen. Run: npx tsx research/pullbacks.ts <folder of Yahoo chart JSON files> [daily or weekly, to run the two at the same time]. Writes lib/record.json "pullbacks".
-import { type Bar, weekly } from "../lib/engine/indicators";
-import { bigPicture, BIG_WINDOW, BIG_LEAST } from "../lib/engine/bigpicture";
+import type { Bar } from "../lib/engine/indicators";
 import { bigPullback } from "../lib/engine/pullback";
-import { WEEKLY_SWING } from "../lib/engine/elliott";
-import { dailyReading } from "../lib/engine/nesting";
-import { adjust } from "../lib/data";
-import { stocks, share, save, recorded, type Tf } from "./common";
+import { bigAt, stories, share, save, recorded, type Tf } from "./common";
 
 /** wait: bars followed, about a year. */
 const SETUP = { daily: { first: 300, step: 25, wait: 250 }, weekly: { first: 80, step: 5, wait: 52 } } as const;
@@ -23,11 +19,11 @@ function race(X: Bar[], t: number, wait: number, goal: number, stop: number): nu
   return null;
 }
 const frames = (["daily", "weekly"] as const).filter(x => !process.argv[3] || x === process.argv[3]);
-const all = stocks(process.argv[2]), out: Record<Tf, Record<string, { n: number; hits: number[]; random: number[] }>> = { daily: {}, weekly: {} };
-for (const D of all) {
-  adjust(D);
+let count = 0; const out: Record<Tf, Record<string, { n: number; hits: number[]; random: number[] }>> = { daily: {}, weekly: {} };
+for (const story of stories(process.argv[2])) {
+  count++;
   for (const tf of frames) {
-    const X = tf === "daily" ? D : weekly(D), { first, step, wait } = SETUP[tf], seen = new Set<string>();
+    const X = tf === "daily" ? story.D : story.W, { first, step, wait } = SETUP[tf], seen = new Set<string>();
     /** `price` is where the race starts, at bar `t`. Returns the bar that met the goal. */
     const test = (key: string, t: number, price: number, goal: number, stop: number) => {
       const x = (out[tf][key] ??= { n: 0, hits: [], random: [] }), won = race(X, t, wait, goal, stop); x.n++; if (won == null) return null;
@@ -39,20 +35,20 @@ for (const D of all) {
       return won > 0 ? won : null;
     };
     for (let t = first; t + wait < X.length; t += step) {
-      const past = X.slice(0, t + 1), b = tf === "daily" ? dailyReading(past).daily.big : bigPicture(past, WEEKLY_SWING, BIG_WINDOW.weekly, BIG_LEAST.weekly); if (!b) continue;
-      const price = X[t].c, z = bigPullback(b, past), id = z && `${z.wave}|${X[z.from.i].d}`;
+      const { past, big: b } = bigAt(story, tf, t); if (!b) continue;
+      const price = X[t].c, z = bigPullback(b, past), id = z && `${z.wave}|${past[z.from.i].d}`;
       if (z && !seen.has(id!) && z.state === "ahead" && z.zone[0] >= price * 0.4) {
         seen.add(id!);
         const at = test(`wave ${z.wave}|${z.dir}`, t, price, z.zone[0], z.from.p);
         if (at) test(`wave ${z.wave} turn|${z.dir}`, at, z.zone[0], z.from.p, z.limit);
       }
       if (b.stage === "wave 4" || b.stage === "wave 5 possible") {
-        const s = b.dir === "up" ? 1 : -1, goal = b.targets.find(x => (x - b.best) * s > 0 && x >= price * 0.4), key = `5|${X[b.three!.i].d}`;
+        const s = b.dir === "up" ? 1 : -1, goal = b.targets.find(x => (x - b.best) * s > 0 && x >= price * 0.4), key = `5|${past[b.three!.i].d}`;
         if (goal && !seen.has(key)) { seen.add(key); test(`wave 5 by ${b.by}|${b.dir}`, t, price, goal, b.invalid); }
       }
     }
   }
 }
 const finish = (t: (typeof out)[Tf]) => Object.fromEntries(Object.entries(t).sort().map(([k, x]) => [k, { n: x.n, decided: x.hits.length, reached: share(x.hits), random: share(x.random) }]));
-const result = { ...recorded("pullbacks"), stocks: all.length, ...Object.fromEntries(frames.map(tf => [tf, finish(out[tf])])) };
+const result = { ...recorded("pullbacks"), stocks: count, ...Object.fromEntries(frames.map(tf => [tf, finish(out[tf])])) };
 save("pullbacks", result); console.log(JSON.stringify(result, null, 1));
