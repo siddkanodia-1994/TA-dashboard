@@ -24,8 +24,23 @@ export type Big = {
   /** The last swing inside wave (3) against its direction. A close past it is the first sign that wave (3) has ended. */ turn: number | null;
   /** Other valid readings of the same swings, start point first. */ running: Point[] | null; truncated: Point[] | null;
 };
-/** Bars searched for the largest move. The weekly count reads every price there is: a fixed start would make a later wave look like wave (1). */
+/** Bars searched for the largest move. The weekly count reads every price there is: a fixed start would make a later wave look like wave (1). The daily count may start earlier, see `majorTurn`. */
 export const BIG_WINDOW = { daily: 750, weekly: Infinity };
+/** Bars in a year. A daily count starts at a 52-week low or high. */
+export const YEAR = 250;
+/**
+ * The real start of the move from `start` to `end`. The first bars of the window are often in the middle of a move, and the count would then start later every day.
+ * So a rise is followed back to the lowest low of the year before it, again and again, until there is none lower. A fall is followed back to the highest high.
+ * It never goes back past a price beyond `end`, because the move would then not be the largest one.
+ */
+export function majorTurn(all: Bar[], start: Point, end: Point): Point {
+  const s = end.p > start.p ? 1 : -1, low = (b: Bar) => (s === 1 ? b.l : -b.h), high = (b: Bar) => (s === 1 ? b.h : -b.l);
+  let k = start.i;
+  for (let from = k; ; from = k) {
+    for (let j = from - 1; j >= Math.max(0, from - YEAR) && high(all[j]) <= end.p * s; j--) if (low(all[j]) < low(all[k])) k = j;
+    if (k === from) return { ...start, i: k, p: low(all[k]) * s };
+  }
+}
 /** Fewest bars needed for a reading. */
 export const BIG_LEAST = { daily: 100, weekly: 40 };
 const NONE: Legs = { kind: "none", points: [] };
@@ -117,6 +132,7 @@ export function bigPicture(all: Bar[], swing: number, window: number, least = BI
     const falling = top.i > low.i, since = extreme(falling ? "L" : "H", Math.max(top.i, low.i) + 1);
     if (Math.abs(since.p - (falling ? top.p : low.p)) > RETRACE[1] * (top.p - low.p) && Math.abs(extreme(falling ? "H" : "L", since.i).p / since.p - 1) > swing) { if (falling) low = since; else top = since; }
   }
+  if (!anchor && off > 0) { if (top.i < low.i) top = majorTurn(all, top, low); else low = majorTurn(all, low, top); }
   const up = low.i > top.i, s = up ? 1 : -1, with_ = up ? "H" as const : "L" as const, against = up ? "L" as const : "H" as const;
   const origin = up ? low : top, start = up ? top : low, price = all[n - 1].c;
   const prior = anchor?.prior ?? split(all, start, origin, { five: ["1", "2", "3", "4", "5"], three: ["A", "B", "C"], combo: ["W", "X", "Y", "X2", "Z"] });
