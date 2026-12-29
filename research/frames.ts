@@ -16,15 +16,15 @@ const middle = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1];
 let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
 for (const tf of ["weekly", "monthly"] as const) {
   const { build, ahead: H, jump, swings } = TEST[tf], { least, swing: used } = LEVEL_FRAMES[tf], rows: Record<string, unknown> = {};
-  const sets = all.map(build).filter(B => B.length > least + H + 12);
+  const sets = all.map(D => ({ B: build(D), weeks: tf === "monthly" ? weekly(D) : [] })).filter(x => x.B.length > least + H + 12);
   for (const swing of swings) {
     const hits: number[] = [], random: number[] = [], in5: number[] = [], gap: number[] = [];
-    for (const B of sets) {
+    for (const { B, weeks } of sets) {
       const bad = [0]; let last = -H;
       for (let i = 1; i < B.length; i++) bad[i] = bad[i - 1] + (Math.abs(B[i].c / B[i - 1].c - 1) > jump ? 1 : 0);
       const usable = (i: number) => bad[i + H] === bad[Math.max(i - 30, 0)];
       const first = (i: number, stop: number, target: number) => { for (let j = i + 1; j <= i + H; j++) { if (B[j].l <= stop) return 0; if (B[j].h >= target) return 1; } return 0; };
-      for (const l of levelHistory(B, tf, swing)) {
+      for (const l of levelHistory(B, tf, swing, weeks)) {
         const p = l.i, i = p + 1; if (i + H >= B.length) break;
         if (!usable(i)) continue;
         if (i % 5 === 0) { in5.push(+B.slice(i, i + 5).some((b: Bar) => b.c < l.support)); gap.push(1 - l.support / B[p].c); }

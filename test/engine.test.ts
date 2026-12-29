@@ -4,7 +4,8 @@ import { emaLine, adx, adxSeries, cmf, cmfSeries, bollinger, weekly, monthly, su
 import { indicatorPanel, rankOf, strength, weekFinished, sessionOpen } from "../lib/panel";
 import { Bar, rsi, sma, atrSeries } from "../lib/engine/indicators";
 import { Pivot, pivots, elliott, wave12, splitsInto } from "../lib/engine/elliott";
-import { cardLevels, holdSupport, levelHistory, levelsNow, type Level } from "../lib/engine/levels";
+import { supports } from "../lib/engine/support";
+import { cardLevels, holdSupport, lastFall, levelHistory, levelsNow, pastHighs, withNearest, type Level } from "../lib/engine/levels";
 import { flatKind, triangleKind, diagonalKind, truncated, tripleThree, extended } from "../lib/engine/forms";
 import { dailyReading, nestDaily } from "../lib/engine/nesting";
 import { bigPicture, majorTurn, wave5Targets } from "../lib/engine/bigpicture";
@@ -14,7 +15,7 @@ import { bigPullback, countPullback, pullbackZone } from "../lib/engine/pullback
 import { bigCorrection, correction, CORRECTION_SWINGS } from "../lib/engine/correction";
 import { setups, pickRows, read, collect, targetMove, sortLines, FRESH } from "../lib/wave3";
 import { demark, demarkPlan, followPlan, lastThirteen } from "../lib/engine/demark";
-import { adjust, eras } from "../lib/data";
+import { adjust, eras, misscaled, toBars } from "../lib/data";
 import { scan, follow, chartPatterns, slipBack, DAILY, WEEKLY, STRONG } from "../lib/engine/shapes";
 import { zones, zonesFrom, listed, zoneEvents, structure, DAILY_ZONES, WEEKLY_ZONES } from "../lib/engine/zones";
 import { zoneStudy, inTheWay } from "../lib/zone-study";
@@ -396,9 +397,36 @@ test("support stays until a close below it, however close price comes", () => {
   assert.equal(go(364, [one(329), { ...zone, lo: 355 }]), 363);
   assert.deepEqual([go(362), go(364)], [329, 363]);
   // The second support is a level with several turns before a nearer single one. Close levels get a stop one normal movement under confirmation.
-  const l = cardLevels(372, 9, zone, [{ lo: 374, hi: 375, touches: [T("H", 375)] }], [one(340), { lo: 300, hi: 309, touches: [T("L", 300), T("H", 309)] }], [380, 390, 402], 0, 0);
-  assert.deepEqual([l.support, l.major, l.majorTurns, l.trigger, l.targets[0], l.targets[1], l.stop], [363, 309, 2, 375, 390, 402, 363 * 0.995]);
-  assert.equal(cardLevels(372, 20, zone, [{ lo: 374, hi: 375, touches: [T("H", 375)] }], [], [], 0, 0).stop, 355);
+  const l = cardLevels(372, 9, 0.03, 0, zone, [{ lo: 374, hi: 375, touches: [T("H", 375)] }], [one(340), { lo: 300, hi: 309, touches: [T("L", 300), T("H", 309)] }], [380, 390, 392, 403], 0, 0);
+  assert.deepEqual([l.support, l.major, l.majorTurns, l.trigger, l.targets[0], l.targets[1], l.stop], [363, 309, 2, 375, 390, 403, 363 * 0.995]);
+  assert.equal(cardLevels(372, 20, 0.03, 0, zone, [{ lo: 374, hi: 375, touches: [T("H", 375)] }], [], [], 0, 0).stop, 355);
+});
+test("a nearer swing that the zones leave out is still a level on the card", () => {
+  const T = (t: "H" | "L", p: number): Pivot => ({ t, i: 0, p, seen: 0 }), z = (lo: number, hi: number): Level => ({ lo, hi, touches: [T("L", lo), T("H", hi)] });
+  // TCS weekly, December 2026: 1,977 to 2,032 was shown although price had turned at 2,317 and 2,346. Vipul Organics weekly passed over a high at 209.
+  assert.deepEqual(withNearest([z(1977, 2032), z(2565, 2625)], [T("L", 2317), T("L", 2346), T("H", 2495), T("H", 2476)], 2475).slice(2).map(x => x.lo), [2346, 2495]);
+  assert.equal(withNearest([z(100, 104)], [T("L", 101), T("H", 103)], 102).length, 1);
+});
+test("daily support: old resistance supports only after a confirmed breakout, and goes with a close below its zone", () => {
+  const bar = (c: number, k: number, v = 100, w = 1): Bar => ({ d: new Date(Date.UTC(2024, 0, 1) + k * 864e5).toISOString().slice(0, 10), o: c, h: c + w, l: c - w, c, v });
+  // A rise to a high of 121, a fall, then a close far above it.
+  const path = [...Array.from({ length: 30 }, (_, k) => 90 + k), 120, ...Array.from({ length: 12 }, (_, k) => 118 - 2 * k), ...Array.from({ length: 11 }, (_, k) => 98 + 2 * k)];
+  const at = (more: number[], v = 100) => { const B = [...path, ...more].map((c, k) => bar(c, k, k >= path.length ? v : 100)), s = supports(B); B.forEach(() => s.step()); return { now: s.now(), zone: s.zones.find(z => z.swings.some(x => x.p === 121))! }; };
+  assert.equal(at([]).zone.role, "resistance");
+  assert.equal(at([123]).zone.role, "resistance"); // one close on normal volume waits for a second
+  assert.equal(at([123, 124]).zone.role, "support"); assert.equal(at([124], 200).zone.role, "support"); // two closes, or one on heavy volume
+  assert.equal(at([123, 118]).zone.role, "resistance");
+  const up = at([123, 124]); assert.equal(up.now.primary, up.zone); assert.ok(up.zone.lo < 121 && up.zone.hi > 121 && up.zone.hi - up.zone.lo < 2);
+  assert.equal(at([123, 124, 119]).zone.role, "resistance");
+});
+test("days quoted at a tenth of the price are left out, and a real split is not", () => {
+  const B = (c: number[]) => c.map((x, i) => ({ d: new Date(Date.UTC(2019, 11, 1) + i * 864e5).toISOString().slice(0, 10), o: x, h: x, l: x, c: x, v: 1 }));
+  const x = eras(B([129, 130, 13, 13.1, 131, 132])); assert.deepEqual(x.bars.map(b => b.c), [129, 130, 131, 132]); assert.match(x.adjustments[0], /10 times too low/);
+  assert.equal(misscaled(B([129, 130, 13, 13.1, 13.2, 13, 13.1, 13.2, 13])).dropped.length, 0);
+});
+test("an index keeps its days without volume, and a stock does not", () => {
+  const res = { timestamp: [0, 86400], indicators: { quote: [{ open: [1, 2], high: [1, 2], low: [1, 2], close: [1, 2], volume: [0, 5] }] } };
+  assert.deepEqual([toBars(res, true).map(b => b.v), toBars(res).length], [[0, 0], 1]);
 });
 test("the card's support never moves down without a close below it, on any timeframe", () => {
   const seen = { daily: 0, weekly: 0, monthly: 0 };
@@ -620,15 +648,26 @@ test("a single turn nearer than every zone is a level, and the major support is 
   const shown = listed(Z, 420), low = shown.filter(z => z.hi < 420).map(z => z.lo);
   assert.deepEqual(low, [378, 298, 250]); assert.deepEqual(shown.filter(z => z.lo > 420).map(z => z.lo).at(-1), 440);
   assert.ok(listed(Z, 379).some(z => z.lo === 378), "a single low stays however close price is");
-  const l = cardLevels(420, 25, holdSupport(null, shown, 420), shown, shown, [], 0, 0);
+  const l = cardLevels(420, 25, 0.03, 0, holdSupport(null, shown, 420), shown, shown, [], 0, 0);
   assert.deepEqual([l.support, l.major, l.trigger], [378, 298, 440]);
 });
-test("targets are the nearest past highs with room, before one is projected", () => {
-  const z = (lo: number, hi: number): Level => ({ lo, hi, touches: [{ t: "H", i: 0, p: hi, seen: 0 }] }), bands = [z(90, 92), z(108, 110), z(120, 125)];
-  const at = (highs: number[], b = bands) => { const l = cardLevels(100, 4, b[0], b, b, [...highs, ...b.map(x => x.lo)], 0, 0); return [...l.targets, ...l.projected]; };
-  assert.deepEqual(at([109, 113, 116, 150, 135]), [116, 135, false, false], "a nearer single high goes before the zone, and one within a normal bar's movement is skipped");
-  assert.deepEqual(at([109, 124.5]), [120, 124.5, false, false]);
-  assert.deepEqual(at([109, 124.5], bands.slice(0, 2)).slice(2), [false, true]);
+test("targets are the nearest past highs, before one is projected from the last fall", () => {
+  // Hindustan Copper weekly, December 2026: 467 used to be skipped, because it stood within one ATR of an old low at 446.
+  assert.deepEqual(pastHighs(402, 0.04, 100, [366, 402, 416, 467, 587, 618, 760]), { targets: [467, 587], projected: [false, false] });
+  // One past high left: the second target adds 62% of the last fall. None left: 62% and 100% of it.
+  assert.deepEqual(pastHighs(100, 0.03, 50, [90, 110]), { targets: [110, 141], projected: [false, true] });
+  assert.deepEqual(pastHighs(100, 0.03, 50, [90, 101]), { targets: [131, 150], projected: [true, true] });
+  // A tiny fall still leaves the targets apart.
+  const flat = pastHighs(100, 0.04, 1, []).targets; assert.ok(flat[0] >= 104 - 1e-9 && flat[1] >= flat[0] * 1.04 - 1e-9);
+  const bars = barsOf([100, 200, 150, 160, 190]), T = (t: "H" | "L", i: number, p: number): Pivot => ({ t, i, p, seen: i });
+  assert.equal(lastFall(bars, 4, [T("L", 0, 100), T("H", 1, 200)], 0.1), 200 - Math.min(...bars.slice(2).map(b => b.l)));
+  assert.equal(lastFall(barsOf([100, 180, 150, 200, 199]), 4, [T("L", 0, 100), T("H", 1, 180), T("L", 2, 150), T("H", 3, 200)], 0.1), 30);
+});
+test("no target skips a past high that is plainly above the level before it", () => {
+  for (const w of walks) { const W = weekly(w); for (const [tf, B, weeks] of [["daily", w, []], ["weekly", W, []], ["monthly", monthly(w), W]] as const) {
+    const l = levelsNow(B, tf, w.at(-1)!.c, [...weeks])!, highs = pivots(tf === "daily" ? w : W, tf === "daily" ? 0.06 : 0.1).filter(x => x.t === "H").map(x => x.p);
+    assert.ok(!highs.some(h => (h > l.trigger * 1.04 && h < l.targets[0] - 1e-9) || (h > l.targets[0] * 1.04 && h < l.targets[1] - 1e-9)), tf);
+  } }
 });
 test("price action at a zone: break, retest, failed break, bounce and rejection", () => {
   const names = (tail: number[]) => { const B = barsOf([...range, ...tail]); return zoneEvents(B, DAILY_ZONES, range.length).map(e => e.name); };
