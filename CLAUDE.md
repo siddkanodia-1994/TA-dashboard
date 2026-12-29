@@ -14,7 +14,7 @@
 
 ## Page layout
 - Owner, 29 Dec: the whole page uses the look of the Analytics tab of their AMC AUM dashboard: a menu on the left, a strip with the price on top, red card headings, black table heads, square corners and IBM Plex. It replaces the card design picked on 27 Dec. app/ledger.css holds it, scoped to `.aa`, on top of globals.css.
-- app/tabs.ts lists the sections (Levels, Elliott waves, DeMark, Patterns, RSI, Indicators, Signals, Wave 3 stocks). The Elliott, DeMark, Patterns and RSI sections share the big chart in app/page.tsx. The address keeps `?s=` and `?tab=`; an unknown tab opens Levels. To add a section, add it to `TABS` and `ICONS` and render it in page.tsx.
+- app/tabs.ts lists the sections (Levels, Elliott waves, DeMark, Patterns, RSI, Indicators, Signals, Wave 3 stocks, Call score). The Elliott, DeMark, Patterns and RSI sections share the big chart in app/page.tsx. The address keeps `?s=` and `?tab=`; an unknown tab opens Levels. To add a section, add it to `TABS` and `ICONS` and render it in page.tsx.
 - The black tabs show the last eight stocks opened (owner's choice over a fixed watchlist), with the price from when each was opened; an older one shows its date.
 - app/LevelsLedger.tsx is the Levels table, below the chart by the owner's choice: all levels of the three timeframes and an average column. The owner sets the weights (Equal, or Custom from 40/40/20, kept in the browser). The average reward to risk averages the three ratios, and a timeframe without a level is left out and marked "2 of 3". The average is never drawn on the chart (owner), because it is not a tested level.
 - On the Levels chart the level names sit on their lines at the left (owner's choice of three, 29 Dec), so that the chart spans the full width.
@@ -65,6 +65,11 @@
 - lib/scan.ts is the daily scan, called at app/api/scan by the schedule in vercel.json (17:00 IST, and again at 19:00 in case the first failed; weekdays, production only). From 20:30 the tab warns if the last trading day (from the Nifty feed) has no list (`missing()`). It saves one row per day in `wave3_scans` and never changes it. It does nothing if the day is saved or the market is open, and saves nothing if over 10% of price requests fail. A preview runs the scan without saving. The middleware leaves this address open; set `CRON_SECRET` in Vercel to refuse other callers.
 - The tab shows the latest saved list, or lib/wave3.json (from research/wave3.ts) if there is none or it is newer.
 
+## Call score
+- Owner, 29 Dec: a page with a monthly score of the saved calls. lib/score.ts scores the month before (`lastMonth()`), from prices up to its last day, saves it once in `scores` and never changes it. app/api/score runs at 20:00 IST on the 1st to 3rd of a month (the later runs are retries); app/api/scores and app/Score.tsx show the last twelve.
+- Calls: final daily levels in `calls`, by rules version, and stocks waiting for wave 3 on the saved lists ("big" count). A stock has one running call of each kind at a time. Follow-up is 60 trading days for levels (each step) and 120 for wave 3, and a bar touching both levels counts as failed, as in the backtests. The price logged on the day undoes later splits. "By chance" is the random-walk odds, as in research/waves.ts. The levels stop is primary support itself, while the backtest uses `stop`, which can be lower.
+- The levels calls cover only the stocks someone opened. The wave 3 calls cover the whole list, so they are the fairer sample.
+
 ## Chart patterns
 - lib/engine/shapes.ts: seventeen shapes with outline, stop and targets (62% and 100% of the measured move). Rectangles, symmetrical triangles and broadening patterns can break either way: the downside twin is named "... breakdown" and is shown once with the other while forming. lib/explain.ts: text for the panel that follows the chart toggle.
 - Any volume confirms a breakout. Under 1.5 times the average is labelled light. Do not bring the volume rule back: it hid 41% of daily breakouts, and light ones did about as well. The signals in patterns.ts still need volume, because they must match research/backtest.py.
@@ -113,13 +118,13 @@
 - Prices come from Yahoo. BSE listings with under 250 days fall back to the NSE listing of the same company. Measured in market hours on 28 Dec: NSE prices were seconds old, BSE ones about 15 minutes. The page asks for a new price every 15 minutes and must not use the browser cache.
 - Pre-mortem, 29 Dec: fixed a slow answer replacing the stock just picked (only the latest request may change the page), a crash on stocks listed under about 14 weeks ago (weekly ATR is NaN there), requests to the feed without a time limit, and silent search failures.
 - Tests run on every pull request (.github/workflows/test.yml), and again in the Vercel build (`buildCommand` in vercel.json), so a failing test stops a change from going live (owner, 29 Dec).
-- `npm test` (91 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
+- `npm test` (96 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
 - The log covers stocks someone opens, not the whole market, so its score is not a fair sample until the screener (step 3) logs every stock. Bars logged before 16:00 IST are marked provisional.
 - The owner wants colleagues-only access. First confirm that `APP_PASSWORD` is set in Vercel and that this repository is private.
 
 ## Next
 1. Free database: done.
-2. Score the logged calls (use rows with `provisional = false`, and adjust old prices for later splits using the logged price); then a watchlist. Keep database credentials in Vercel environment variables, never in the repository.
+2. Score the logged calls: done (see "Call score"). Then a watchlist. Keep database credentials in Vercel environment variables, never in the repository.
 3. Screener across the universe on a schedule.
 4. Broker feed adapter in lib/data.ts. Check the broker's terms first: Kite restricts showing its data to others, and its token needs a daily login.
 5. Make research/ scripts write lib/record.json directly.

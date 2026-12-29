@@ -4,6 +4,7 @@ import Chart, { View } from "./Chart";
 import Summary from "./Summary";
 import Indicators from "./Indicators";
 import LevelsLedger from "./LevelsLedger";
+import Score from "./Score";
 import Wave3 from "./Wave3";
 import { TABS, Tab, toTab } from "./tabs";
 import record from "@/lib/record.json";
@@ -19,7 +20,7 @@ const Sections = ({ items }: { items: Section[] }) => <dl className="explain">{i
 type Seen = { symbol: string; price: number; change: number; day: string };
 const RECENT = "recent-stocks", RAIL = "menu-rail", short = (s: string) => s.replace(/\.(NS|BO)$/, "").replace(/^\^/, "");
 /** One line drawing for each section of the menu. */
-const ICONS: Record<Tab, string> = { levels: "M4 6h16M4 12h10M4 18h16", waves: "M3 18l4-8 3 4 5-10 3 6 3-3", demark: "M9 4L7 20M17 4l-2 16M4 9h17M3 15h17", patterns: "M3 19L12 5l9 14z", rsi: "M3 12h4l3-7 4 14 3-7h4", indicators: "M5 20V10M12 20V4M19 20v-7", signals: "M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4", wave3: "M4 5h16M4 10h16M4 15h16M4 20h10" };
+const ICONS: Record<Tab, string> = { levels: "M4 6h16M4 12h10M4 18h16", waves: "M3 18l4-8 3 4 5-10 3 6 3-3", demark: "M9 4L7 20M17 4l-2 16M4 9h17M3 15h17", patterns: "M3 19L12 5l9 14z", rsi: "M3 12h4l3-7 4 14 3-7h4", indicators: "M5 20V10M12 20V4M19 20v-7", signals: "M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4", wave3: "M4 5h16M4 10h16M4 15h16M4 20h10", score: "M4 12l5 5L20 6" };
 export default function Page() {
   const [q, setQ] = useState(""); const [hits, setHits] = useState<{ symbol: string; name: string; exchange: string }[]>([]);
   const [note, setNote] = useState(""); const [symbol, setSymbol] = useState(""); const [data, setData] = useState<Analysis | null>(null);
@@ -48,7 +49,7 @@ export default function Page() {
     } catch (e) { const why = e instanceof Error ? e.message : "Could not load"; setErr(quiet ? `The latest refresh failed, so older prices are shown. ${why}` : why); }
     setBusy(false);
   }, []);
-  const pick = (s: string) => { setSymbol(s); setChosen(""); setChosenRsi(""); setQ(""); setHits([]); if (tab === "wave3") setTab("levels"); load(s); };
+  const pick = (s: string) => { setSymbol(s); setChosen(""); setChosenRsi(""); setQ(""); setHits([]); if (!stock) setTab("levels"); load(s); };
   const open = (t: Tab) => { setTab(t); window.scrollTo(0, 0); };
   useEffect(() => { const u = new URLSearchParams(location.search), s = u.get("s"); setTab(toTab(u.get("tab"))); if (s) { setSymbol(s); load(s); } }, [load]);
   useEffect(() => { if (!symbol) return; const t = setInterval(() => load(symbol, true), 15 * 60 * 1000); return () => clearInterval(t); }, [symbol, load]);
@@ -114,7 +115,7 @@ export default function Page() {
     if (!data) return; const now = { symbol: data.symbol, price: data.price, change: data.change, day: data.lastBar };
     setSeen(old => { const next = old.some(x => x.symbol === now.symbol) ? old.map(x => (x.symbol === now.symbol ? now : x)) : [now, ...old].slice(0, 8); try { localStorage.setItem(RECENT, JSON.stringify(next)); } catch { /* the tabs still work for this visit */ } return next; });
   }, [data]);
-  const time = data && new Date(data.asOf).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" }), title = TABS.find(([id]) => id === tab)![1], stock = tab !== "wave3", today = seen.reduce((a, x) => (x.day > a ? x.day : a), "");
+  const time = data && new Date(data.asOf).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" }), title = TABS.find(([id]) => id === tab)![1], stock = tab !== "wave3" && tab !== "score", today = seen.reduce((a, x) => (x.day > a ? x.day : a), "");
 
   return (
     <main className={`aa${rail ? " is-nav-rail" : ""}`}>
@@ -142,6 +143,7 @@ export default function Page() {
         <div className="aa-body">
           {stock && seen.length > 0 && <div className="pl-tabs" role="group" aria-label="Recent stocks">{seen.map(x => <button key={x.symbol} type="button" className={`pl-tab${x.symbol === (data?.symbol ?? symbol) ? " is-active" : ""}`} onClick={() => pick(x.symbol)}>{short(x.symbol)}<span className="pl-tab-px">{f(x.price)}{x.day < today ? <span className="pl-tab-chg pl-tab-chg--neu">{day(x.day)}</span> : <span className={`pl-tab-chg pl-tab-chg--${x.change >= 0 ? "pos" : "neg"}`}>{pct(x.change)}</span>}</span></button>)}</div>}
           {tab === "wave3" && <Wave3 />}
+          {tab === "score" && <Score />}
           {stock && !symbol && <div className="card">Search for a stock above.</div>}
           {stock && busy && <div className="card">Loading {symbol}…</div>}
           {stock && err && <div className="card dn">{err}</div>}
