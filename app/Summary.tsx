@@ -1,5 +1,5 @@
 "use client";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import LevelsChart, { type Average, type CardFrame, type Level } from "./LevelsChart";
 import Menu from "./Menu";
 import type { Analysis } from "@/lib/analyze";
@@ -24,49 +24,26 @@ const TONE: Record<string, string> = { Uptrend: "good", Downtrend: "bad" };
 const ROWS: ["s1" | "s2" | "breakout" | "t1" | "t2", string, string][] = [["t2", "Target 2", "#2456c7"], ["t1", "Target 1", "#2456c7"], ["breakout", "Breakout confirmation", "#137a43"], ["s1", "Primary support", "#b3261e"], ["s2", "Major support", "#b3261e"]];
 const band = (l: LevelView) => (rupees(l.lo) === rupees(l.hi) ? rupees(l.lo) : `${rupees(l.lo)} to ${rupees(l.hi).slice(1)}`);
 
-/** Daily, weekly and monthly side by side. A level opens its reasons below the table, one at a time. */
-function Levels({ cards, price }: { cards: Record<CardFrame, CardView | null>; price: number }) {
-  const [open, setOpen] = useState<{ tf: CardFrame; k: (typeof ROWS)[number][0] } | null>(null);
-  const shown = open && cards[open.tf]?.[open.k], view = open && cards[open.tf], name = open && ROWS.find(r => r[0] === open.k)![1];
-  const row = (label: string, cell: (c: CardView) => ReactNode) => <tr key={label}><th scope="row">{label}</th>{FRAMES.map(([tf]) => <td key={tf}>{cards[tf] ? cell(cards[tf]!) : <span className="mute">Too little history</span>}</td>)}</tr>;
-  const pair = (main: string, sub: string) => <>{main}<small>{sub}</small></>;
-  const facts: [string, string][] = !shown || !view ? [] : [
-    ["Zone", band(shown)], ["From the price now", signed((shown.ref / price - 1) * 100)], ["Source", shown.source], ...(shown.strength ? [["Strength", shown.strength] as [string, string]] : []), ["Status", shown.status],
-    ...(shown.tests != null ? [["Tests", `${shown.tests}, turned away ${shown.held}`] as [string, string]] : []), ...(shown.formed ? [["Formed", shown.formed] as [string, string]] : []), ...(shown.tests != null ? [["Last held", shown.validated ?? "Not yet"] as [string, string]] : []),
+/** Why a level is where it is. Opened from its label on the chart, one at a time. */
+function Reasons({ name, level: l, view, price, breakout }: { name: string; level: LevelView; view: CardView; price: number; breakout: boolean }) {
+  const facts: [string, string][] = [
+    ["Zone", band(l)], ["From the price now", signed((l.ref / price - 1) * 100)], ["Source", l.source], ...(l.strength ? [["Strength", l.strength] as [string, string]] : []), ["Status", l.status],
+    ...(l.tests != null ? [["Tests", `${l.tests}, turned away ${l.held}`] as [string, string]] : []), ...(l.formed ? [["Formed", l.formed] as [string, string]] : []), ...(l.tests != null ? [["Last held", l.validated ?? "Not yet"] as [string, string]] : []),
   ];
-  return <>
-    <table className="frames">
-      <thead><tr><th><span className="mute">Click a level for its reasons</span></th>{FRAMES.map(([tf, label]) => <th key={tf} scope="col">{label}</th>)}</tr></thead>
-      <tbody>
-        {ROWS.map(([k, label, color]) => row(label, c => { const l = c[k], on = open?.tf === c.tf && open.k === k; return l ? <button type="button" aria-expanded={on} onClick={() => setOpen(on ? null : { tf: c.tf, k })}><b style={{ color }}>{rupees(l.ref)}</b><small>{band(l).replaceAll("₹", "").replace(" to ", "–")}</small></button> : <span className="mute">None found</span>; }))}
-      </tbody>
-      <tbody>
-        {row("Breakout status", c => <span title={c.statusWhy}>{c.status}</span>)}
-        {row("Targets", c => c.targetStatus)}
-        {row("Reward to risk, 1 / 2", c => c.rr == null && c.rr2 == null ? "None" : `${c.rr?.toFixed(1) ?? "none"} / ${c.rr2?.toFixed(1) ?? "none"}`)}
-      </tbody>
-      <tbody>
-        {row("Trend", c => <span title={c.trend.why}>{c.trend.text}</span>)}
-        {row("RSI (14)", c => pair(c.momentum.rsi.value.toFixed(0), c.momentum.rsi.text))}
-        {row("MACD (12, 26, 9)", c => pair(c.momentum.macd.value.toFixed(Math.abs(c.momentum.macd.value) < 10 ? 2 : 1), c.momentum.macd.text))}
-        {row("ADX (14)", c => c.momentum.adx ? pair(c.momentum.adx.value.toFixed(0), c.momentum.adx.text) : <span className="mute">Too little history</span>)}
-        {row("ATR (14)", c => pair(rupees(c.momentum.atr.value), `${c.momentum.atr.share.toFixed(1)}% of price`))}
-      </tbody>
-    </table>
-    {shown && view && <section className="why" aria-live="polite">
-      <h2>{FRAMES.find(f => f[0] === open!.tf)![1]} {name!.toLowerCase()}: {rupees(shown.ref)}</h2>
-      <dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-      <p>{shown.why} {shown.ends}</p>
-      {open!.k === "breakout" && <p>{view.statusWhy} {view.volume}</p>}
-      {shown.also.length > 0 && <p>Also here: {shown.also.join("; ")}.</p>}
-    </section>}
-  </>;
+  return <section className="why" aria-live="polite">
+    <h2>{FRAMES.find(f => f[0] === view.tf)![1]} {name.toLowerCase()}: {rupees(l.ref)}</h2>
+    <dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+    <p>{l.why} {l.ends}</p>
+    {breakout && <p>{view.statusWhy} {view.volume}</p>}
+    {l.also.length > 0 && <p>Also here: {l.also.join("; ")}.</p>}
+  </section>;
 }
 
-/** The card at the top of a stock's page. `full` adds the chart, the three timeframes and the Elliott reading. */
+/** The card at the top of a stock's page. `full` adds the chart, the reasons behind its levels and the Elliott reading. */
 export default function Summary({ data, full }: { data: Analysis; full: boolean }) {
   const [chosen, setChosen] = useState<CardFrame>("daily"), tf = full && data.cards[chosen] ? chosen : "daily";
   const { price } = data, card = data.cards[tf];
+  const [open, setOpen] = useState<string | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
   // A range is offered only if the stock's history goes further back than the range before it.
   const first = data.prices[0][0], offered = RANGES.filter((_, k) => !k || first < back(data.lastBar, RANGES[k - 1][1])).map(r => r[1]);
@@ -88,10 +65,12 @@ export default function Summary({ data, full }: { data: Analysis; full: boolean 
     const same = bigger.find(b => rupees(b.price) === rupees(at) && b.color === color);
     if (same) same.label = `Weekly and monthly ${what}`; else bigger.push({ label: `${name} ${what}`, price: at, color });
   }
-  const zones = ROWS.flatMap(([k, name, color]) => { const l = card?.[k]; return l ? [{ k, name: k === "breakout" ? "Breakout" : name, price: l.ref, lo: l.lo, hi: l.hi, color }] : []; });
+  const zones = ROWS.flatMap(([k, name, color]) => { const l = card?.[k]; return l ? [{ k, id: k, name: k === "breakout" ? "Breakout" : name, price: l.ref, lo: l.lo, hi: l.hi, color }] : []; });
   // After a confirmed breakout the broken zone is often the nearest support too, so the two share a line.
   const both = zones.find(z => z.k === "s1" && zones.some(q => q.k === "breakout" && q.price === z.price)); if (both) both.name = "Breakout, support";
   const levels: Level[] = [...zones.filter(z => !(both && z.k === "breakout")), { name: "Price now", price, color: "#17181a" }].sort((a, b) => b.price - a.price);
+  // The choice stays when the timeframe changes, so the same level can be compared.
+  const why = zones.find(z => z.k === (both && open === "breakout" ? "s1" : open));
   const time = new Date(data.asOf).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" });
   return (
     <section className="card summary">
@@ -110,9 +89,9 @@ export default function Summary({ data, full }: { data: Analysis; full: boolean 
             {lines.map(e => { const last = e.values.at(-1)!, has = Number.isFinite(last); return <label key={e.n} title={has ? undefined : "Too little price history"}><input type="checkbox" checked={has && !off.includes(String(e.n))} disabled={!has} onChange={() => toggle(String(e.n))} /><i style={{ background: e.color }} />{e.n}{has && <b>{rupees(last)}</b>}</label>; })}
           </Menu>
         </div>
-        <LevelsChart bars={bars} tf={tf} levels={levels} bigger={bigger} averages={averages} />
-        {shown.length > 0 && <div className="key">{shown.map(e => <span key={e.n}><i style={{ background: e.color }} />SMA {e.n}</span>)}</div>}
-        <Levels cards={data.cards} price={price} />
+        <LevelsChart bars={bars} tf={tf} levels={levels} bigger={bigger} averages={averages} open={why?.k} onOpen={id => setOpen(why?.k === id ? null : id)} />
+        <div className="key">{shown.map(e => <span key={e.n}><i style={{ background: e.color }} />SMA {e.n}</span>)}<span className="hint">Click a level for its reasons</span></div>
+        {why && card && <Reasons name={why.name} level={card[why.k]!} view={card} price={price} breakout={why.k === "breakout" || why === both} />}
       </> : <div className="levels">
         {levels.filter(l => l.name !== "Price now").reverse().map(l => <div key={l.name}>{l.name}<b>{rupees(l.price)}</b></div>)}
       </div>}

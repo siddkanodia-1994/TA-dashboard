@@ -5,11 +5,11 @@ import type { Tf } from "@/lib/engine/card";
 import { day, rupees, signed } from "@/lib/explain";
 
 export type CardFrame = Tf;
-/** `lo` and `hi` are the edges of the zone around the price. */
-export type Level = { name: string; price: number; color: string; lo?: number; hi?: number };
+/** `lo` and `hi` are the edges of the zone around the price. A level with an `id` can be clicked. */
+export type Level = { id?: string; name: string; price: number; color: string; lo?: number; hi?: number };
 /** One value per bar, or NaN where the average has too little history. */
 export type Average = { color: string; values: number[] };
-/** Narrower charts show only each level's price beside its line, and the card adds a table below. The same width is in globals.css. */
+/** Narrower charts show only each level's price beside its line. The same width is in globals.css. */
 const NARROW = 640;
 /** Pixels per candle. A period whose candles would get less than `least` opens on its latest ones at `wide` and scrolls back:
  *  on a computer about a year of days, two years of weeks or four years of months. */
@@ -26,7 +26,7 @@ const exact = (v: number) => v.toLocaleString("en-IN", { minimumFractionDigits: 
 const axis = (v: number, gap: number) => { const d = gap >= 1 ? 0 : gap >= 0.1 ? 1 : 2; return v.toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d }); };
 
 /** Prices with the summary card's levels. `levels` runs from the highest to the lowest. */
-export default function LevelsChart({ bars: all, tf, levels, bigger, averages }: { bars: Bar[]; tf: CardFrame; levels: Level[]; bigger: { label: string; price: number; color: string }[]; averages: Average[] }) {
+export default function LevelsChart({ bars: all, tf, levels, bigger, averages, open, onOpen }: { bars: Bar[]; tf: CardFrame; levels: Level[]; bigger: { label: string; price: number; color: string }[]; averages: Average[]; open?: string; onOpen: (id: string) => void }) {
   const box = useRef<HTMLDivElement>(null), [{ w, h }, setSize] = useState({ w: 0, h: 0 }), [at, setAt] = useState<{ i: number; y: number } | null>(null);
   const scroller = useRef<HTMLDivElement>(null), drag = useRef<{ x: number; left: number } | null>(null), [scrolled, setScrolled] = useState(0);
   useLayoutEffect(() => {
@@ -112,6 +112,8 @@ export default function LevelsChart({ bars: all, tf, levels, bigger, averages }:
         }} onPointerLeave={e => { if (e.pointerType === "mouse") setAt(null); }}>
         <div style={{ width: w + hidden * slot }} />
       </div>}
+      {/* The labels are drawn in the picture; these buttons lie over them. */}
+      {w > 0 && levels.map((l, k) => l.id && <button key={l.id} type="button" className="level" aria-expanded={open === l.id} aria-label={`${l.name} ${rupees(l.price)}, reasons`} style={{ left: right + 8, width: TAG - 8, top: tags[k] - GAP / 2, height: GAP, color: l.color }} onClick={() => onOpen(l.id!)} />)}
       <div className="at mute small">{scrolls && w > 0 && `${utc(bars[0].d, { month: "short", year: "numeric" })} to ${utc(bars[last].d, { month: "short", year: "numeric" })}${back < hidden ? ". Drag for earlier prices." : ""}`}</div>
       {seen && <dl className="readout" style={{ top: Math.min(Math.max(0, at!.y - 60), Math.max(0, floor - 122)), ...(onLeft ? { right: w - x(at!.i) + 12 } : { left: x(at!.i) + 12 }) }}>
         <dt className="head">{when(seen.d)}</dt>
