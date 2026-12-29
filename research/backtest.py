@@ -4,7 +4,10 @@ def load(p):
     for t,o,h,l,c,v in zip(r['timestamp'],q['open'],q['high'],q['low'],q['close'],q['volume']):
         if None in (o,h,l,c) or not v or c<=0 or o<=0: continue
         B.append(((dt.datetime(1970,1,1)+dt.timedelta(seconds=t+19800)).date(),o,h,l,c,v))
-    return B
+    # The files hold the full history. Every record but the weekly Elliott count uses the last ten years.
+    if not B: return B
+    end=B[-1][0]; start=(end.year-10,end.month,end.day)
+    return [b for b in B if (b[0].year,b[0].month,b[0].day)>=start]
 def sma(a,n):
     s=np.full(len(a),np.nan); c=np.cumsum(np.insert(a,0,0)); s[n-1:]=(c[n:]-c[:-n])/n; return s
 def rsi(c,n=14):

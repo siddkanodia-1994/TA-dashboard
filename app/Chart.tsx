@@ -43,19 +43,12 @@ export default function Chart({ data, view, plan, pattern, zones, divergence, tr
       draw(big.prior, "#b3513c", 2); draw(big.priorInner, "#b3513c", 1, LineStyle.Dotted);
       // The end of each inner leg is already labelled by the main line.
       const inner = (l: typeof big.main) => l.map((p, k) => (k === l.length - 1 ? { ...p, label: "" } : p));
-      draw(inner(big.insideOne), "#7f9cc9", 1, LineStyle.Dotted); draw(inner(big.insideTwo), "#d98200", 1, LineStyle.Dashed); 
+      draw(inner(big.insideOne), "#7f9cc9", 1, LineStyle.Dotted); draw(inner(big.insideTwo), "#d98200", 1, LineStyle.Dashed);
       // The correction's waves sit close together, so they carry letters only. Where C is also the end of the main count, that label names both.
       const abc = big.correction?.points ?? [], ends = abc.at(-1), shared = (p: { time: string }) => !!ends && big.main.some(m => m.time === ends.time) && p.time === ends.time;
       draw(abc.map(p => (shared(p) ? { ...p, label: "" } : p)), "#d98200", 2, LineStyle.Dashed, false);
       draw(inner(big.insideThree), "#7f9cc9", 1, LineStyle.Dotted); draw(inner(big.insideFour), "#d98200", 1, LineStyle.Dashed);
       draw(big.main.map((p, k) => (!k ? { ...p, label: "" } : shared(p) ? { ...p, label: `${p.label} ${ends!.label[0]}` } : p)), "#2456c7", 3);
-      if (big.ahead) {
-        const step = data.bars.length > 1 && Date.parse(data.bars[1].time) - Date.parse(data.bars[0].time) > 6 * 864e5 ? 7 : 1, t = new Date(data.bars[data.bars.length - 1].time + "T00:00:00Z"), future: any[] = [];
-        while (future.length < 40) { t.setUTCDate(t.getUTCDate() + step); if (step === 7 || (t.getUTCDay() + 6) % 7 < 5) future.push({ time: t.toISOString().slice(0, 10) }); }
-        // Empty future days give the dashed line room. Its end date has no meaning.
-        chart.addSeries(LineSeries, { priceLineVisible: false, lastValueVisible: false }).setData(future);
-        line([{ time: big.ahead.from.time, value: big.ahead.from.value }, { time: future[34].time, value: big.ahead.to }], big.ahead.correction ? "#d98200" : "#137a43", 2).applyOptions({ lineStyle: LineStyle.Dashed });
-      }
       keep(levels.map(l => l.price));
     } else if (view === "waves" && data.waves.length) {
       if (waveBars) keep(levels.map(l => l.price));
@@ -110,7 +103,7 @@ export default function Chart({ data, view, plan, pattern, zones, divergence, tr
     chart.panes()[0].setStretchFactor(study ? 3 : 4); chart.panes()[1]?.setStretchFactor(study ? 2 : 1);
     const n = data.bars.length;
     // Level names sit on the right edge, so a long count needs empty space there or they cover its latest waves.
-    const room = view === "waves" && big ? Math.max(big.ahead ? 42 : 25, Math.round(waveBars * Math.min(0.5, 170 / (ref.current!.clientWidth - 70)))) : 25;
+    const room = view === "waves" && big ? Math.max(25, Math.round(waveBars * Math.min(0.5, 170 / (ref.current!.clientWidth - 70)))) : 25;
     if (view === "demark") {
       // Fewer, wider bars than the other views, so each number has its own space, plus empty bars under the level names.
       // The view reaches back to the last completed 9 or 13 if the numbers stay readable, because runs that broke early are not drawn.

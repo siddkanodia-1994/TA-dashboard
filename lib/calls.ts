@@ -3,8 +3,9 @@ import type { Analysis } from "./analyze";
 // Permanent log of what the dashboard said, so calls can be scored later. Rows are never updated or deleted.
 /** Raise this when a signal or level rule changes, so old and new calls are scored separately. 2: DeMark countdown restarts.
  * 3: reward to risk is measured from the confirmation level, demergers are adjusted.
- * 4: support is at least one ATR below the price. */
-export const RULES_VERSION = 7;
+ * 4: support is at least one ATR below the price.
+ * 8: targets are the nearest past highs. */
+export const RULES_VERSION = 8;
 
 const SCHEMA = `
 create table if not exists calls (

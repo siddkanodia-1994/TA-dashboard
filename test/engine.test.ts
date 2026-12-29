@@ -7,11 +7,12 @@ import { Pivot, pivots, elliott, wave12, splitsInto } from "../lib/engine/elliot
 import { cardLevels, zoneLevels, LEVEL_SWING } from "../lib/engine/levels";
 import { flatKind, triangleKind, diagonalKind, truncated, tripleThree, extended } from "../lib/engine/forms";
 import { dailyReading, nestDaily } from "../lib/engine/nesting";
-import { bigPicture } from "../lib/engine/bigpicture";
+import { bigPicture, wave5Targets } from "../lib/engine/bigpicture";
+import { bigPullback, countPullback, pullbackZone } from "../lib/engine/pullback";
 import { bigCorrection, correction, CORRECTION_SWINGS } from "../lib/engine/correction";
 import { setups, pickRows, read, collect, targetMove, sortLines, FRESH } from "../lib/wave3";
 import { demark, demarkPlan, followPlan, lastThirteen } from "../lib/engine/demark";
-import { adjust } from "../lib/data";
+import { adjust, eras } from "../lib/data";
 import { scan, follow, chartPatterns, slipBack, DAILY, WEEKLY, STRONG } from "../lib/engine/shapes";
 import { zones, zonesFrom, listed, zoneEvents, structure, DAILY_ZONES, WEEKLY_ZONES } from "../lib/engine/zones";
 import { zoneStudy, inTheWay } from "../lib/zone-study";
@@ -241,6 +242,36 @@ test("Karnataka Bank is not an expanding diagonal, in the wave prices or on the 
   assert.equal(diagonalKind([162.2, 212.8, 169.1, 220.4, 175.3, 370.8], [0, 68, 122, 184, 228, 422]), null);
   const b = bigPicture(legs(175, 180, 175, 180, 175, 180, 162.2, 212.8, 169.1, 220.4, 175.3, 345.9, 288, 370.8, 266.7), 0.12, 750)!;
   assert.equal(b.insideOne.form, "impulse"); assert.deepEqual(b.insideOne.points.map(p => Math.round(p.p)), [213, 169, 346, 288, 371]);
+});
+/** One bar a week along straight lines, so that a few prices stand for many years. */
+const yearly = (from: string, ...p: number[]): Bar[] => legs(...p).map((b, k) => ({ ...b, d: new Date(Date.parse(from) + k * 7 * 864e5).toISOString().slice(0, 10) }));
+test("the weekly count reads the full history, so Karnataka Bank's rise from 2020 is wave (3) and not wave (1)", () => {
+  const before = [16, 12, 5.4, 43, 21, 94, 51, 195, 38, 143, 47, 147, 51, 165, 84, 128, 34.2], rise = [81.85, 55.2, 168.5, 124.5, 285, 162.2, 213, 169, 346, 288, 370.8, 266.7];
+  const full = yearly("2015-01-05", ...before, ...rise), cut = 10 * (before.length - 1) - 5, B = full.slice(cut), h = { symbol: "T", name: "T", bars: B, asOf: "2030-01-01T00:00:00Z", adjustments: [] };
+  const view = (older?: Bar[]) => analyze({ ...h, older }), short = view(), long = view(full.slice(0, cut));
+  assert.equal(short.views.weekly.big!.stage, "wave 2"); assert.equal(short.charts.long, null);
+  const b = long.views.weekly.big!; assert.equal(b.stage, "wave 4");
+  assert.deepEqual(b.main.map(p => `${p.label} ${Math.round(p.value)}`), ["0 5", "(1) 195", "(2) 34", "(3) 371", "(4)? 267"]); assert.equal(b.levels.invalid, 195);
+  // Every point must exist on the chart it is drawn on, and nothing but the Elliott count may change.
+  const days = new Set(long.charts.long!.bars.map(x => x.time)); assert.ok(b.main.every(p => days.has(p.time)));
+  assert.deepEqual([long.plans, long.charts.weekly, long.views.weekly.demark, long.views.weekly.zones], [short.plans, short.charts.weekly, short.views.weekly.demark, short.views.weekly.zones]);
+  assert.deepEqual(read({ symbol: "T", name: "T", cap: 1000, on: B[0].d }, B, [], full.slice(0, cut))?.last, B.at(-1)!.d);
+});
+test("a fall still in wave A is not also drawn as a finished a-b-c", () => {
+  const b = analyze({ symbol: "T", name: "T", bars: yearly("2016-01-04", 40, 38, 40, 34.2, 81.85, 55.2, 285, 162.2, 370.8, 312, 327, 266.7), asOf: "2030-01-01T00:00:00Z", adjustments: [] }).views.weekly.big!;
+  assert.equal(b.stage, "wave 2"); assert.equal(b.correction?.stage, "A"); assert.deepEqual(b.insideTwo, []);
+});
+test("history is split at ten years, and prices before an impossible jump or a long gap are not used", () => {
+  const day = (k: number) => new Date(Date.UTC(2010, 0, 1) + k * 864e5).toISOString().slice(0, 10), flat = () => Array.from({ length: 5000 }, (_, k): Bar => ({ d: day(k), o: 100, h: 101, l: 99, c: 100, v: 1000 }));
+  const whole = eras(flat()); assert.equal(whole.older.length + whole.bars.length, 5000); assert.equal(whole.older[0].d, day(0));
+  const last = whole.bars.at(-1)!.d; assert.equal(whole.bars[0].d, `${+last.slice(0, 4) - 10}${last.slice(4)}`);
+  // A split entered too early: a fall to a fifth, then back up.
+  const wrong = flat(); for (let k = 300; k < 400; k++) { const b = wrong[k]; b.o /= 5; b.h /= 5; b.l /= 5; b.c /= 5; }
+  const w = eras(wrong); assert.equal(w.older[0].d, day(400)); assert.deepEqual(w.olderNotes, []);
+  const gap = eras(flat().filter((_, k) => k < 200 || k > 450)); assert.equal(gap.older[0].d, day(451));
+  // A plain old split is adjusted, noted apart from recent ones, and moves only the days before it.
+  const old = flat(); for (let k = 0; k < 500; k++) { const b = old[k]; b.o *= 2; b.h *= 2; b.l *= 2; b.c *= 2; }
+  const s = eras(old); assert.equal(s.older[0].c, 100); assert.deepEqual([s.olderNotes.map(x => x.d), s.adjustments], [[day(500)], []]);
 });
 test("every Elliott shape has a name", () => {
   assert.deepEqual([[0, 100, 5, 102], [0, 100, -20, 120], [0, 100, -20, 90], [0, 100, 50, 150]].map(flatKind), ["regular", "expanded", "running", null]);
@@ -546,11 +577,12 @@ test("a single turn nearer than every zone is a level, and the major support is 
   const l = zoneLevels(420, 25, shown.map(z => ({ lo: z.lo, hi: z.hi, turn: z.touches.at(-1)!.p, turns: z.touches.length })), cardLevels([{ d: "2021-01-01", o: 420, h: 421, l: 419, c: 420, v: 1 }], [], 25), []);
   assert.deepEqual([l.support, l.major, l.trigger], [378, 298, 440]);
 });
-test("targets use every past high left before one is projected", () => {
+test("targets are the nearest past highs with room, before one is projected", () => {
   const bar: Bar = { d: "2021-01-01", o: 100, h: 101, l: 99, c: 100, v: 1 }, bands = [{ lo: 90, hi: 92 }, { lo: 108, hi: 110 }, { lo: 120, hi: 125 }], single = cardLevels([bar], [], 4);
   const at = (highs: number[]) => { const l = zoneLevels(100, 4, bands, single, highs); return [...l.targets, ...l.projected]; };
-  assert.deepEqual(at([109, 124.5, 150, 135]), [120, 135, false, false], "a high inside target 1's own zone is not target 2");
-  assert.deepEqual(at([109, 124.5]), [120, 140, false, true]);
+  assert.deepEqual(at([109, 113, 116, 150, 135]), [116, 135, false, false], "a nearer single high goes before the zone, and one within a normal bar's movement is skipped");
+  assert.deepEqual(at([109, 124.5]), [120, 124.5, false, false]);
+  assert.deepEqual(zoneLevels(100, 4, bands.slice(0, 2), single, [109, 124.5]).projected, [false, true]);
 });
 test("price action at a zone: break, retest, failed break, bounce and rejection", () => {
   const names = (tail: number[]) => { const B = barsOf([...range, ...tail]); return zoneEvents(B, DAILY_ZONES, range.length).map(e => e.name); };
@@ -631,4 +663,33 @@ test("A-B-C correction: rules hold on random prices", () => {
     for (const t of c.targets) assert.ok((c.a!.p - t.p) * s > 0);
   }
   assert.ok((seen.A ?? 0) > 0 && Object.keys(seen).length >= 3, JSON.stringify(seen));
+});
+
+test("pullback zone: shares, limits and states for waves 2 and 4", () => {
+  const near = (x: number, y: number) => assert.ok(Math.abs(x - y) < 0.01, `${x} against ${y}`), bar = (l: number, h: number): Bar => ({ d: "2026-01-01", o: l, h, l, c: h, v: 1 });
+  const two = (...B: Bar[]) => pullbackZone([bar(190, 200), ...B], { wave: 2, base: 100, from: { i: 0, p: 200, label: "" }, limit: 100 });
+  const a = two(bar(170, 180))!; assert.equal(a.state, "ahead"); assert.equal(a.dir, "down"); near(a.zone[0], 161.8); near(a.zone[1], 121.4);
+  assert.equal(two(bar(150, 180))!.state, "inside"); assert.equal(two(bar(115, 180))!.state, "past"); assert.equal(two(bar(99, 180)), null);
+  // Wave 4 may not enter wave 1, so the limit cuts the zone short, or leaves none.
+  const four = (limit: number) => pullbackZone([bar(190, 200)], { wave: 4, base: 100, from: { i: 0, p: 200, label: "" }, limit });
+  near(four(110)!.zone[0], 176.4); near(four(110)!.zone[1], 150); near(four(165)!.zone[1], 165); assert.equal(four(180), null); assert.equal(four(176), null);
+  const down = pullbackZone([bar(100, 110)], { wave: 2, base: 200, from: { i: 0, p: 100, label: "" }, limit: 200 })!; assert.equal(down.dir, "up"); near(down.zone[0], 138.2);
+});
+test("wave 5 targets: wave 1 sizes when they pass the end of wave 3, otherwise wave 4 sizes, which always do", () => {
+  const a = wave5Targets(1, 50, 200, 170); assert.equal(a.by, "wave 1"); assert.deepEqual(a.targets.map(Math.round), [201, 220]);
+  const b = wave5Targets(1, 5, 200, 160); assert.equal(b.by, "wave 4"); assert.deepEqual(b.targets.map(Math.round), [209, 225]);
+  const c = wave5Targets(-1, 5, 100, 140); assert.equal(c.by, "wave 4"); assert.ok(c.targets.every(t => t < 100));
+});
+test("pullback zones and wave 5 targets hold on random prices", () => {
+  const seen: Record<string, number> = {};
+  for (const w of walks) for (let cut = 200; cut < 1500; cut += 25) {
+    const B = w.slice(0, cut), b = bigPicture(B, 0.12, 750)!, z = bigPullback(b, B); if (!b) continue;
+    if (b.four) { const s = b.dir === "up" ? 1 : -1; assert.ok(b.targets.length > 0 && b.targets.every(t => (t - b.confirm!) * s > 0)); }
+    if (b.stage === "wave 1") assert.equal(z?.state, "ahead");
+    for (const [x, name] of [[z, b.stage], ...elliott(B, 0.12).map(c => [countPullback(c, B), `swing ${c.stage}`] as const)] as const) {
+      if (!x) continue; const s = x.dir === "down" ? 1 : -1; seen[name] = (seen[name] ?? 0) + 1;
+      assert.ok((x.from.p - x.zone[0]) * s > 0 && (x.zone[0] - x.zone[1]) * s > 0 && (x.zone[1] - x.limit) * s >= -1e-9);
+    }
+  }
+  for (const k of ["wave 1", "wave 2", "wave 3", "wave 4", "swing wave 2 forming", "swing wave 4 forming"]) assert.ok(seen[k] > 0, `${k}: ${JSON.stringify(seen)}`);
 });

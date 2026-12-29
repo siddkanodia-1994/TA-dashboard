@@ -12,8 +12,17 @@ export const LEVEL_FRAMES = {
   monthly: { swing: 0.2, year: 12, least: 24, room: 0.5 },
 } as const;
 /**
+ * Target 1 is the nearest past high above confirmation with room for normal movement (`space`, and at least 3%), target 2 the next one with the same room above target 1.
+ * With no past high left, a target is projected: the gap between support and confirmation, added on.
+ */
+export function pastHighs(trigger: number, support: number, space: number, highs: number[]) {
+  const next = (from: number) => { const past = highs.filter(x => x > Math.max(from * 1.03, from + space)); return past.length ? Math.min(...past) : null; };
+  const one = next(trigger), t1 = one ?? trigger + (trigger - support), two = next(t1);
+  return { targets: [t1, two ?? t1 + (trigger - support)] as [number, number], projected: [one == null, two == null] };
+}
+/**
  * The summary card's levels at bar i, from the swings known by then.
- * Confirmation is the nearest swing high above the price and the targets are the next ones up, each 3% apart.
+ * Confirmation is the nearest swing high above the price and the targets are the next past highs (pastHighs).
  * Support is the latest swing low with room for normal movement. `near` is a closer low that was passed over, and `major` is the nearest swing low below support by the same room and at least 3%.
  */
 export function cardLevels(B: Bar[], swings: Pivot[], atr: number, i = B.length - 1, room = ROOM, year: number = LEVEL_FRAMES.daily.year) {
@@ -24,10 +33,8 @@ export function cardLevels(B: Bar[], swings: Pivot[], atr: number, i = B.length 
   const support = lows.findLast(p => p.p < cap)?.p ?? Math.min(low, price - room * atr);
   const major = lows.map(p => p.p).filter(x => x < Math.min(support * 0.97, support - room * atr)).sort((a, b) => b - a)[0] ?? null;
   const highs = P.filter(p => p.t === "H" && p.p > price * 1.005).map(p => p.p).sort((a, b) => a - b);
-  const trigger = highs[0] ?? high, further = highs.filter(x => x > trigger * 1.03);
-  const t1 = further[0] ?? trigger + (trigger - support);
-  const t2 = further.find(x => x > t1 * 1.03) ?? t1 + (trigger - support);
-  return { support, near: latest != null && latest > support ? latest : null, major, trigger, targets: [t1, t2] as [number, number], stop: support * 0.995 };
+  const trigger = highs[0] ?? high;
+  return { support, near: latest != null && latest > support ? latest : null, major, trigger, ...pastHighs(trigger, support, room * atr, highs), stop: support * 0.995 };
 }
 
 /** turn: the price of the latest turn inside the band. turns: how many there were. */
@@ -35,8 +42,8 @@ type Band = { lo: number; hi: number; turn?: number; turns?: number };
 /**
  * The card's levels taken from the support and resistance bands of the Patterns tab (a single turn is a band of one price), so the page shows one set of levels.
  * Confirmation is the top of the nearest band that reaches above the price, because a break needs a close beyond the whole band.
- * Support is the bottom of the nearest band with room for normal movement. Targets are where the next bands start, each 3% apart.
- * With no band left, `highs` (every swing high known on this timeframe) gives the next past high. Only above all of them is a target projected.
+ * Support is the bottom of the nearest band with room for normal movement.
+ * Targets are the next of `highs` (every swing high in the history) or band starts, whichever is nearer (pastHighs).
  * `major`, the second support, is the latest turn in the next band at least 3% lower. A band with two or more turns goes before a nearer single turn.
  * `single` (the single swing levels above) fills a side that has no band.
  */
@@ -48,13 +55,8 @@ export function zoneLevels(price: number, atr: number, bands: Band[], single: Re
   const near = under[0] && under[0].lo > support ? under[0].lo : null;
   const lower = base ? under.filter(z => z.hi < base.lo).map(z => ({ p: z.turn ?? z.hi, zone: (z.turns ?? 1) > 1 })).filter(x => x.p < support * 0.97) : [];
   const major = base ? (lower.find(x => x.zone) ?? lower[0])?.p ?? null : single.major;
-  const after = (from: number): Band | undefined => {
-    const band = bands.filter(z => z.lo > from).sort((a, b) => a.lo - b.lo)[0]; if (band) return band;
-    const past = highs.filter(x => x > from); return past.length ? { lo: Math.min(...past), hi: Math.min(...past) } : undefined;
-  };
-  const one = after(trigger * 1.03), t1 = one?.lo ?? trigger + (trigger - support), two = after(Math.max(t1 * 1.03, one?.hi ?? 0)), t2 = two?.lo ?? t1 + (trigger - support);
   return {
-    support, near, major, trigger, targets: [t1, t2] as [number, number], stop: support * 0.995,
-    projected: [!one, !two], supportBand: base ?? null, triggerBand: roof ?? null,
+    support, near, major, trigger, ...pastHighs(trigger, support, room * atr, [...highs, ...bands.map(z => z.lo)]), stop: support * 0.995,
+    supportBand: base ?? null, triggerBand: roof ?? null,
   };
 }

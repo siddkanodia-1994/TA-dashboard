@@ -2,6 +2,10 @@
 import fs from "node:fs";
 import { Bar, weekly } from "../lib/engine/indicators";
 import { follow } from "../lib/engine/shapes";
+import { type Big, bigPicture, BIG_LEAST, BIG_WINDOW } from "../lib/engine/bigpicture";
+import { WEEKLY_SWING } from "../lib/engine/elliott";
+import { dailyReading, type Nested } from "../lib/engine/nesting";
+import { eras, tenYears, toBars } from "../lib/data";
 import universe from "../lib/universe.json";
 const RECORD = new URL("../lib/record.json", import.meta.url);
 /** ahead: bars followed after a signal. jump: a one-bar move this large makes the bars around it unusable. first: bars of history before the first signal. */
@@ -14,20 +18,33 @@ export function files(dir: string): string[] {
   const keep = new Set((universe.companies as [string, string, number, string][]).filter(c => c[2] >= MIN_CAP).map(c => `${c[0]}.json`));
   return fs.readdirSync(dir).filter(f => keep.has(f)).sort();
 }
+/** The last ten years of each stock, unadjusted. The price files hold the full history. */
 export function stocks(dir: string): Bar[][] {
   if (!dir) throw new Error("Give the data folder");
   const out: Bar[][] = [];
   for (const file of files(dir)) {
     let r: any; try { r = JSON.parse(fs.readFileSync(`${dir}/${file}`, "utf8")).chart.result[0]; } catch { continue; }
-    const q = r.indicators.quote[0], B: Bar[] = [];
-    r.timestamp.forEach((t: number, k: number) => {
-      const o = q.open[k], h = q.high[k], l = q.low[k], c = q.close[k], v = q.volume[k];
-      if (o == null || h == null || l == null || c == null || !v || c <= 0 || o <= 0) return;
-      B.push({ d: new Date((t + 19800) * 1000).toISOString().slice(0, 10), o, h, l, c, v });
-    });
+    const all = toBars(r), B = all.slice(tenYears(all));
     if (B.length > 300) out.push(B);
   }
   return out;
+}
+/** What the bigger Elliott counts read. `D` and `W` are the last ten years, adjusted, and `full` holds every usable week, of which `W` is the end. */
+export type Story = { D: Bar[]; W: Bar[]; full: Bar[] };
+export function* stories(dir: string, least = 300): Generator<Story> {
+  if (!dir) throw new Error("Give the data folder");
+  for (const file of files(dir)) {
+    let r: any; try { r = JSON.parse(fs.readFileSync(`${dir}/${file}`, "utf8")).chart.result[0]; } catch { continue; }
+    const { older, bars: D } = eras(toBars(r)); if (D.length > least) yield { D, W: weekly(D), full: weekly([...older, ...D]) };
+  }
+}
+/** The bigger count the page would have shown at the close of bar `t` of the last ten years, and the bars it was read from. */
+export function bigAt({ D, W, full }: Story, tf: Tf, t: number): { past: Bar[]; big: Big | null; nested: Nested | null } {
+  if (tf === "weekly") { const past = full.slice(0, full.length - W.length + t + 1); return { past, big: bigPicture(past, WEEKLY_SWING, BIG_WINDOW.weekly, BIG_LEAST.weekly), nested: null }; }
+  // Finished weeks, then the days of the week that bar is in.
+  const past = D.slice(0, t + 1), week = weekly(past.slice(-7)).at(-1)!, first = past.findIndex((b, i) => i > t - 7 && b.d >= week.d);
+  const weeks = [...full.slice(0, full.findIndex(w => w.d === week.d)), ...weekly(past.slice(first))], nested = dailyReading(past, weeks).daily;
+  return { past, big: nested.big, nested };
 }
 export const mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length;
 export const round = (x: number, d = 0) => +x.toFixed(d);
