@@ -8,7 +8,7 @@ import { bigCorrection, CORRECTION_SWINGS } from "./engine/correction";
 import { bigPullback } from "./engine/pullback";
 import { chartPatterns, DAILY, WEEKLY, STRONG } from "./engine/shapes";
 import { explainPattern, explainDemark, planText, noPlanText, explainWaves, explainBig, zoneLines, rupees as f, day, Frame } from "./explain";
-import { levelsNow, levelUnder, type LevelFrame } from "./engine/levels";
+import { levelsNow, levelUnder, LEVEL_FRAMES, type LevelFrame } from "./engine/levels";
 import { rsiStudy } from "./rsi-study";
 import { zoneStudy, inTheWay, band } from "./zone-study";
 import record from "./record.json";
@@ -53,16 +53,17 @@ function cardPlan(B: Bar[], tf: LevelFrame, done: number, close: number, trend: 
   const named = (t: number) => f(t) + (projected[targets.indexOf(t)] ? " (projected)" : ""), closes = tf === "daily" ? "it closes" : `a ${unit} closes`;
   // Measured from the confirmation level, where the plan starts. From today's price the ratio balloons when the stop is just below it.
   const [rr, rr2] = targets.map(t => (t - trigger) / (trigger - stop));
+  const isLow = !supportLevel && B.slice(-LEVEL_FRAMES[tf].year - 1).some(b => b.l === support), passed = targets.filter(t => price > t).length;
   // What kind of level the support is: how often price turned there, or the single swing it comes from.
   const turns = supportLevel?.touches ?? [], one = turns[0], when = (d: string) => (tf === "daily" ? `on ${day(d)}` : tf === "weekly" ? `in the week of ${day(d)}` : `in ${new Date(d).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" })}`);
-  const kind = turns.length > 1 ? ` Price has turned there ${turns.length} times.` : one ? ` ${f(support)} is the ${one.t === "H" ? "high" : "low"} set ${when(B[one.i].d)}.` : "";
+  const kind = turns.length > 1 ? ` Price has turned there ${turns.length} times.` : one ? ` ${tf === "daily" ? "It" : f(support)} ${tf === "daily" ? "comes from" : "is"} the ${one.t === "H" ? "high" : "low"} set ${when(B[one.i].d)}.` : supportLevel ? " It is the edge of a sideways range." : ` No past level is left below the price, so this is ${isLow ? "the lowest price of the past year" : `one normal ${unit}'s movement below the last ${unit === "day" ? "" : `${unit}'s `}close`}, not a tested support.`;
   const below = levelUnder(levels, price)?.lo ?? null;
   const state = price < support ? ` Price is below it now, but the day has not closed.${below != null && below < support ? ` If it closes here, support moves to ${f(below)}.` : ""}` : price - support < atr ? ` It is within a normal ${unit}'s movement (${f(atr)}), so a dip below it is common and only the close counts.` : "";
   const moved = lost != null ? ` Support moved down from ${f(lost)} after a daily close below it.` : "";
   const averages = emas.filter(([, x]) => Math.abs(x - support) < beside).map(([n]) => n);
   const notes = [
     { title: "Trend", text: trend },
-    { title: `If ${closes} above ${f(trigger)}`, text: `Opens ${named(t1)}, then ${named(t2)}.${zone(triggerLevel, "Top")}${price > trigger ? ` Price is above it now, but the ${unit} has not closed.` : ""}` },
+    { title: `If ${closes} above ${f(trigger)}`, text: `Opens ${named(t1)}, then ${named(t2)}.${zone(triggerLevel, "Top")}${price > trigger ? ` Price is above it now${passed ? ` and has already passed target${passed > 1 ? "s 1 and 2" : " 1"}` : ""}, but the ${unit} has not closed.` : ""}` },
     { title: `If ${closes} below ${f(support)}`, text: `The view fails.${zone(supportLevel, "Bottom")}${kind}${moved}${state}${averages.length ? ` The ${averages.join(" and ")}-day EMA ${averages.length > 1 ? "are" : "is"} close to ${f(support)}.` : ""}${major != null ? ` The major support is ${f(major)}${majorTurns > 1 ? `, where price has turned ${majorTurns} times` : ""}.` : ""}` },
   ];
   return { trigger, support, major, targets, rr, rr2, notes };
@@ -108,7 +109,7 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
   const elliott: string[] = [];
   const warnings = [...h.adjustments], idle = Math.floor((now - Date.parse(`${B[B.length - 1].d}T00:00:00+05:30`)) / 864e5);
   if (idle > 10) warnings.unshift(`No trades in the feed for ${idle} days, so this price is old. Trading may be suspended or very rare.`);
-  if (turnover < 2e7) warnings.push("Thinly traded (under ₹2 crore a day): signals are less reliable and exits can be hard.");
+  if (!h.index && turnover < 2e7) warnings.push("Thinly traded (under ₹2 crore a day): signals are less reliable and exits can be hard.");
   if (B.length < 250) warnings.push("Less than one year of history: long averages and track record are incomplete.");
 
   const chart = (bars: Bar[], x: Pick<ReturnType<typeof frame>, "rsiSeries" | "counts"> & { demark: Pick<ReturnType<typeof demark>, "marks"> }, keep: number) => {

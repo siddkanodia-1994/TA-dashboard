@@ -1,5 +1,6 @@
 import { type Bar, atrSeries } from "./indicators";
 import { pivots, type Pivot } from "./elliott";
+import { supports, type SupportZone } from "./support";
 import { DAILY_ZONES, WEEKLY_ZONES, listed, zonesFrom } from "./zones";
 
 /** Smallest swing, as a share of price, that counts as a high or low for the summary card on daily bars. */
@@ -30,6 +31,15 @@ export function lastFall(B: Bar[], i: number, swings: Pivot[], least: number) {
 /** A level: a zone, or a single swing when lo equals hi. touches: its turns, oldest first. */
 export type Level = { lo: number; hi: number; touches: Pivot[] };
 const alone = (p: Pivot): Level => ({ lo: p.p, hi: p.p, touches: [p] });
+/**
+ * Adds the nearest swing low below the price and the nearest swing high above it when `levels` passes over them.
+ * Zones leave out swings close to a fuller zone, to keep the Patterns chart clear. On the card that skipped a nearer low or high on about 3 in 10 stocks.
+ */
+export function withNearest(levels: Level[], swings: Pivot[], price: number): Level[] {
+  const under = levelUnder(levels, price)?.hi ?? 0, over = levels.reduce<Level | null>((a, z) => (z.hi > price && (!a || z.hi < a.hi) ? z : a), null)?.lo ?? Infinity;
+  const low = swings.filter(x => x.t === "L" && x.p < price && x.p > under).sort((a, b) => b.p - a.p)[0], high = swings.filter(x => x.t === "H" && x.p > price * 1.005 && x.p < over).sort((a, b) => a.p - b.p)[0];
+  return [...levels, ...[low, high].filter(Boolean).map(alone)];
+}
 /** The nearest level that `price` is not below. A level goes only when price is below it, however close price is. */
 export const levelUnder = (levels: Level[], price: number) => levels.reduce<Level | null>((a, z) => (z.lo <= price && (!a || z.lo > a.lo) ? z : a), null);
 /**
@@ -59,26 +69,38 @@ export function cardLevels(close: number, room: number, same: number, depth: num
 }
 /**
  * The card's levels after each bar of B, oldest first. B must hold finished bars only, because only a close can break a level.
- * Daily and weekly use the zones of the Patterns tab, with single swings on a side that has none. Monthly has no zones: every swing low or old high counts, and they are grouped only for the major support.
+ * Daily support and major support come from support.ts, by the owner's choice of 29 Dec 2026, and the card shows the bottom of each zone.
+ * Weekly support, and confirmation on daily and weekly, use the zones of the Patterns tab and any nearer single swing (withNearest). A side that has none uses the swings of all ten years, and support then the smaller ones. Monthly has no zones: every swing low or old high counts, and they are grouped only for the major support.
  * `weeks`, the finished weekly bars, add their swing highs to the targets of the monthly view, where a month can hide them.
  * `later(day)` gives the levels after a daily close inside the next, unfinished week or month. A day's close below support is enough to move it down (`lost` is the level given up), or support could sit above the price for weeks.
  * Confirmation waits for the week or month to close above it.
  */
 export function* levelHistory(B: Bar[], tf: LevelFrame, swing: number = LEVEL_FRAMES[tf].swing, weeks: Bar[] = []) {
+  const own = tf === "daily" ? supports(B) : null, asLevel = (x: SupportZone): Level => ({ lo: x.lo, hi: x.hi, touches: x.swings.map(q => ({ t: q.side === "high" ? "H" : "L", i: q.i, p: q.p, seen: q.i })) });
   const { year, least, room: rooms, zones, highs: small, same } = LEVEL_FRAMES[tf], P = pivots(B, swing), Z = pivots(B, small), atr = atrSeries(B), extra = pivots(weeks, WEEKLY_ZONES.swing).filter(x => x.t === "H"); let p = 0, z = 0, e = 0, held: Level | null = null;
   for (let i = 0; i < B.length; i++) {
     while (p < P.length && P[p].seen <= i) p++;
     while (z < Z.length && Z[z].seen <= i) z++;
     while (e < extra.length && (i === B.length - 1 || (weeks[extra[e].seen + 1]?.d ?? "9999") <= B[i + 1].d)) e++;
-    if (i < least - 1) continue;
-    const close = B[i].c, share = atr[i] / close, room = rooms * atr[i], known = Z.slice(0, z), tops = known.filter(x => x.t === "H"), turns = P.slice(Math.max(0, p - 30), p), singles = turns.map(alone), peaks = (zones ? turns.filter(x => x.t === "H") : tops).map(alone), depth = lastFall(B, i, known, small);
-    const at = (c: number) => (zones ? listed(zonesFrom(known.filter(x => x.i > i - zones.window), share, zones), c) : []), under = (bands: Level[], c: number) => (levelUnder(bands, c) ? bands : singles);
+    own?.step(); if (i < least - 1) continue;
+    const close = B[i].c, share = atr[i] / close, room = rooms * atr[i], known = Z.slice(0, z), tops = known.filter(x => x.t === "H"), turns = P.slice(0, p), singles = turns.map(alone), peaks = (zones ? turns.filter(x => x.t === "H") : tops).map(alone), depth = lastFall(B, i, known, small);
+    const recent = zones ? known.filter(x => x.i > i - zones.window) : [];
+    const at = (c: number) => (zones ? withNearest(listed(zonesFrom(recent, share, zones), c), recent, c) : []), smaller = known.map(alone), under = (bands: Level[], c: number) => [bands, singles].find(x => levelUnder(x, c)) ?? smaller;
     let low = Infinity, high = 0; for (let j = Math.max(0, i - year + 1); j <= i; j++) { low = Math.min(low, B[j].l); high = Math.max(high, B[j].h); }
     const card = (support: Level | null, bands: Level[], c: number) => {
-      return { i, atr: atr[i], levels: under(bands, c), ...cardLevels(c, room, same, depth, support, bands.some(b => b.hi > c) ? bands : peaks, bands.length ? bands : zonesFrom(turns, share, WEEKLY_ZONES), [...tops, ...extra.slice(0, e)].map(x => x.p), Math.min(low, c - room), high, zones ? 0 : room) };
+      const make = (below: Level[]) => cardLevels(c, room, same, depth, support, bands.some(b => b.hi > c) ? bands : peaks, below, [...tops, ...extra.slice(0, e)].map(x => x.p), Math.min(low, c - room), high, zones ? 0 : room);
+      if (own) { const { major } = own.now(c); return { i, atr: atr[i], levels: own.zones.filter(x => x.role === "support").map(asLevel), ...make([]), major: major?.lo ?? null, majorTurns: major?.swings.length ?? 0 }; }
+      // An older level fills in when the zones hold none further down, then a smaller turn.
+      let l = make(bands); for (const older of [turns, known]) if (l.major == null) l = make(zonesFrom(older, share, WEEKLY_ZONES));
+      return { i, atr: atr[i], levels: under(bands, c), ...l };
     };
-    const bands = at(close), kept: Level | null = holdSupport(held, under(bands, close), close); held = kept;
+    const bands = at(close), zone = own?.now().primary, mine = zone ? asLevel(zone) : null;
+    // A new turn can widen a daily zone downwards. The support shown stays until a close below it.
+    const keep = (h: Level): Level | null => (close >= h.lo && (!mine || mine.lo < h.lo) ? { ...h, touches: mine && mine.hi >= h.lo ? mine.touches : h.touches } : mine);
+    const kept: Level | null = !own ? holdSupport(held, under(bands, close), close) : held ? keep(held) : mine; held = kept;
     const later = (day: number) => {
+      // The daily view has no unfinished bar to look inside.
+      if (own) return { ...card(kept, bands, close), lost: null };
       const ref = Math.min(day, close), now = at(ref), gone = kept != null && day < kept.lo;
       return { ...card(gone ? levelUnder(under(now, ref), ref) : kept, now, ref), lost: gone ? kept.lo : null };
     };

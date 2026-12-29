@@ -106,9 +106,9 @@ export default function Page() {
   return (
     <main>
       <h1>Technical analysis dashboard</h1>
-      <div className="mute">NSE and BSE stocks. Rule-based readings from delayed data. Not investment advice.</div>
+      <div className="mute">NSE and BSE stocks, ETFs and indices. Rule-based readings from delayed data. Not investment advice.</div>
       <form className="search" onSubmit={e => { e.preventDefault(); if (hits[0]) pick(hits[0].symbol); }}>
-        <input aria-label="Search stock" placeholder="Type a company name or NSE/BSE symbol" value={q} onChange={e => setQ(e.target.value)} />
+        <input aria-label="Search stock, ETF or index" placeholder="Type a company, ETF or index name, or an NSE/BSE symbol" value={q} onChange={e => setQ(e.target.value)} />
         {hits.length > 0 && <ul>{hits.map(h => <li key={h.symbol}><button type="button" onClick={() => pick(h.symbol)}><span>{h.name}</span><span className="mute">{h.symbol}</span></button></li>)}</ul>}
       </form>
       <nav className="pagetabs" aria-label="Sections">
