@@ -31,6 +31,8 @@ export default function Chart({ data, view, plan, pattern, zones, divergence, tr
       if (a?.priceRange) a.priceRange = { minValue: Math.min(a.priceRange.minValue, ...v), maxValue: Math.max(a.priceRange.maxValue, ...v) };
       return a;
     } });
+    // A long history has more days than the chart has pixels, and zooming out should still reach all of it.
+    chart.timeScale().applyOptions({ minBarSpacing: Math.min(0.2, wide / data.bars.length) });
     if (view === "waves" && big) {
       // Long counts cover large price multiples, so equal percentage moves are drawn at equal height.
       candles.priceScale().applyOptions({ mode: 1 });
