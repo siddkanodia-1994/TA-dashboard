@@ -37,7 +37,7 @@ export function zoneStudy(B: Bar[], tf: Frame, done = B.length) {
   const room = r ? r.lo - price : null, risk = d ? price - d.lo : null;
   const at = inside.length ? `Price is inside a zone at ${band(inside[0])}, so it is being tested now. A close above ${f(inside[0].hi)} or below ${f(inside[0].lo)} shows which side won. ` : "";
   sections.push({ title: "Where price is", text: at + (r && d ? `The next resistance starts ${signed((r.lo / price - 1) * 100)} away and the next support ${signed((d.hi / price - 1) * 100)} away. Rising to resistance would gain ${f(room!)}, and falling to the far side of support would lose ${f(risk!)}, a ratio of ${(room! / risk!).toFixed(1)} to 1.`
-    : r ? `There is no support below in the last ${length}. The low of that period is ${f(low)}.` : d ? `There is no resistance above in the last ${length}. The high of that period is ${f(top)}.` : `No other turning point was found in the last ${length}.`) + ` A normal ${s}'s range is ${f(atr)}, so a level closer than that can be touched by chance.` });
+    : r ? `There is no support below in the last ${length}. The low of that period is ${f(low)}.` : d ? `There is no resistance above in the last ${length}. The high of that period is ${f(top)}.` : `No other turning point was found in the last ${length}.`) + (Number.isFinite(atr) ? ` A normal ${s}'s range is ${f(atr)}, so a level closer than that can be touched by chance.` : "") });
 
   const P = pivots(F, scale.swing), st = structure(P, B[done - 1].c), pair = (a: { p: number }[]) => `${f(a[0].p)} then ${f(a[1].p)}`;
   const action: Section[] = [];

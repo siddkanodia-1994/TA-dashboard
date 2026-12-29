@@ -107,7 +107,8 @@
 ## State (27 Dec 2026)
 - Version 1 is deployed on Vercel (project `ta-dashboard`); pushes to `main` deploy to production.
 - Prices come from Yahoo. BSE listings with under 250 days fall back to the NSE listing of the same company. Measured in market hours on 28 Dec: NSE prices were seconds old, BSE ones about 15 minutes. The page asks for a new price every 15 minutes and must not use the browser cache.
-- `npm test` (89 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
+- Pre-mortem, 29 Dec: fixed a slow answer replacing the stock just picked (only the latest request may change the page), a crash on stocks listed under about 14 weeks ago (weekly ATR is NaN there), requests to the feed without a time limit, and silent search failures.
+- `npm test` (90 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
 - The log covers stocks someone opens, not the whole market, so its score is not a fair sample until the screener (step 3) logs every stock. Bars logged before 16:00 IST are marked provisional.
 - The owner wants colleagues-only access. First confirm that `APP_PASSWORD` is set in Vercel and that this repository is private.
 

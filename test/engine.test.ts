@@ -778,3 +778,12 @@ test("pullback zones and wave 5 targets hold on random prices", () => {
   }
   for (const k of ["wave 1", "wave 2", "wave 3", "wave 4", "swing wave 2 forming", "swing wave 4 forming"]) assert.ok(seen[k] > 0, `${k}: ${JSON.stringify(seen)}`);
 });
+
+test("a stock listed under 14 weeks ago can be analysed", () => {
+  // Real case: Sonaselection and SS Retail failed at 62 and 63 days, because a weekly ATR needs 14 finished weeks.
+  for (const n of [60, 63, 66, 70, 75]) {
+    const bars = Array.from({ length: n }, (_, i) => { const c = 100 * (1 + 0.18 * Math.sin(i / 5)), d = new Date(Date.UTC(2026, 8, 1) + Math.floor(i / 5) * 7 * 864e5 + (i % 5) * 864e5 - 864e5); return { d: d.toISOString().slice(0, 10), o: c, h: c * 1.02, l: c * 0.98, c, v: 1e6 }; });
+    const last = bars[n - 1].d, a = analyze({ symbol: "NEW.NS", name: "New", asOf: `${last}T10:00:00.000Z`, bars, adjustments: [] }, null, Date.parse(`${last}T16:30:00+05:30`));
+    assert.ok(a.plans.daily.support < a.price); assert.doesNotMatch(JSON.stringify(a), /NaN|undefined/);
+  }
+});

@@ -5,7 +5,7 @@ export function middleware(req: NextRequest) {
   if (!want) return NextResponse.next();
   const h = req.headers.get("authorization") ?? "";
   if (h.startsWith("Basic ")) {
-    const pass = atob(h.slice(6)).split(":").slice(1).join(":");
+    let pass: string | null = null; try { pass = atob(h.slice(6)).split(":").slice(1).join(":"); } catch { /* not a valid header, so ask again */ }
     if (pass === want) return NextResponse.next();
   }
   return new NextResponse("Password required", { status: 401, headers: { "WWW-Authenticate": 'Basic realm="TA dashboard"' } });
