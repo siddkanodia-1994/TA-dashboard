@@ -7,7 +7,7 @@ import { BIG_WINDOW, Big } from "./engine/bigpicture";
 import { bigCorrection, CORRECTION_SWINGS } from "./engine/correction";
 import { chartPatterns, DAILY, WEEKLY, STRONG } from "./engine/shapes";
 import { explainPattern, explainDemark, planText, noPlanText, explainWaves, explainBig, rupees as f, day, Frame } from "./explain";
-import { cardLevels, zoneLevels, LEVEL_FRAMES, ROOM } from "./engine/levels";
+import { cardLevels, zoneLevels, LEVEL_FRAMES } from "./engine/levels";
 import { rsiStudy } from "./rsi-study";
 import { zoneStudy, inTheWay, band, type ZoneView } from "./zone-study";
 import record from "./record.json";
@@ -42,9 +42,9 @@ function frame(B: Bar[], sizes: number[]) {
 }
 /** The summary card on one timeframe: its levels and short notes. Null when there is too little history. */
 function cardPlan(B: Bar[], tf: keyof typeof LEVEL_FRAMES, trend: string, bands?: ZoneView[]) {
-  const { swing, year, least } = LEVEL_FRAMES[tf]; if (B.length < least) return null;
+  const { swing, year, least, room } = LEVEL_FRAMES[tf]; if (B.length < least) return null;
   const unit = { daily: "day", weekly: "week", monthly: "month" }[tf], atr = atrSeries(B)[B.length - 1], swings = pivots(B, swing);
-  const single = cardLevels(B, swings, atr, B.length - 1, ROOM, year), banded = bands ? zoneLevels(B[B.length - 1].c, atr, bands, single) : null;
+  const single = cardLevels(B, swings, atr, B.length - 1, room, year), banded = bands ? zoneLevels(B[B.length - 1].c, atr, bands, single, room) : null;
   // Daily and weekly use the bands of the Patterns tab. There are no monthly bands, so monthly keeps single swings.
   const { support, near, major, trigger, targets, stop } = banded ?? single, [t1, t2] = targets;
   const zone = (z: { lo: number; hi: number } | null | undefined, edge: "Top" | "Bottom") => (z && f(z.lo) !== f(z.hi) ? ` ${edge} of the ${band(z)} zone.` : "");
@@ -55,7 +55,7 @@ function cardPlan(B: Bar[], tf: keyof typeof LEVEL_FRAMES, trend: string, bands?
   const notes = [
     { title: "Trend", text: trend },
     { title: `If ${closes} above ${f(trigger)}`, text: `Opens ${named(t1)}, then ${named(t2)}.${zone(banded?.triggerBand, "Top")}` },
-    { title: `If ${closes} below ${f(support)}`, text: `The view fails.${zone(banded?.supportBand, "Bottom")}${near ? ` A dip below the nearer ${banded ? "support" : "low"} at ${f(near)} is within a normal ${unit}'s movement (${f(atr)}).` : ""}${major != null ? ` The major support is then ${f(major)}.` : ""}` },
+    { title: `If ${closes} below ${f(support)}`, text: `The view fails.${zone(banded?.supportBand, "Bottom")}${near ? ` A dip below the nearer ${banded ? "support" : "low"} at ${f(near)} is within ${room < 1 ? "half " : ""}a normal ${unit}'s movement (${f(room * atr)}).` : ""}${major != null ? ` The major support is then ${f(major)}.` : ""}` },
   ];
   return { trigger, support, major, targets, rr, rr2, notes };
 }

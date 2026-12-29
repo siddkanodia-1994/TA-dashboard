@@ -1406,10 +1406,10 @@
   "monthly": {
    "stocks": 1302,
    "n": 4374,
-   "hit1": 78,
-   "randomHit1": 78,
-   "in5": 10,
-   "gap": 34
+   "hit1": 77,
+   "randomHit1": 77,
+   "in5": 16,
+   "gap": 26.9
   }
  },
  "zones": {

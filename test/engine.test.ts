@@ -334,6 +334,9 @@ test("support has room for a normal day's movement, and a nearer low is still na
   assert.deepEqual([tight.support, tight.near, tight.trigger, tight.targets[0]], [90, 97, 104, 110]);
   // No swing low is far enough away: the lower of the year's low and one ATR below the price.
   assert.equal(cardLevels(B, [swing("L", 97)], 4).support, 96);
+  // Half the room, as on monthly: the nearer low is support, and a low less than that below it is not a second support.
+  const half = cardLevels(B, [swing("L", 78), swing("L", 84), swing("L", 90)], 16, 0, 0.5);
+  assert.deepEqual([half.support, half.major], [90, 78]);
 });
 test("the card has a plan for each timeframe with enough history, and its levels are in order", () => {
   const at = (n: number) => analyze({ symbol: "X.NS", name: "X", bars: series.slice(0, n).map(b => ({ ...b })), asOf: "2024-06-01T10:00:00Z", adjustments: [] }).plans;
