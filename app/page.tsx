@@ -18,28 +18,30 @@ const Sections = ({ items }: { items: Section[] }) => <dl className="explain">{i
 
 export default function Page() {
   const [q, setQ] = useState(""); const [hits, setHits] = useState<{ symbol: string; name: string; exchange: string }[]>([]);
-  const [symbol, setSymbol] = useState(""); const [data, setData] = useState<Analysis | null>(null);
+  const [note, setNote] = useState(""); const [symbol, setSymbol] = useState(""); const [data, setData] = useState<Analysis | null>(null);
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const [tf, setTf] = useState<"daily" | "weekly">("daily"); const [view, setView] = useState<View>("waves"); const [degree, setDegree] = useState<"big" | "recent">("big");
   const [tab, setTab] = useState<Tab>("chart");
   const [chosen, setChosen] = useState(""); const [chosenRsi, setChosenRsi] = useState(""); const [bands, setBands] = useState(true);
 
   useEffect(() => {
-    if (q.trim().length < 2) { setHits([]); return; }
+    setNote(""); if (q.trim().length < 2) { setHits([]); return; }
     const c = new AbortController();
-    const t = setTimeout(() => fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: c.signal }).then(r => r.json()).then(j => setHits(Array.isArray(j) ? j : [])).catch(() => {}), 250);
+    const t = setTimeout(() => fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: c.signal }).then(r => r.json()).then(j => { const found = Array.isArray(j) ? j : []; setHits(found); setNote(found.length ? "" : j.error ? "Search is not working right now. Please try again." : "No NSE or BSE match."); }).catch(() => { if (!c.signal.aborted) setNote("Search is not working right now. Please try again."); }), 250);
     return () => { clearTimeout(t); c.abort(); };
   }, [q]);
 
+  const asked = useRef(0);
   const load = useCallback(async (s: string, quiet = false) => {
-    if (!quiet) { setBusy(true); setData(null); }
-    setErr("");
+    const turn = ++asked.current; // Only the latest request may change the page, or a slow answer would show the wrong stock.
+    if (!quiet) { setBusy(true); setData(null); setErr(""); }
     try {
       // The browser's own copy can be as old as the refresh interval, so every load asks for the current price.
-      const j = await (await fetch(`/api/analyze?symbol=${encodeURIComponent(s)}`, { cache: "no-store" })).json();
+      const j = await fetch(`/api/analyze?symbol=${encodeURIComponent(s)}`, { cache: "no-store" }).then(r => r.json()).catch(() => ({ error: "The dashboard could not be reached. Please try again." }));
+      if (turn !== asked.current) return;
       if (j.error) throw new Error(j.error);
-      setData(j);
-    } catch (e) { setErr(e instanceof Error ? e.message : "Could not load"); }
+      setData(j); setErr("");
+    } catch (e) { const why = e instanceof Error ? e.message : "Could not load"; setErr(quiet ? `The latest refresh failed, so older prices are shown. ${why}` : why); }
     setBusy(false);
   }, []);
   const pick = (s: string) => { setSymbol(s); setChosen(""); setChosenRsi(""); setQ(""); setHits([]); if (tab === "wave3") setTab("chart"); load(s); };
@@ -110,6 +112,7 @@ export default function Page() {
       <form className="search" onSubmit={e => { e.preventDefault(); if (hits[0]) pick(hits[0].symbol); }}>
         <input aria-label="Search stock, ETF or index" placeholder="Type a company, ETF or index name, or an NSE/BSE symbol" value={q} onChange={e => setQ(e.target.value)} />
         {hits.length > 0 && <ul>{hits.map(h => <li key={h.symbol}><button type="button" onClick={() => pick(h.symbol)}><span>{h.name}</span><span className="mute">{h.symbol}</span></button></li>)}</ul>}
+        {note && <div className="mute small" role="status">{note}</div>}
       </form>
       <nav className="pagetabs" aria-label="Sections">
         {TABS.map(([id, label]) => <button key={id} type="button" aria-current={tab === id ? "page" : undefined} onClick={() => open(id)}>{label}</button>)}

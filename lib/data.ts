@@ -1,6 +1,9 @@
 import { Bar } from "./engine/indicators";
 // The only file that knows where prices come from. A licensed or broker feed replaces it.
 const UA = { "User-Agent": "Mozilla/5.0" };
+/** A feed that never answers must not hold the page. */
+const WAIT = 15_000;
+const ask = (url: string, more: RequestInit = {}) => fetch(url, { headers: UA, signal: AbortSignal.timeout(WAIT), ...more }).catch(e => { throw new Error(e?.name === "TimeoutError" ? "The price feed did not answer in time. Please try again." : "The price feed could not be reached. Please try again."); });
 export type Close = { d: string; c: number };
 /** `bars` are the last ten years. `older` are the days before them, read only by the weekly Elliott count, and `olderNotes` what was adjusted there. */
 export type History = { symbol: string; name: string; bars: Bar[]; asOf: string; adjustments: string[]; older?: Bar[]; olderNotes?: Restated[]; /** An index has no traded volume of its own, so its bars carry zero volume and nothing may count as volume-confirmed. */ index?: boolean };
@@ -8,7 +11,7 @@ export type History = { symbol: string; name: string; bars: Bar[]; asOf: string;
 export type Restated = { d: string; note: string };
 export async function search(q: string): Promise<{ symbol: string; name: string; exchange: string }[]> {
   const u = `https://query2.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=20&newsCount=0`;
-  const r = await fetch(u, { headers: UA, next: { revalidate: 3600 } });
+  const r = await ask(u, { next: { revalidate: 3600 } } as RequestInit);
   if (!r.ok) throw new Error(`Search failed (${r.status})`);
   const j = await r.json();
   return (j.quotes ?? [])
@@ -26,7 +29,7 @@ export async function history(symbol: string): Promise<History> {
 async function fetchHistory(symbol: string): Promise<History> {
   if (!/^([A-Z0-9&\-_]{1,25}\.(NS|BO)|\^[A-Z0-9.]{2,20})$/.test(symbol)) throw new Error("Unknown symbol format");
   const u = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?period1=0&period2=9999999999&interval=1d`;
-  const r = await fetch(u, { headers: UA, cache: "no-store" });
+  const r = await ask(u, { cache: "no-store" });
   if (!r.ok) throw new Error(r.status === 404 ? "No price data for this symbol" : `Price feed failed (${r.status})`);
   const res = (await r.json()).chart.result?.[0];
   if (!res?.timestamp) throw new Error("No price data for this symbol");

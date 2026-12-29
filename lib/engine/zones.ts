@@ -12,9 +12,10 @@ export type Zone = { lo: number; hi: number; touches: Pivot[] };
 export const flipped = (z: Zone) => z.touches.some(t => t.t === "H") && z.touches.some(t => t.t === "L");
 /** Zones sit at least this many zone widths apart, or a chart would be striped with them. */
 const APART = 1.5;
-/** Groups swings into bands no wider than one normal bar's range (ATR), fullest band first. Swings just outside a band are left out. Single swings are kept as bands with one touch, and never push each other out. */
+/** `atrShare` is NaN until there are enough bars for an ATR (under 14 finished weeks after a listing); the narrowest band is used then.
+ * Groups swings into bands no wider than one normal bar's range (ATR), fullest band first. Swings just outside a band are left out. Single swings are kept as bands with one touch, and never push each other out. */
 export function zonesFrom(swings: Pivot[], atrShare: number, scale: ZoneScale): Zone[] {
-  const share = Math.min(scale.width[1], Math.max(scale.width[0], atrShare)), w = 1 + share, clear = 1 + APART * share, out: Zone[] = [];
+  const share = Math.min(scale.width[1], Math.max(scale.width[0], atrShare || 0)), w = 1 + share, clear = 1 + APART * share, out: Zone[] = [];
   let left = [...swings].sort((a, b) => a.p - b.p);
   while (left.length) {
     let at = 0, size = 0, last = -1;
