@@ -7,7 +7,7 @@ import { Pivot, pivots, elliott, wave12, splitsInto } from "../lib/engine/elliot
 import { cardLevels, LEVEL_SWING } from "../lib/engine/levels";
 import { flatKind, triangleKind, diagonalKind, truncated, tripleThree, extended } from "../lib/engine/forms";
 import { dailyReading, nestDaily } from "../lib/engine/nesting";
-import { bigPicture, wave5Targets } from "../lib/engine/bigpicture";
+import { bigPicture, majorTurn, wave5Targets } from "../lib/engine/bigpicture";
 import { bigPullback, countPullback, pullbackZone } from "../lib/engine/pullback";
 import { bigCorrection, correction, CORRECTION_SWINGS } from "../lib/engine/correction";
 import { setups, pickRows, read, collect, targetMove, sortLines, FRESH } from "../lib/wave3";
@@ -324,6 +324,21 @@ test("the daily count is fitted inside the weekly count, and never forced", () =
   const infy = nest(...rise, 640, 820, 500, 560, 440, 560, 520);
   if (infy.n.five) { assert.equal(infy.n.fit, "conflict"); assert.deepEqual(infy.n.big, infy.own); }
   assert.ok(infy.n.five, `got ${infy.n.fit}`);
+});
+test("a daily count starts at a 52-week low or high, not where the window begins", () => {
+  // The shape of BSE Ltd: a low at 135, then a rise far longer than the 750-day window.
+  const climb = (a: number, b: number, n: number) => Array.from({ length: n }, (_, k) => a + ((b - a) * (k + 1)) / n);
+  const path = [349, ...climb(349, 135, 40), ...climb(135, 1088, 260), ...climb(1088, 705, 60), ...climb(705, 2044, 130), ...climb(2044, 1227, 40), ...climb(1227, 4447, 300), ...climb(4447, 3000, 85), ...climb(3000, 4200, 60)];
+  const bar = (p: number, i: number, a = i ? path[i - 1] : p): Bar => ({ d: new Date(Date.UTC(2022, 0, 3) + i * 864e5).toISOString().slice(0, 10), o: a, c: p, h: Math.max(a, p), l: Math.min(a, p), v: 1e5 });
+  const up = path.map(p => bar(p, 0)).map((_, i) => bar(path[i], i)), down = up.map(b => ({ ...b, o: 1e4 / b.o, c: 1e4 / b.c, h: 1e4 / b.l, l: 1e4 / b.h }));
+  for (let n = path.length - 60; n <= path.length; n += 5) {
+    assert.equal(Math.round(bigPicture(up.slice(0, n), 0.12, 750)!.start.p), 135, `rise, ${n} days`);
+    assert.equal(Math.round(bigPicture(down.slice(0, n), 0.12, 750)!.start.p), Math.round(1e4 / 135), `fall, ${n} days`);
+  }
+  // The window opens in the middle of the rise, and a price above the end of the move stops the search.
+  assert.ok(up[path.length - 750].l > 200);
+  const spike = up.map((b, i) => (i === 200 ? { ...b, h: 9000 } : b)), at = majorTurn(spike, { i: 300, p: spike[300].l, label: "" }, { i: 830, p: 4447, label: "" });
+  assert.equal(at.i, 201);
 });
 test("every finished wave 1 and 2 appears on the stock page", () => {
   let seen = 0;

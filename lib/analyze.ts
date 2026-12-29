@@ -185,7 +185,7 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
     symbol: h.symbol, name: h.name, asOf: h.asOf, lastBar: B[B.length - 1].d, price, change: (price / prev - 1) * 100,
     state, plans, prices: B.map(b => [b.d, ...[b.o, b.h, b.l, b.c].map(x => +x.toFixed(2))] as [string, number, number, number, number]), elliott, warnings, mainCount: main, altCount: alt, waveConflict,
     daily: strip(d), weekly: strip(w), panel: indicatorPanel(B, W, h.asOf, index, now), forming: views.daily.patterns.filter(p => p.stage === "forming").map(p => ({ name: p.name, level: p.level, note: `Confirmed only by a close ${p.side === "up" ? "above" : "below"} this level.` })), recent, history,
-    charts: { daily: chart(B, d, BIG_WINDOW.daily), weekly: chart(W, w, W.length), /** The full history, for the weekly Elliott count only. Null when there is nothing older than ten years. */ long: long && chart(long, { rsiSeries: rsi(long.map(b => b.c)), counts: [], demark: { marks: [] } }, long.length) },
+    charts: { /** Longer when the Elliott count starts earlier, so that all of it is drawn. */ daily: chart(B, d, Math.max(BIG_WINDOW.daily, nested.big ? B.length - nested.big.start.i + 20 : 0)), weekly: chart(W, w, W.length), /** The full history, for the weekly Elliott count only. Null when there is nothing older than ten years. */ long: long && chart(long, { rsiSeries: rsi(long.map(b => b.c)), counts: [], demark: { marks: [] } }, long.length) },
     views,
   };
 }
