@@ -62,7 +62,7 @@
 - lib/wave3.ts: rules and filtering. The list opens on `dailyReading()` from lib/engine/nesting.ts, the same daily "Bigger picture" reading a stock's page shows first, with the weekly reading and whether the daily count fits inside it. `wave12()` at 12% and 8% are the other two views. app/Wave3.tsx draws the tab. If a wave rule changes, rerun research/wave3.ts.
 - Finding: falling counts reached their level less often than chance (69% against 73%), so the tab says so. Keep that line while it is true.
 - lib/universe.json is written by research/universe.py: each company's market cap on a reference day, which `read()` moves by the price since. NSE and NSE SME stocks use NSE's daily market cap file, BSE-only stocks AMFI's half-year average. Rerun it every quarter, or new listings and share issues are missed, and update the AMFI file name every half year. About 50 BSE-only companies are skipped because Yahoo has too little history to size them.
-- lib/scan.ts is the daily scan, called at app/api/scan by the schedule in vercel.json (17:00 IST, weekdays, production only). It saves one row per day in `wave3_scans` and never changes it. It does nothing if the day is saved or the market is open, and saves nothing if over 10% of price requests fail. A preview runs the scan without saving. The middleware leaves this address open; set `CRON_SECRET` in Vercel to refuse other callers.
+- lib/scan.ts is the daily scan, called at app/api/scan by the schedule in vercel.json (17:00 IST, and again at 19:00 in case the first failed; weekdays, production only). From 20:30 the tab warns if the last trading day (from the Nifty feed) has no list (`missing()`). It saves one row per day in `wave3_scans` and never changes it. It does nothing if the day is saved or the market is open, and saves nothing if over 10% of price requests fail. A preview runs the scan without saving. The middleware leaves this address open; set `CRON_SECRET` in Vercel to refuse other callers.
 - The tab shows the latest saved list, or lib/wave3.json (from research/wave3.ts) if there is none or it is newer.
 
 ## Chart patterns
@@ -112,7 +112,8 @@
 - Version 1 is deployed on Vercel (project `ta-dashboard`); pushes to `main` deploy to production.
 - Prices come from Yahoo. BSE listings with under 250 days fall back to the NSE listing of the same company. Measured in market hours on 28 Dec: NSE prices were seconds old, BSE ones about 15 minutes. The page asks for a new price every 15 minutes and must not use the browser cache.
 - Pre-mortem, 29 Dec: fixed a slow answer replacing the stock just picked (only the latest request may change the page), a crash on stocks listed under about 14 weeks ago (weekly ATR is NaN there), requests to the feed without a time limit, and silent search failures.
-- `npm test` (90 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
+- Tests run on every pull request (.github/workflows/test.yml), and again in the Vercel build (`buildCommand` in vercel.json), so a failing test stops a change from going live (owner, 29 Dec).
+- `npm test` (91 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
 - The log covers stocks someone opens, not the whole market, so its score is not a fair sample until the screener (step 3) logs every stock. Bars logged before 16:00 IST are marked provisional.
 - The owner wants colleagues-only access. First confirm that `APP_PASSWORD` is set in Vercel and that this repository is private.
 

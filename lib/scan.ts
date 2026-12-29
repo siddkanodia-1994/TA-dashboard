@@ -46,6 +46,12 @@ export async function savedList(): Promise<Wave3List | null> {
   finally { await db?.end().catch(() => {}); }
 }
 
+/** The last trading day whose list is missing, or null when the saved list is up to date. A day counts from 20:30 IST, after both scans. */
+export function missing(asOf: string, closes: { d: string }[], now: number): string | null {
+  const due = closes.filter(x => now >= Date.parse(`${x.d}T20:30:00+05:30`)).at(-1)?.d;
+  return due && due > asOf ? due : null;
+}
+
 export type Outcome = { status: "saved" | "not saved" | "already saved" | "market open" | "too many failures" | "running"; asOf?: string; scanned?: number; listed?: number; failed?: number };
 /** Safe to call again: a day is scanned only once, and two scans never run together. */
 export async function daily(db: Db | null, now = new Date(), load = history, companies = COMPANIES): Promise<Outcome> {

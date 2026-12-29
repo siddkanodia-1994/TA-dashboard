@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { daily, latest } from "../lib/scan";
+import { daily, latest, missing } from "../lib/scan";
 
 const DAY = "2026-12-24", at = (ist: string) => new Date(`${DAY}T${ist}:00+05:30`);
 const companies = Array.from({ length: 20 }, (_, k) => ({ symbol: `S${k}.NS`, name: `S${k}`, cap: 1000, on: DAY }));
@@ -40,4 +40,11 @@ test("two scans never run together, and without a database nothing is saved", as
   const db = store(); db.lock();
   assert.equal((await daily(db, at("17:00"), feed(), companies)).status, "running");
   assert.equal((await daily(null, at("17:00"), feed(), companies)).status, "not saved");
+});
+test("a missing day is reported only after the second scan, and holidays are not missing", () => {
+  const closes = [{ d: "2026-12-23" }, { d: DAY }], t = (ist: string) => at(ist).getTime();
+  assert.equal(missing("2026-12-23", closes, t("20:00")), null, "the second scan may still be running");
+  assert.equal(missing("2026-12-23", closes, t("20:30")), DAY);
+  assert.equal(missing(DAY, closes, t("23:00") + 864e5), null, "the next day was a holiday");
+  assert.equal(missing(DAY, [], t("23:00")), null, "no warning when the index cannot be read");
 });
