@@ -42,6 +42,8 @@
 
 - lib/engine/correction.ts reads the A-B-C correction after a finished five (owner asked 28 Dec), in "Bigger picture" (`bigCorrection()`: the move before the count, or wave (1) itself) and in "Latest swings" ("five waves done"). It is not tied to calling the fall wave (2). A wave gets a price only once the wave before it has ended: first a zone (38.2% to 61.8% given back, and the end of wave 4), then B at 38% to 79% of A, then C at 0.618, 1 and 1.618 times A, past the end of A. Never give wave A a target, because the published guidelines have none. A C longer than 2.618 times A means that the first swing was too small, so all of it is A. If the start of the five is where the feed begins, the zone is left out. Not covered: the pullback after five waves inside wave (3), which is wave (4).
 - lib/record.json "corrections" is written by research/corrections.ts. Rerun it when a rule in correction.ts changes. Finding: the levels were reached about as often as from random days, so always show the record beside them.
+- lib/engine/pullback.ts gives the usual end of wave 2 (38.2% to 78.6% of wave 1) and wave 4 (23.6% to 50% of wave 3, cut at the wave 1 end) as prices, from the moment the wave before may have ended (owner asked 28 Dec). `bigPullback()` is for "Bigger picture", `countPullback()` for "Latest swings". Each fall has one set of levels: where the A-B-C reading already covers it, the zone is left out. The zone is also left out for wave 2 when the start of the count is not certain. `wave5Targets()` in bigpicture.ts measures wave 5 by wave 1, and by 1.236 and 1.618 times wave 4 when no wave 1 size passes the wave 3 end.
+- lib/record.json "pullbacks" is written by research/pullbacks.ts. Rerun it when a rule in pullback.ts, `wave5Targets()` or the bigger count changes. Finding: price reached the zones, and turned from them, about as often as from random days, so always show the record beside them. Falling wave 5 targets were reached more often than on random days (daily 45% against 35%), but from only 512 cases.
 
 ## Wave 3 stocks tab
 - The owner's choices (27 Dec): all NSE and BSE stocks above ₹500 crore, one refresh a day after the close, 20 trading days on the list after wave 3 starts, rising and falling stocks in separate lists, and a default limit of ₹1,000 crore that the browser remembers. They approved the scheduled job and its table.
@@ -89,7 +91,7 @@
 ## State (27 Dec 2026)
 - Version 1 is deployed on Vercel (project `ta-dashboard`); pushes to `main` deploy to production.
 - Prices come from Yahoo. BSE listings with under 250 days fall back to the NSE listing of the same company. Measured in market hours on 28 Dec: NSE prices were seconds old, BSE ones about 15 minutes. The page asks for a new price every 15 minutes and must not use the browser cache.
-- `npm test` (71 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
+- `npm test` (74 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
 - The log covers stocks someone opens, not the whole market, so its score is not a fair sample until the screener (step 3) logs every stock. Bars logged before 16:00 IST are marked provisional.
 - The owner wants colleagues-only access. First confirm that `APP_PASSWORD` is set in Vercel and that this repository is private.
 

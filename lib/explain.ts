@@ -6,6 +6,7 @@ import type { Big, Legs } from "./engine/bigpicture";
 import { extended } from "./engine/forms";
 import type { Nested } from "./engine/nesting";
 import type { Correction, bigCorrection } from "./engine/correction";
+import { type Pullback, countPullback } from "./engine/pullback";
 import { type Found, BREAKDOWN, STRONG } from "./engine/shapes";
 import record from "./record.json";
 // Plain-language explanations. Every number is computed; nothing here is written by a model.
@@ -141,7 +142,7 @@ export function explainDemark(d: DeMark, B: Bar[], tf: Frame, done = B.length): 
   out.push({ title: "Past record", text: `Move over the next ${FOLLOWED[tf]} on ${tf} charts, compared with the average stock.${["DeMark buy 9", "DeMark buy 13", "DeMark sell 9", "DeMark sell 13"].map(line).join("")}${tf === "daily" ? ` Traded with a stop and a target, ${buyText("DeMark buy 9", "buy 9")} ${buyText("DeMark buy 13", "Buy 13")}` : ""} Use the counts as context, not as a reason to trade alone.` });
   return out.map(x => ({ ...x, text: x.text.replaceAll(" on the week of", " in the week of") }));
 }
-export type CountView = { heading: string; bias: "up" | "down"; trigger: number; invalidation: number; targets: number[]; /** Bars from the start of the count to today. */ bars: number; sections: Section[] };
+export type CountView = { heading: string; bias: "up" | "down"; trigger: number; invalidation: number; targets: number[]; /** Bars from the start of the count to today. */ bars: number; /** Edges of the usual pullback zone, to draw. */ zone: { price: number; label: string }[]; sections: Section[] };
 type WaveRecord = { n: number; decided: number; reached: number; chance: number };
 /** How often this kind of count was confirmed before it was cancelled, against the odds from the same distances. */
 function waveRecord(c: Count, tf: Frame, done: boolean): string {
@@ -164,16 +165,18 @@ export function explainWaves(counts: Count[], B: Bar[], tf: Frame): CountView[] 
     const met = c.checks.filter(x => x.ok), weak = c.checks.length > 0 && met.length * 2 < c.checks.length;
     // After a very large fall, measured targets can land near or below zero. Those say nothing useful.
     const usable = c.targets.filter(x => x >= price * 0.4);
+    const zone = countPullback(c, B);
     const name = (label: string) => label === "0" ? "Start" : label.endsWith("?") ? `Wave ${label.slice(0, -1)} so far` : `Wave ${label}`;
     return {
       heading: `${counts.length === 1 ? "Only count that fits" : k === 0 ? "Preferred" : "Alternative"}${weak ? " (weak fit)" : ""}: ${c.title}`,
-      bias: c.bias, trigger: c.trigger, invalidation: c.invalidation, targets: usable, bars: B.length - c.points[0].i,
+      bias: c.bias, trigger: c.trigger, invalidation: c.invalidation, targets: usable, zone: zone && zone.state !== "past" ? zoneLines(zone, price, `wave ${zone.wave}`) : [], bars: B.length - c.points[0].i,
       sections: [
         { title: "How it is counted", text: c.points.map(p => `${name(p.label)} ${f(p.p)} (${day(B[p.i].d)})`).join(", ") + `. Swings of at least ${(c.swing * 100).toFixed(0)}% are counted${k === 0 && c.swing === (tf === "daily" ? DAILY_FINE : WEEKLY_FINE) ? ", because larger ones gave no count" : ""}.` },
         { title: "What it means", text: `This count points ${up ? "up" : "down"} from here. ${c.note}` },
         { title: "What confirms it", text: done ? `Price is already ${to} the confirmation level of ${f(c.trigger)}.` : `A close ${to} ${f(c.trigger)} (${signed((c.trigger / price - 1) * 100)}).` },
         { title: "Targets", text: usable.length ? `${usable.map(target).join(", then ")}.` : "None shown. The earlier wave is so large that a measured target would be more than 60% below the price." },
         { title: "What cancels it", text: `A move ${up ? "below" : "above"} ${f(c.invalidation)} (${signed((c.invalidation / price - 1) * 100)}).` },
+        ...(zone ? explainPullback(zone, price, tf, c.stage === "wave 3 started", false) : []),
         ...(c.correction ? explainCorrection(c.correction, B, tf) : []),
         ...(c.checks.length ? [{ title: `Guidelines: ${met.length} of ${c.checks.length} met`, text: [...met, ...c.checks.filter(x => !x.ok)].map(x => x.text).join(" ") }] : []),
         { title: "Past record", text: `${waveRecord(c, tf, done)}${wave3 ? ` ${tf === "weekly" ? "Daily charts only: " : ""}${buyText("Elliott wave 3 entry", tf === "weekly" ? "buying the break above wave 1" : "Buying the break above wave 1")}` : ""}` },
@@ -214,6 +217,27 @@ export function explainCorrection(c: Correction, B: Bar[], tf: Frame, vague = fa
     ...(lines.length ? [{ title: "Record of the correction levels", text: `On ${tf} charts ${side}, before price passed the end of wave 5 and within about a year, it reached ${lines.join(", ")}. Use the levels as a map, not as a forecast.` }] : []),
   ];
 }
+type PullbackRecord = { decided: number; reached: number; random: number };
+const pullbackRecord = (record as unknown as { pullbacks: Record<Frame, Record<string, PullbackRecord | undefined>> }).pullbacks;
+/** Edges of a pullback zone to draw. An edge at the limit is left out, because that price has its own line. */
+export const zoneLines = (z: Pullback, price: number, name: string) => z.zone.map((p, k) => ({ price: p, label: `${name}: ${(z.shares[k] * 100).toFixed(0)}% back` })).filter(l => l.price >= price * 0.4 && Math.abs(l.price / z.limit - 1) > 1e-6);
+/** Where wave 2 or wave 4 usually ends. `open`: the wave before it may still be running. `big`: wave names carry brackets. */
+export function explainPullback(z: Pullback, price: number, tf: Frame, open: boolean, big: boolean): Section[] {
+  const n = (k: number) => `wave ${big ? `(${k})` : k}`, N = (k: number) => n(k).replace("w", "W"), down = z.dir === "down", past = down ? "above" : "below", under = down ? "below" : "above", before = n(z.wave - 1);
+  const away = (x: number) => `${f(x)} (${signed((x / price - 1) * 100)})`, share = z.shares.map(x => `${(x * 100).toFixed(0)}%`), near = (x: number) => x >= price * 0.4;
+  const range = near(z.zone[0]) ? `${away(z.zone[0])} and ${near(z.zone[1]) ? away(z.zone[1]) : "a level more than 60% below the price"}` : null, size = `${share[0]} to ${share[1]} of ${before}`;
+  const where = !range ? "None shown. The usual levels are more than 60% below the price."
+    : z.state === "ahead" ? `${open ? `If ${before} has ended at ${f(z.from.p)}, ${n(z.wave)}` : N(z.wave)} would usually ${down ? "fall" : "rise"} to between ${range}, which is ${size}.`
+    : z.state === "inside" ? `Price has reached the usual zone for ${n(z.wave)}, between ${range}, which is ${size}.` : `${N(z.wave)} has gone past its usual zone, between ${range}, which is ${size}.`;
+  const next = z.next && z.next.every(near) ? [...z.next].sort((x, y) => x - y) : null;
+  const text = [where, range && `It may not go ${under} the ${z.wave === 2 ? "start" : "end"} of ${n(1)} at ${away(z.limit)}.`,
+    range && next && `If it ends in that zone, the first usual target for ${n(z.wave + 1)} would be ${f(next[0])} to ${f(next[1])}.`,
+    range && open && `A move ${past} ${f(z.from.p)} first would mean that ${before} is still running, and the zone would move with it.`].filter(Boolean).join(" ");
+  const r = pullbackRecord[tf], a = r[`wave ${z.wave}|${z.dir}`], t = r[`wave ${z.wave} turn|${z.dir}`], ok = (x?: PullbackRecord): x is PullbackRecord => !!x && x.decided >= 100;
+  const lines = [z.state === "ahead" && ok(a) && `price reached the near edge of this zone before passing the end of ${before} ${a.reached}% of the time (random days with the same distances: ${a.random}%; ${a.decided.toLocaleString("en-IN")} cases)`,
+    ok(t) && `${z.state === "ahead" ? "once there, it" : "once price had reached this zone, it"} passed the end of ${before} before the limit ${t.reached}% of the time (random: ${t.random}%)`].filter(x => !!x);
+  return [{ title: `Where ${n(z.wave)} usually ends`, text }, ...(range && lines.length && z.state !== "past" ? [{ title: `Record of the ${n(z.wave)} zone`, text: `In past bigger counts on ${tf} charts, ${lines.join(", and ")}. Use the zone as a map, not as a forecast.` }] : [])];
+}
 /** What kind of correction or five a split is. `from` is the price it starts at. */
 function shapeText(l: Legs, from?: number): string {
   switch (l.form) {
@@ -240,8 +264,9 @@ function insideThree(b: Big): string {
   return `Wave (3) has to be a clean five-wave move (an impulse), and its swings do not form one${open ? " so far" : ""}. ${other}`;
 }
 /** The largest count on the chart, in words. */
-export function explainBig(b: Big, B: Bar[], tf: Frame, nested?: Nested, fix: ReturnType<typeof bigCorrection> = null, vague = false): BigView {
+export function explainBig(b: Big, B: Bar[], tf: Frame, nested?: Nested, fix: ReturnType<typeof bigCorrection> = null, vague = false, zone: Pullback | null = null): BigView {
   const view = describeBig(b, B, tf);
+  if (zone) view.sections.splice(view.sections.findIndex(s => s.title === "Where it is now") + 1, 0, ...explainPullback(zone, B[B.length - 1].c, tf, b.stage === "wave 1" || b.stage === "wave 3", true));
   if (fix) {
     const { c, before } = fix, five = c.dir === "down" ? "up" : "down";
     if (before && b.stage === "turning") view.heading = `Five waves ${five} may be complete; an A-B-C correction would come next`;
@@ -271,7 +296,10 @@ function describeBig(b: Big, B: Bar[], tf: Frame): BigView {
     out.push({ title: "Where it is now", text: `Wave (4) ${b.stage === "wave 4" ? "has so far reached" : "may have ended at"} ${pt(b.four)}, giving back ${(b.back * 100).toFixed(0)}% of wave (3)${usual}.` });
     out.push({ title: "Inside the waves", text: `${insideThree(b)}${b.insideFour.kind === "three" ? ` Wave (4) reads as ${list(b.insideFour)}: ${shape(b.insideFour)}.` : ""}` });
     out.push({ title: "Levels to watch", text: [b.first != null && `First confirmation: a close ${past} ${f(b.first)} (${away(b.first)}).`, `Full confirmation: a close ${past} the wave (3) end at ${f(b.confirm!)} (${away(b.confirm!)}).`, `Warning: a move ${under} ${f(b.warning!)} (${away(b.warning!)}), which would mean wave (4) is not finished.`, `Count fails: a move ${under} the wave (1) end at ${f(b.invalid)} (${away(b.invalid)}).`].filter(Boolean).join(" ") });
-    out.push({ title: "Targets if confirmed", text: usable.length ? `${usable.map(t => { const k = Math.abs(t - b.four!.p) / Math.abs(b.one!.p - b.start.p); return `${f(t)} (${(up ? b.best >= t : b.best <= t) ? "already reached" : away(t)}) if wave (5) is ${Math.abs(k - 1) < 0.01 ? "as long as" : `${k.toFixed(3)} times`} wave (1)`; }).join(", and ")}. These move if wave (4) goes further.` : b.targets.length ? "None shown. A measured target would be more than 60% below the price." : "None shown. Measured from wave (4), wave (5) would not pass the wave (3) end." });
+    const base = b.by === "wave 4" ? b.confirm! : b.one!.p, from = b.by === "wave 4" ? b.four.p : b.start.p, by = b.by === "wave 4" ? "wave (4)" : "wave (1)";
+    out.push({ title: "Targets if confirmed", text: usable.length ? `${usable.map(t => { const k = Math.abs(t - b.four!.p) / Math.abs(base - from); return `${f(t)} (${(up ? b.best >= t : b.best <= t) ? "already reached" : away(t)}) if wave (5) is ${Math.abs(k - 1) < 0.01 ? "as long as" : `${k.toFixed(3)} times`} ${by}`; }).join(", and ")}. ${b.by === "wave 4" ? "Wave (1) is too small to measure by here, so these use the usual least size of wave (5). " : ""}These move if wave (4) goes further.` : "None shown. A measured target would be more than 60% below the price." });
+    const five = pullbackRecord[tf][`wave 5 by ${b.by}|${b.dir}`];
+    if (usable.length && five && five.decided >= 100) out.push({ title: "Record of the wave (5) targets", text: `In past counts on ${tf} charts, price reached the next target before the count failed ${five.reached}% of the time (random days with the same distances: ${five.random}%; ${five.decided.toLocaleString("en-IN")} cases).` });
     out.push({ title: "Past record", text: recordText((record.waves.big[tf] as Record<string, WaveRecord | undefined>)[`${b.stage}|${b.dir}`], b.dir, "full confirmation", "the level where the count fails") });
     return { heading, sections: out };
   }

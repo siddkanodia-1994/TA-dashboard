@@ -7,7 +7,8 @@ import { Pivot, pivots, elliott, wave12, splitsInto } from "../lib/engine/elliot
 import { cardLevels, LEVEL_SWING } from "../lib/engine/levels";
 import { flatKind, triangleKind, diagonalKind, truncated, tripleThree, extended } from "../lib/engine/forms";
 import { dailyReading, nestDaily } from "../lib/engine/nesting";
-import { bigPicture } from "../lib/engine/bigpicture";
+import { bigPicture, wave5Targets } from "../lib/engine/bigpicture";
+import { bigPullback, countPullback, pullbackZone } from "../lib/engine/pullback";
 import { bigCorrection, correction, CORRECTION_SWINGS } from "../lib/engine/correction";
 import { setups, pickRows, read, collect, targetMove, sortLines, FRESH } from "../lib/wave3";
 import { demark, demarkPlan, followPlan, lastThirteen } from "../lib/engine/demark";
@@ -612,4 +613,33 @@ test("A-B-C correction: rules hold on random prices", () => {
     for (const t of c.targets) assert.ok((c.a!.p - t.p) * s > 0);
   }
   assert.ok((seen.A ?? 0) > 0 && Object.keys(seen).length >= 3, JSON.stringify(seen));
+});
+
+test("pullback zone: shares, limits and states for waves 2 and 4", () => {
+  const near = (x: number, y: number) => assert.ok(Math.abs(x - y) < 0.01, `${x} against ${y}`), bar = (l: number, h: number): Bar => ({ d: "2026-01-01", o: l, h, l, c: h, v: 1 });
+  const two = (...B: Bar[]) => pullbackZone([bar(190, 200), ...B], { wave: 2, base: 100, from: { i: 0, p: 200, label: "" }, limit: 100 });
+  const a = two(bar(170, 180))!; assert.equal(a.state, "ahead"); assert.equal(a.dir, "down"); near(a.zone[0], 161.8); near(a.zone[1], 121.4);
+  assert.equal(two(bar(150, 180))!.state, "inside"); assert.equal(two(bar(115, 180))!.state, "past"); assert.equal(two(bar(99, 180)), null);
+  // Wave 4 may not enter wave 1, so the limit cuts the zone short, or leaves none.
+  const four = (limit: number) => pullbackZone([bar(190, 200)], { wave: 4, base: 100, from: { i: 0, p: 200, label: "" }, limit });
+  near(four(110)!.zone[0], 176.4); near(four(110)!.zone[1], 150); near(four(165)!.zone[1], 165); assert.equal(four(180), null); assert.equal(four(176), null);
+  const down = pullbackZone([bar(100, 110)], { wave: 2, base: 200, from: { i: 0, p: 100, label: "" }, limit: 200 })!; assert.equal(down.dir, "up"); near(down.zone[0], 138.2);
+});
+test("wave 5 targets: wave 1 sizes when they pass the end of wave 3, otherwise wave 4 sizes, which always do", () => {
+  const a = wave5Targets(1, 50, 200, 170); assert.equal(a.by, "wave 1"); assert.deepEqual(a.targets.map(Math.round), [201, 220]);
+  const b = wave5Targets(1, 5, 200, 160); assert.equal(b.by, "wave 4"); assert.deepEqual(b.targets.map(Math.round), [209, 225]);
+  const c = wave5Targets(-1, 5, 100, 140); assert.equal(c.by, "wave 4"); assert.ok(c.targets.every(t => t < 100));
+});
+test("pullback zones and wave 5 targets hold on random prices", () => {
+  const seen: Record<string, number> = {};
+  for (const w of walks) for (let cut = 200; cut < 1500; cut += 25) {
+    const B = w.slice(0, cut), b = bigPicture(B, 0.12, 750)!, z = bigPullback(b, B); if (!b) continue;
+    if (b.four) { const s = b.dir === "up" ? 1 : -1; assert.ok(b.targets.length > 0 && b.targets.every(t => (t - b.confirm!) * s > 0)); }
+    if (b.stage === "wave 1") assert.equal(z?.state, "ahead");
+    for (const [x, name] of [[z, b.stage], ...elliott(B, 0.12).map(c => [countPullback(c, B), `swing ${c.stage}`] as const)] as const) {
+      if (!x) continue; const s = x.dir === "down" ? 1 : -1; seen[name] = (seen[name] ?? 0) + 1;
+      assert.ok((x.from.p - x.zone[0]) * s > 0 && (x.zone[0] - x.zone[1]) * s > 0 && (x.zone[1] - x.limit) * s >= -1e-9);
+    }
+  }
+  for (const k of ["wave 1", "wave 2", "wave 3", "wave 4", "swing wave 2 forming", "swing wave 4 forming"]) assert.ok(seen[k] > 0, `${k}: ${JSON.stringify(seen)}`);
 });

@@ -165,7 +165,6 @@ function describe(B: Bar[], q: Pivot[], after: Pivot[], live: Pivot | null, thr:
     return { stage: "wave 3 started", title: `Wave 3 ${dir} under way`, bias: dir, labels: live ? [...nums(3), "3?"] : nums(3), trigger: p[1], invalidation: p[2], targets: [at(p[2], 1), at(p[2], 1.618)], note: "Price has closed beyond the wave 1 end. Wave 3 is often the longest wave." };
   }
   if (end === 3) {
-    const w3 = (p[3] - p[2]) * s;
     if (!live || (live.p - p[2]) * s <= 0) return null;
     // Wave 4 may not enter wave 1. If it does, the three waves were a correction and not the start of a five-wave move.
     if ((live.p - p[1]) * s <= 0) return {
@@ -173,7 +172,7 @@ function describe(B: Bar[], q: Pivot[], after: Pivot[], live: Pivot | null, thr:
       trigger: p[2], invalidation: p[3], targets: [floor(p[3] - s * 0.618 * (p[3] - p[0]) * s), p[0]],
       note: `Price has moved back into the first leg, which rules out a normal five-wave ${up ? "rise" : "fall"}. This shape is called a zigzag.`,
     };
-    return { stage: "wave 4 forming", title: `Wave 3 ${dir} done; wave 4 still forming`, bias: dir, labels: ["0", "1", "2", "3", "4?"], trigger: p[3], invalidation: p[1], targets: [at(p[3], 0.618), at(p[3], 1)], note: `A wave 4 pullback would normally hold near ${floor(p[3] - s * 0.382 * w3).toFixed(2)} and must not cross the wave 1 end.` };
+    return { stage: "wave 4 forming", title: `Wave 3 ${dir} done; wave 4 still forming`, bias: dir, labels: ["0", "1", "2", "3", "4?"], trigger: p[3], invalidation: p[1], targets: [at(p[3], 0.618), at(p[3], 1)], note: "Wave 4 must not cross the wave 1 end." };
   }
   const started = past(p[3]);
   // Wave 3 may not be the shortest, so when it is shorter than wave 1 it also caps wave 5.
