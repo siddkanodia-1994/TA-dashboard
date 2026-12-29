@@ -1364,63 +1364,6 @@
    }
   }
  },
- "levels": {
-  "stocks": 1618,
-  "asOf": "2026-09-24",
-  "confirmed": {
-   "n": 36850,
-   "hit1": 68,
-   "randomHit1": 66,
-   "stopped": 31,
-   "randomStopped": 32,
-   "avg": -0.1,
-   "randomAvg": -0.2,
-   "risk": 7,
-   "rr": 1.09,
-   "excess": -0.2,
-   "se": 0.09
-  },
-  "support": {
-   "n": 130063,
-   "in5": 28,
-   "in20": 53,
-   "random20": 53,
-   "tight": 44,
-   "tightIn5": 49,
-   "breaks": 88960,
-   "back10": 68,
-   "excess": -0.4,
-   "se": 0.13
-  },
-  "ema200": {
-   "above": {
-    "excess": 1.1,
-    "se": 0.25
-   },
-   "below": {
-    "excess": -1.6,
-    "se": 0.22
-   }
-  }
- },
- "levelFrames": {
-  "weekly": {
-   "stocks": 1593,
-   "n": 16407,
-   "hit1": 69,
-   "randomHit1": 68,
-   "in5": 33,
-   "gap": 8.3
-  },
-  "monthly": {
-   "stocks": 1302,
-   "n": 4413,
-   "hit1": 70,
-   "randomHit1": 70,
-   "in5": 43,
-   "gap": 8.3
-  }
- },
  "zones": {
   "weekly": {
    "stocks": 1540,
@@ -2144,5 +2087,140 @@
    }
   },
   "stocks": 1618
+ },
+ "card": {
+  "asOf": "2026-12-24",
+  "daily": {
+   "s1": {
+    "n": 197740,
+    "held": 45,
+    "randomHeld": 44,
+    "broke": 51,
+    "randomBroke": 51,
+    "deepest": 1,
+    "bounceIn": 4,
+    "best": 1.3
+   },
+   "s2": {
+    "n": 81488,
+    "held": 53,
+    "randomHeld": 49,
+    "broke": 41,
+    "randomBroke": 44,
+    "deepest": 1,
+    "bounceIn": 3,
+    "best": 1.4
+   },
+   "breakout": {
+    "n": 132191,
+    "rejected": 53,
+    "randomRejected": 53,
+    "confirmed": 42,
+    "randomConfirmed": 42,
+    "retested": 35,
+    "failed": 45
+   },
+   "targets": {
+    "n": 113018,
+    "hit1": 74,
+    "randomHit1": 72,
+    "hit2": 46,
+    "randomHit2": 44,
+    "days1": 1,
+    "days2": 7,
+    "worst": -6.7,
+    "best": 7.6,
+    "avg": -0.3,
+    "randomAvg": -0.3
+   }
+  },
+  "weekly": {
+   "s1": {
+    "n": 43467,
+    "held": 45,
+    "randomHeld": 44,
+    "broke": 43,
+    "randomBroke": 45,
+    "deepest": 0.8,
+    "bounceIn": 3,
+    "best": 1.3
+   },
+   "s2": {
+    "n": 12603,
+    "held": 48,
+    "randomHeld": 45,
+    "broke": 37,
+    "randomBroke": 38,
+    "deepest": 0.8,
+    "bounceIn": 3,
+    "best": 1.4
+   },
+   "breakout": {
+    "n": 31304,
+    "rejected": 42,
+    "randomRejected": 42,
+    "confirmed": 43,
+    "randomConfirmed": 44,
+    "retested": 25,
+    "failed": 31
+   },
+   "targets": {
+    "n": 23423,
+    "hit1": 73,
+    "randomHit1": 72,
+    "hit2": 39,
+    "randomHit2": 37,
+    "days1": 1,
+    "days2": 4,
+    "worst": -10,
+    "best": 14,
+    "avg": 0.6,
+    "randomAvg": 0.3
+   }
+  },
+  "monthly": {
+   "s1": {
+    "n": 7512,
+    "held": 41,
+    "randomHeld": 42,
+    "broke": 43,
+    "randomBroke": 42,
+    "deepest": 0.7,
+    "bounceIn": 2,
+    "best": 1.2
+   },
+   "s2": {
+    "n": 1414,
+    "held": 43,
+    "randomHeld": 40,
+    "broke": 31,
+    "randomBroke": 37,
+    "deepest": 0.6,
+    "bounceIn": 2,
+    "best": 1.4
+   },
+   "breakout": {
+    "n": 6423,
+    "rejected": 33,
+    "randomRejected": 30,
+    "confirmed": 47,
+    "randomConfirmed": 51,
+    "retested": 12,
+    "failed": 21
+   },
+   "targets": {
+    "n": 4575,
+    "hit1": 68,
+    "randomHit1": 65,
+    "hit2": 25,
+    "randomHit2": 24,
+    "days1": 1,
+    "days2": 2,
+    "worst": -10.5,
+    "best": 18.1,
+    "avg": 2.9,
+    "randomAvg": 2.1
+   }
+  }
  }
 }

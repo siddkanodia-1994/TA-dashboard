@@ -90,7 +90,7 @@ export default function Summary({ data, full }: { data: Analysis; full: boolean 
   }
   const zones = ROWS.flatMap(([k, name, color]) => { const l = card?.[k]; return l ? [{ k, name: k === "breakout" ? "Breakout" : name, price: l.ref, lo: l.lo, hi: l.hi, color }] : []; });
   // After a confirmed breakout the broken zone is often the nearest support too, so the two share a line.
-  const both = zones.find(z => z.k === "s1" && zones.some(q => q.k === "breakout" && q.price === z.price)); if (both) both.name = "Broken, support";
+  const both = zones.find(z => z.k === "s1" && zones.some(q => q.k === "breakout" && q.price === z.price)); if (both) both.name = "Breakout, support";
   const levels: Level[] = [...zones.filter(z => !(both && z.k === "breakout")), { name: "Price now", price, color: "#17181a" }].sort((a, b) => b.price - a.price);
   const time = new Date(data.asOf).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" });
   return (
@@ -117,6 +117,7 @@ export default function Summary({ data, full }: { data: Analysis; full: boolean 
         {levels.filter(l => l.name !== "Price now").reverse().map(l => <div key={l.name}>{l.name}<b>{rupees(l.price)}</b></div>)}
       </div>}
       {data.warnings.map(t => <p key={t} className="warn">{t}</p>)}
+      {full && data.splits.length > 0 && <details><summary>Prices adjusted for splits and bonuses</summary><p>{data.splits.map(x => `${+x.factor.toFixed(3)} shares for each old one on ${day(x.d)}`).join("; ")}. Dividends are not adjusted for.</p></details>}
       {full && <details><summary>Daily Elliott reading</summary>{data.elliott.map(t => <p key={t}>{t}</p>)}</details>}
     </section>
   );

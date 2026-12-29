@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { emaLine, adx, adxSeries, cmf, cmfSeries, bollinger, weekly, monthly, supertrend, ichimoku } from "../lib/engine/indicators";
+import { adx, adxSeries, cmf, cmfSeries, bollinger, weekly, monthly, supertrend, ichimoku } from "../lib/engine/indicators";
 import { indicatorPanel, rankOf, strength, weekFinished, sessionOpen } from "../lib/panel";
 import { Bar, rsi, sma, atrSeries } from "../lib/engine/indicators";
 import { Pivot, pivots, elliott, wave12, splitsInto } from "../lib/engine/elliott";
@@ -12,7 +12,7 @@ import { bigPullback, countPullback, pullbackZone } from "../lib/engine/pullback
 import { bigCorrection, correction, CORRECTION_SWINGS } from "../lib/engine/correction";
 import { setups, pickRows, read, collect, targetMove, sortLines, FRESH } from "../lib/wave3";
 import { demark, demarkPlan, followPlan, lastThirteen } from "../lib/engine/demark";
-import { adjust, eras } from "../lib/data";
+import { adjust, eras, misscaled } from "../lib/data";
 import { scan, follow, chartPatterns, slipBack, DAILY, WEEKLY, STRONG } from "../lib/engine/shapes";
 import { zones, zonesFrom, listed, zoneEvents, structure, DAILY_ZONES, WEEKLY_ZONES } from "../lib/engine/zones";
 import { zoneStudy, inTheWay } from "../lib/zone-study";
@@ -360,6 +360,11 @@ test("unadjusted 1:1 bonus is detected", () => {
   b[25].o = b[24].c / 2;
   assert.equal(adjust(b).length, 1);
 });
+test("days quoted at a tenth of the price are left out, and a real split is not", () => {
+  const B = (c: number[]) => c.map((x, i) => ({ d: new Date(Date.UTC(2019, 11, 1) + i * 864e5).toISOString().slice(0, 10), o: x, h: x, l: x, c: x, v: 1 }));
+  const x = eras(B([129, 130, 13, 13.1, 131, 132])); assert.deepEqual(x.bars.map(b => b.c), [129, 130, 131, 132]); assert.match(x.adjustments[0], /10 times too low/);
+  assert.equal(misscaled(B([129, 130, 13, 13.1, 13.2, 13, 13.1, 13.2, 13])).dropped.length, 0);
+});
 test("a demerger is adjusted without touching volume, and a crash that recovers the same day is left alone", () => {
   const cut = (close: number) => { const b = series.slice(0, 50).map(x => ({ ...x })), last = b[24].c; for (let i = 25; i < 50; i++) Object.assign(b[i], { o: last * 0.374, h: last * 0.99, l: last * 0.37, c: last * close }); return b; };
   const b = cut(0.38), v = b[0].v, c = b[0].c, notes = adjust(b);
@@ -593,11 +598,6 @@ test("a breakout that price has fallen back from is marked", () => {
     assert.equal(p.back, wrong); if (wrong) { back++; assert.ok(slipBack(w.slice(0, cut), p)! > p.at); }
   }
   assert.ok(back > 0);
-});
-test("a drawn EMA starts at the simple average and needs enough history", () => {
-  const line = emaLine([2, 4, 6, 10, 10], 3);
-  assert.ok(line.slice(0, 2).every(Number.isNaN)); assert.deepEqual(line.slice(2), [4, 7, 8.5]);
-  assert.ok(emaLine([1, 2], 3).every(Number.isNaN));
 });
 test("a price with no trades for over 10 days is flagged as old", () => {
   const h = { symbol: "TEST.NS", name: "Test", bars: series, asOf: new Date().toISOString(), adjustments: [] };

@@ -40,20 +40,30 @@ export function tenYears(all: Bar[]): number {
   const last = all[all.length - 1]?.d ?? "", from = `${+last.slice(0, 4) - 10}${last.slice(4)}`;
   return Math.max(0, all.findIndex(b => b.d >= from));
 }
+/** Leaves out up to five days in a row on which the feed quoted a tenth or a hundredth of the price, as it did for several ETFs in December 2019. Read as a split, they would shrink every older price. */
+export function misscaled(all: Bar[]): { bars: Bar[]; dropped: Restated[] } {
+  const bars: Bar[] = [], dropped: Restated[] = [], like = (x: number, y: number) => Math.abs(x / y - 1) < 0.2;
+  for (let i = 0; i < all.length; i++) {
+    const before = bars[bars.length - 1], k = before && [10, 100].find(n => like(all[i].c * n, before.c)); let j = i;
+    if (k) while (j < all.length && j - i < 6 && like(all[j].c * k, before.c)) j++;
+    if (k && j < all.length && j - i < 6 && like(all[j].c, before.c)) { dropped.push({ d: all[i].d, note: `${j - i} ${j - i === 1 ? "day" : "days"} from ${all[i].d} left out, because the feed gave prices ${k} times too low.` }); i = j - 1; } else bars.push(all[i]);
+  }
+  return { bars, dropped };
+}
 /**
  * Splits a full history into the last ten years and the usable days before them, both adjusted.
  * The feed's older prices have errors that later ones do not: a split entered on the wrong day shows as a fall and then a rise of several times.
  * Price limits rule out such a rise, so nothing before the last one is used, nor anything before a gap of over half a year.
  */
-export function eras(all: Bar[]): Required<Pick<History, "bars" | "older" | "adjustments" | "olderNotes">> {
-  const cut = tenYears(all); let from = cut;
+export function eras(raw: Bar[]): Required<Pick<History, "bars" | "older" | "adjustments" | "olderNotes">> {
+  const { bars: all, dropped } = misscaled(raw), cut = tenYears(all); let from = cut;
   for (; from > 0; from--) {
     const a = all[from - 1], b = all[from];
     if (Math.min(b.o, b.c) / a.c > 1.35 || Date.parse(b.d) - Date.parse(a.d) > 183 * 864e5) break;
   }
   const used = all.slice(from), notes = restate(used), older = used.slice(0, cut - from), bars = used.slice(cut - from), first = bars[0]?.d ?? "";
   // A change on the first of the ten years moved only the prices before them.
-  return { bars, older, adjustments: notes.filter(x => x.d > first).map(x => x.note), olderNotes: notes.filter(x => x.d <= first) };
+  return { bars, older, adjustments: [...notes, ...dropped].filter(x => x.d > first).map(x => x.note), olderNotes: [...notes, ...dropped].filter(x => x.d <= first) };
 }
 const istDay = (t: number) => new Date((t + 19800) * 1000).toISOString().slice(0, 10);
 /** Daily bars from one Yahoo chart result, without days that had no trade. An index keeps its days without volume, and its patchy volume is dropped. */

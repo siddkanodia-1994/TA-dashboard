@@ -242,7 +242,7 @@ export function reading(run: Run) {
   const followed = live && !(waiting && waiting.hi > live.hi) ? live : null, zone = followed?.zone ?? up;
   const recent = !followed && plan?.ended === "failed" && i - plan.endedAt! <= s.pivot ? { lo: plan.lo, hi: plan.hi, at: plan.endedAt!, same: plan.zone === up } : up?.slipped === i ? { lo: up.lo, hi: up.hi, at: i, same: true } : null;
   const x = followed?.zone.breakout, status: BreakoutStatus = followed ? (!x || x.retest === "none" ? "Confirmed breakout" : i === x.at ? "Confirmed breakout" : x.retest === "pending" ? "Retest pending" : x.retest === "in progress" ? "Retest in progress" : x.retest === "defended" ? "Support defence observed" : "Successful retest")
-    : waiting ? "Closing-price breakout" : up && B[i].h > up.hi ? "Intraday breakout attempt" : recent ? "Failed breakout" : "No breakout";
+    : waiting ? "Closing-price breakout" : recent?.at === i ? "Failed breakout" : up && B[i].h > up.hi ? "Intraday breakout attempt" : recent ? "Failed breakout" : "No breakout";
   const targets = followed?.targets ?? (up ? run.targets(up) : { picked: [null, null], projections: [] } as Targets);
   const targetStatus: TargetStatus = followed ? followed.hit[1] != null ? "T2 achieved" : followed.hit[0] != null ? "T1 achieved" : "Activated" : status === "Failed breakout" && recent!.same ? "Invalidated" : "Not activated";
   return { zone, followed, waiting: !!waiting && !followed, status, targets, targetStatus, failed: status === "Failed breakout" ? recent : null, ...run.supports() };
