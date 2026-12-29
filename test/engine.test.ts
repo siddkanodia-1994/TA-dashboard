@@ -4,7 +4,7 @@ import { emaLine, adx, adxSeries, cmf, cmfSeries, bollinger, weekly, monthly, su
 import { indicatorPanel, rankOf, strength, weekFinished, sessionOpen } from "../lib/panel";
 import { Bar, rsi, sma, atrSeries } from "../lib/engine/indicators";
 import { Pivot, pivots, elliott, wave12, splitsInto } from "../lib/engine/elliott";
-import { cardLevels, LEVEL_SWING } from "../lib/engine/levels";
+import { cardLevels, zoneLevels, LEVEL_SWING } from "../lib/engine/levels";
 import { flatKind, triangleKind, diagonalKind, truncated, tripleThree, extended } from "../lib/engine/forms";
 import { dailyReading, nestDaily } from "../lib/engine/nesting";
 import { bigPicture, majorTurn, wave5Targets } from "../lib/engine/bigpicture";
@@ -15,7 +15,7 @@ import { setups, pickRows, read, collect, targetMove, sortLines, FRESH } from ".
 import { demark, demarkPlan, followPlan, lastThirteen } from "../lib/engine/demark";
 import { adjust, eras } from "../lib/data";
 import { scan, follow, chartPatterns, slipBack, DAILY, WEEKLY, STRONG } from "../lib/engine/shapes";
-import { zones, zonesFrom, zoneEvents, structure, DAILY_ZONES } from "../lib/engine/zones";
+import { zones, zonesFrom, listed, zoneEvents, structure, DAILY_ZONES, WEEKLY_ZONES } from "../lib/engine/zones";
 import { zoneStudy, inTheWay } from "../lib/zone-study";
 import { divergences, rsiEvents } from "../lib/engine/rsi";
 import { allSignals, analyze, simulate } from "../lib/analyze";
@@ -387,6 +387,15 @@ test("support has room for a normal day's movement, and a nearer low is still na
   assert.deepEqual([tight.support, tight.near, tight.trigger, tight.targets[0]], [90, 97, 104, 110]);
   // No swing low is far enough away: the lower of the year's low and one ATR below the price.
   assert.equal(cardLevels(B, [swing("L", 97)], 4).support, 96);
+  // Half the room, as on monthly: the nearer low is support, and a low less than that below it is not a second support.
+  const half = cardLevels(B, [swing("L", 78), swing("L", 84), swing("L", 90)], 16, 0, 0.5);
+  assert.deepEqual([half.support, half.major], [90, 78]);
+  // The nearest level counts, not the latest, and an old high the price broke above is one. Targets keep their own spacing.
+  const old = cardLevels(B, [swing("H", 92), swing("L", 85), swing("L", 70), swing("H", 104), swing("H", 109), swing("H", 125)], 10, 0, 0.5, 250, 1);
+  assert.deepEqual([old.support, old.major, old.trigger, old.targets[0]], [92, 85, 104, 125]);
+  // The major support is a level where price turned more than once, before a nearer single turn.
+  const turned = cardLevels(B, [swing("L", 90), swing("L", 80), swing("H", 70), swing("L", 71), swing("H", 104)], 10, 0, 0.5);
+  assert.deepEqual([turned.support, turned.major, turned.majorTurns], [90, 71, 2]);
 });
 test("the card has a plan for each timeframe with enough history, and its levels are in order", () => {
   const at = (n: number) => analyze({ symbol: "X.NS", name: "X", bars: series.slice(0, n).map(b => ({ ...b })), asOf: "2024-06-01T10:00:00Z", adjustments: [] }).plans;
@@ -585,6 +594,23 @@ test("zones never overlap, stay narrow and hold every touch", () => {
     if (k) assert.ok(x.lo > z[k - 1].hi);
   });
   assert.deepEqual(zonesFrom([], 0.02, DAILY_ZONES), []);
+});
+test("a single turn nearer than every zone is a level, and the major support is the next zone below", () => {
+  const T = (t: "H" | "L", i: number, p: number): Pivot => ({ t, i, p, seen: i });
+  // A later single high within a zone's spacing of the single low must not push it out.
+  const Z = zonesFrom([T("H", 1, 300), T("L", 2, 298), T("L", 3, 250), T("H", 4, 252), T("L", 5, 378), T("H", 6, 350), T("H", 7, 440), T("H", 8, 520), T("H", 9, 522), T("H", 10, 560), T("H", 11, 562)], 0.06, WEEKLY_ZONES);
+  const shown = listed(Z, 420, 25), low = shown.filter(z => z.hi < 420).map(z => z.lo);
+  assert.deepEqual(low, [378, 298, 250]); assert.deepEqual(shown.filter(z => z.lo > 420).map(z => z.lo).at(-1), 440);
+  assert.ok(!listed(Z, 420, 60).some(z => z.lo === 378), "a single low within a normal bar's movement is left out");
+  const l = zoneLevels(420, 25, shown.map(z => ({ lo: z.lo, hi: z.hi, turn: z.touches.at(-1)!.p, turns: z.touches.length })), cardLevels([{ d: "2021-01-01", o: 420, h: 421, l: 419, c: 420, v: 1 }], [], 25), []);
+  assert.deepEqual([l.support, l.major, l.trigger], [378, 298, 440]);
+});
+test("targets are the nearest past highs with room, before one is projected", () => {
+  const bar: Bar = { d: "2021-01-01", o: 100, h: 101, l: 99, c: 100, v: 1 }, bands = [{ lo: 90, hi: 92 }, { lo: 108, hi: 110 }, { lo: 120, hi: 125 }], single = cardLevels([bar], [], 4);
+  const at = (highs: number[]) => { const l = zoneLevels(100, 4, bands, single, highs); return [...l.targets, ...l.projected]; };
+  assert.deepEqual(at([109, 113, 116, 150, 135]), [116, 135, false, false], "a nearer single high goes before the zone, and one within a normal bar's movement is skipped");
+  assert.deepEqual(at([109, 124.5]), [120, 124.5, false, false]);
+  assert.deepEqual(zoneLevels(100, 4, bands.slice(0, 2), single, [109, 124.5]).projected, [false, true]);
 });
 test("price action at a zone: break, retest, failed break, bounce and rejection", () => {
   const names = (tail: number[]) => { const B = barsOf([...range, ...tail]); return zoneEvents(B, DAILY_ZONES, range.length).map(e => e.name); };

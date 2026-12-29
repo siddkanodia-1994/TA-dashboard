@@ -1,6 +1,7 @@
 import type { Bar } from "./engine/indicators";
 import { atrSeries } from "./engine/indicators";
 import { pivots } from "./engine/elliott";
+import { LEVEL_FRAMES } from "./engine/levels";
 import { zones, zoneEvents, structure, flipped, listed, DAILY_ZONES, WEEKLY_ZONES, EventName, Zone } from "./engine/zones";
 import { rupees as f, day, span, signed, Frame, Section, FOLLOWED } from "./explain";
 import record from "./record.json";
@@ -9,7 +10,7 @@ type HoldRecord = { n: number; reached: number; held: number; random: number };
 type EventRecord = { n: number; right: number; random: number };
 const REC = record.zones as unknown as Record<Frame, { hold: Record<"support" | "resistance", HoldRecord>; events: Record<string, EventRecord | undefined> }>;
 const RECENT = 20, EVENTS = 4;
-export type ZoneView = { lo: number; hi: number; role: "support" | "resistance" | "at price"; touches: { time: string; value: number }[]; text: string; away: number };
+export type ZoneView = { lo: number; hi: number; role: "support" | "resistance" | "at price"; touches: { time: string; value: number }[]; /** Price of the latest turn, and the number of turns. */ turn: number; turns: number; text: string; away: number };
 const WHAT: Record<EventName, (z: string) => string> = {
   "Broke above resistance": z => `closed above resistance at ${z}`, "Broke below support": z => `closed below support at ${z}`,
   "Bounced off support": z => `dipped into support at ${z} and closed back above it`, "Turned back at resistance": z => `reached resistance at ${z} and closed back below it`,
@@ -29,10 +30,10 @@ export function zoneStudy(B: Bar[], tf: Frame, done = B.length) {
   const on = (i: number) => `${tf === "daily" ? "on " : "in the week of "}${day(B[i].d)}`, atr = atrSeries(F)[done - 1], length = tf === "daily" ? `${window.length} trading days` : `${window.length} weeks`;
   const view = (z: Zone): ZoneView => {
     const role = z.lo > price ? "resistance" : z.hi < price ? "support" : "at price", away = role === "at price" ? 0 : ((role === "support" ? z.hi : z.lo) / price - 1) * 100, last = z.touches[z.touches.length - 1], k = z.touches.length;
-    return { lo: z.lo, hi: z.hi, role, away, touches: z.touches.map(t => ({ time: B[t.i].d, value: t.p })),
+    return { lo: z.lo, hi: z.hi, role, away, turn: last.p, turns: k, touches: z.touches.map(t => ({ time: B[t.i].d, value: t.p })),
       text: `${k === 1 ? `a single swing ${last.t === "H" ? "high" : "low"}` : `turned ${k} times, last`} ${on(last.i)}${flipped(z) ? "; has been both support and resistance" : ""}` };
   };
-  const picked = listed(all, price), list: ZoneView[] = picked.map(view), sections: Section[] = [];
+  const picked = listed(all, price, LEVEL_FRAMES[tf].room * atr), list: ZoneView[] = picked.map(view), sections: Section[] = [];
   const up = picked.filter(z => z.lo > price).reverse(), down = picked.filter(z => z.hi < price), inside = picked.filter(z => z.lo <= price && z.hi >= price), r = up[0], d = down[0];
   const room = r ? r.lo - price : null, risk = d ? price - d.lo : null;
   const at = inside.length ? `Price is inside a zone at ${band(inside[0])}, so it is being tested now. A close above ${f(inside[0].hi)} or below ${f(inside[0].lo)} shows which side won. ` : "";
@@ -53,7 +54,8 @@ export function zoneStudy(B: Bar[], tf: Frame, done = B.length) {
   });
   const h = rec.hold, line = (k: "support" | "resistance") => `${k === "support" ? "Support" : "Resistance"} held in ${h[k].held}% of ${h[k].n.toLocaleString("en-IN")} settled cases, against ${h[k].random}% for levels placed at random the same distance away (${verdict(h[k].held, h[k].random, h[k].n)} chance).`;
   sections.push({ title: "Past record", text: `A zone held if price reached it and then moved two normal ${s}s' ranges away before closing beyond it, within ${FOLLOWED[tf]}. ${line("support")} ${line("resistance")} More touches did not make a zone more reliable once distance was allowed for. Use the zones to plan entries, stops and targets, not as a reason to expect a turn.` });
-  return { list, sections, action, events, trend, side: st && !st.broken ? st.state : "mixed" };
+  const highs = P.filter(p => p.t === "H").map(p => p.p);
+  return { list, highs, sections, action, events, trend, side: st && !st.broken ? st.state : "mixed" };
 }
 /** Zones still ahead of price between a pattern's breakout level and its second target, nearest first. */
 export function inTheWay(list: ZoneView[], side: "up" | "down", level: number, target: number): ZoneView[] {
