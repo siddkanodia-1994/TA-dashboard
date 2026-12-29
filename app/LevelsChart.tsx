@@ -1,11 +1,12 @@
 "use client";
 import { useLayoutEffect, useRef, useState } from "react";
-import type { Analysis } from "@/lib/analyze";
 import type { Bar } from "@/lib/engine/indicators";
+import type { Tf } from "@/lib/engine/card";
 import { day, rupees, signed } from "@/lib/explain";
 
-export type CardFrame = keyof Analysis["plans"];
-export type Level = { name: string; price: number; color: string };
+export type CardFrame = Tf;
+/** `lo` and `hi` are the edges of the zone around the price. */
+export type Level = { name: string; price: number; color: string; lo?: number; hi?: number };
 /** One value per bar, or NaN where the average has too little history. */
 export type Average = { color: string; values: number[] };
 /** Narrower charts show only each level's price beside its line, and the card adds a table below. The same width is in globals.css. */
@@ -32,8 +33,8 @@ export default function LevelsChart({ bars: all, tf, levels, bigger, averages }:
     const o = new ResizeObserver(([e]) => setSize({ w: e.contentRect.width, h: e.contentRect.height }));
     o.observe(box.current!); return () => o.disconnect();
   }, []);
-  const narrow = w < NARROW, now = levels.find(l => l.name === "Price now")!.price, long = Math.max(...levels.map(l => rupees(l.price).length)) > 7;
-  const TAG = narrow ? (long ? 74 : 58) : long ? 262 : 240, GAP = narrow ? 19 : 24;
+  const narrow = w < NARROW, now = levels.find(l => l.name === "Price now")!.price, length = Math.max(...levels.map(l => rupees(l.price).length)), long = length > 7;
+  const TAG = narrow ? Math.max(58, 14 + 7.6 * length) : long ? 262 : 240, GAP = narrow ? 19 : 24;
   // The price axis on the left is as wide as its longest price.
   const left = 14 + 6.5 * Math.max(4, rupees(Math.max(...all.map(b => b.h), ...levels.map(l => l.price))).length - 1);
   const right = w - TAG, room = right - 8 - left, fit = room / all.length, share = narrow ? PHONE[tf] : 1;
@@ -75,6 +76,8 @@ export default function LevelsChart({ bars: all, tf, levels, bigger, averages }:
       {w > 0 && <svg width={w} height={h} role="img" aria-label={`Prices since ${day(bars[0].d)} with ${levels.map(l => `${l.name.toLowerCase()} ${rupees(l.price)}`).join(", ")}`}>
         {grid.map(g => <g key={g}><line x1={left} x2={right} y1={y(g)} y2={y(g)} stroke="#f0f0ec" /><text x={left - 8} y={y(g) + 4} textAnchor="end" fontSize={11} fill="#77797f">{axis(g, gap)}</text></g>)}
         {dates.map(i => <text key={i} x={x(i)} y={floor + 20} fontSize={11} fill="#77797f">{dated(i)}</text>)}
+        {/* Each level is a zone: a faint band with its reference price as the line. */}
+        {levels.map(l => { if (l.lo == null || l.hi == null || l.hi < lo || l.lo > hi) return null; const top = y(Math.min(l.hi, hi)); return <rect key={l.name} x={left} width={right - left} y={top} height={Math.max(1, y(Math.max(l.lo, lo)) - top)} fill={l.color} opacity={0.08} />; })}
         {/* The averages stay thin, light and behind the candles, which are the main thing on the chart. */}
         {lines.map(a => <polyline key={a.color} points={a.values.flatMap((v, i) => (Number.isFinite(v) ? [`${x(i)},${y(v)}`] : [])).join(" ")} fill="none" stroke={a.color} strokeWidth={1.1} opacity={0.65} strokeLinejoin="round" />)}
         {bars.map((b, i) => {

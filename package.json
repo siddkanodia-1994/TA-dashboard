@@ -1,6 +1,6 @@
 {
   "name": "ta-dashboard", "version": "0.1.0", "private": true,
-  "scripts": { "dev": "next dev", "build": "next build", "start": "next start", "test": "tsx test/engine.test.ts && tsx test/calls.test.ts && tsx test/scan.test.ts" },
+  "scripts": { "dev": "next dev", "build": "next build", "start": "next start", "test": "tsx test/engine.test.ts && tsx test/card.test.ts && tsx test/calls.test.ts && tsx test/scan.test.ts" },
   "dependencies": { "next": "^15", "react": "^19", "react-dom": "^19", "lightweight-charts": "^5", "pg": "^8" },
   "devDependencies": { "typescript": "^5", "tsx": "^4", "@types/node": "^22", "@types/pg": "^8", "@types/react": "^19", "@types/react-dom": "^19" }
 }

@@ -4,7 +4,6 @@ import { emaLine, adx, adxSeries, cmf, cmfSeries, bollinger, weekly, monthly, su
 import { indicatorPanel, rankOf, strength, weekFinished, sessionOpen } from "../lib/panel";
 import { Bar, rsi, sma, atrSeries } from "../lib/engine/indicators";
 import { Pivot, pivots, elliott, wave12, splitsInto } from "../lib/engine/elliott";
-import { cardLevels, holdSupport, levelHistory, levelsNow, type Level } from "../lib/engine/levels";
 import { flatKind, triangleKind, diagonalKind, truncated, tripleThree, extended } from "../lib/engine/forms";
 import { dailyReading, nestDaily } from "../lib/engine/nesting";
 import { bigPicture, majorTurn, wave5Targets } from "../lib/engine/bigpicture";
@@ -255,7 +254,7 @@ test("the weekly count reads the full history, so Karnataka Bank's rise from 202
   assert.deepEqual(b.main.map(p => `${p.label} ${Math.round(p.value)}`), ["0 5", "(1) 195", "(2) 34", "(3) 371", "(4)? 267"]); assert.equal(b.levels.invalid, 195);
   // Every point must exist on the chart it is drawn on, and nothing but the Elliott count may change.
   const days = new Set(long.charts.long!.bars.map(x => x.time)); assert.ok(b.main.every(p => days.has(p.time)));
-  assert.deepEqual([long.plans, long.charts.weekly, long.views.weekly.demark, long.views.weekly.zones], [short.plans, short.charts.weekly, short.views.weekly.demark, short.views.weekly.zones]);
+  assert.deepEqual([long.cards, long.charts.weekly, long.views.weekly.demark, long.views.weekly.zones], [short.cards, short.charts.weekly, short.views.weekly.demark, short.views.weekly.zones]);
   assert.deepEqual(read({ symbol: "T", name: "T", cap: 1000, on: B[0].d }, B, [], full.slice(0, cut))?.last, B.at(-1)!.d);
 });
 test("a fall still in wave A is not also drawn as a finished a-b-c", () => {
@@ -374,64 +373,13 @@ test("an unfinished bar cannot confirm a breakout or a divergence", () => {
   assert.equal(stage(B.length), "confirmed"); assert.equal(stage(B.length - 1), "forming");
   for (const w of walks) for (const d of divergences(w, undefined, 1400)) assert.ok((d.seen ?? 0) < 1400 && (d.triggered ?? 0) < 1400);
 });
-test("reward to risk is measured from the confirmation level", () => {
-  const a = analyze({ symbol: "T", name: "T", bars: series, asOf: "2030-01-01T00:00:00Z", adjustments: [] });
-  assert.ok(Math.abs(a.plans.daily.rr - (a.plans.daily.targets[0] - a.plans.daily.trigger) / (a.plans.daily.trigger - Math.min(a.plans.daily.support * 0.995, a.plans.daily.trigger - atrSeries(series).at(-1)!))) < 1e-9 && a.plans.daily.rr2 > a.plans.daily.rr);
-});
-test("support stays until a close below it, however close price comes", () => {
-  const T = (t: "H" | "L", p: number, i = 0): Pivot => ({ t, i, p, seen: i }), one = (p: number): Level => ({ lo: p, hi: p, touches: [T("L", p)] });
-  // Hindustan Copper, December 2026: the 363 zone stays at 372 and at 363, and goes only with a close below it.
-  const zone: Level = { lo: 363, hi: 366, touches: [T("H", 365), T("H", 366), T("H", 363)] }, levels = [one(329), zone, one(390)];
-  let held: Level | null = null; const go = (c: number, z = levels) => (held = holdSupport(held, z, c))?.lo;
-  assert.deepEqual([go(400), go(385), go(372), go(364), go(363)], [390, 363, 363, 363, 363]);
-  // Zones redrawn lower do not move it. A nearer level that price has closed above does.
-  assert.equal(go(364, [one(329), { ...zone, lo: 355 }]), 363);
-  assert.deepEqual([go(362), go(364)], [329, 363]);
-  // The second support is a level with several turns before a nearer single one. Close levels get a stop one normal movement under confirmation.
-  const l = cardLevels(372, 9, zone, [{ lo: 374, hi: 375, touches: [T("H", 375)] }], [one(340), { lo: 300, hi: 309, touches: [T("L", 300), T("H", 309)] }], [380, 390, 402], 0, 0);
-  assert.deepEqual([l.support, l.major, l.majorTurns, l.trigger, l.targets[0], l.targets[1], l.stop], [363, 309, 2, 375, 390, 402, 363 * 0.995]);
-  assert.equal(cardLevels(372, 20, zone, [{ lo: 374, hi: 375, touches: [T("H", 375)] }], [], [], 0, 0).stop, 355);
-});
-test("the card's support never moves down without a close below it, on any timeframe", () => {
-  const seen = { daily: 0, weekly: 0, monthly: 0 };
-  for (const w of walks) for (const [tf, B] of [["daily", w], ["weekly", weekly(w)], ["monthly", monthly(w)]] as const) {
-    let before: { support: number; supportLevel: Level | null } | null = null;
-    for (const l of levelHistory(B, tf)) { const c = B[l.i].c; if (before?.supportLevel && c >= before.support) { seen[tf]++; assert.ok(l.support >= before.support, `${tf} bar ${l.i}`); } assert.ok(l.support <= c && l.trigger >= c); before = l; }
-  }
-  assert.ok(Math.min(...Object.values(seen)) > 20);
-});
-test("inside an unfinished week or month, a day's close below support moves it down and confirmation waits", () => {
-  let gone = 0;
-  for (const w of walks) for (const l of levelHistory(monthly(w), "monthly")) {
-    if (!l.supportLevel) continue;
-    const under = l.later(l.support * 0.99), over = l.later(l.trigger * 1.01), same = l.later(l.support);
-    assert.ok(under.lost === l.support && under.support < l.support * 0.99 + 1e-9); assert.deepEqual([over.trigger, over.support, same.support, same.lost], [l.trigger, l.support, l.support, null]); gone++;
-  }
-  assert.ok(gone > 20);
-});
-test("the card has a plan for each timeframe with enough history, and its levels are in order", () => {
-  const at = (n: number) => analyze({ symbol: "X.NS", name: "X", bars: series.slice(0, n).map(b => ({ ...b })), asOf: "2030-01-01T00:00:00Z", adjustments: [] }).plans;
-  assert.deepEqual([at(100).weekly, at(100).monthly], [null, null]);
-  const all = at(series.length);
-  for (const p of [all.daily, all.weekly!, all.monthly!]) {
-    const price = series.at(-1)!.c;
-    assert.ok(p.support < price && p.trigger >= price && p.targets[0] > p.trigger && p.targets[1] > p.targets[0]);
-  }
-  const june = series.filter(b => b.d.startsWith("2021-06")), month = monthly(series).find(m => m.d === "2021-06-01")!;
-  assert.deepEqual([month.o, month.h, month.l, month.c], [june[0].o, Math.max(...june.map(b => b.h)), Math.min(...june.map(b => b.l)), june.at(-1)!.c]);
-});
-test("no look-ahead: the card's levels on a day do not change when later bars arrive", () => {
-  const plain = ({ later, ...x }: { later: unknown; i: number }) => x, all = [...levelHistory(series, "daily")].map(plain);
-  for (let i = 100; i < series.length; i += 100) assert.deepEqual([...levelHistory(series.slice(0, i + 1), "daily")].map(plain).at(-1), all.find(x => x.i === i));
-  assert.equal(levelsNow(series.slice(0, 40), "daily", 100), null);
-});
 test("stop hit returns a loss of one risk unit plus cost", () => {
   const flat = Array.from({ length: 70 }, (_, i) => ({ d: String(i), o: 100, h: 101, l: i === 3 ? 80 : 99, c: 100, v: 1 }));
   const r = simulate(flat, 0, 90)!; assert.ok(r.ret < -0.09 && r.ret > -0.12);
 });
 test("full analysis runs", () => {
   const a = analyze({ symbol: "TEST.NS", name: "Test", bars: series, asOf: new Date().toISOString(), adjustments: [] });
-  assert.ok(a.plans.daily.trigger > a.plans.daily.support && a.plans.daily.targets[1] > a.plans.daily.targets[0]);
+  assert.ok(a.cards.daily && a.cards.weekly && a.cards.monthly);
 });
 test("no look-ahead: a chart pattern breakout does not change when later bars arrive", () => {
   for (const scale of [DAILY, WEEKLY]) {
@@ -612,15 +560,6 @@ test("a single turn nearer than every zone is a level, and the major support is 
   const shown = listed(Z, 420), low = shown.filter(z => z.hi < 420).map(z => z.lo);
   assert.deepEqual(low, [378, 298, 250]); assert.deepEqual(shown.filter(z => z.lo > 420).map(z => z.lo).at(-1), 440);
   assert.ok(listed(Z, 379).some(z => z.lo === 378), "a single low stays however close price is");
-  const l = cardLevels(420, 25, holdSupport(null, shown, 420), shown, shown, [], 0, 0);
-  assert.deepEqual([l.support, l.major, l.trigger], [378, 298, 440]);
-});
-test("targets are the nearest past highs with room, before one is projected", () => {
-  const z = (lo: number, hi: number): Level => ({ lo, hi, touches: [{ t: "H", i: 0, p: hi, seen: 0 }] }), bands = [z(90, 92), z(108, 110), z(120, 125)];
-  const at = (highs: number[], b = bands) => { const l = cardLevels(100, 4, b[0], b, b, [...highs, ...b.map(x => x.lo)], 0, 0); return [...l.targets, ...l.projected]; };
-  assert.deepEqual(at([109, 113, 116, 150, 135]), [116, 135, false, false], "a nearer single high goes before the zone, and one within a normal bar's movement is skipped");
-  assert.deepEqual(at([109, 124.5]), [120, 124.5, false, false]);
-  assert.deepEqual(at([109, 124.5], bands.slice(0, 2)).slice(2), [false, true]);
 });
 test("price action at a zone: break, retest, failed break, bounce and rejection", () => {
   const names = (tail: number[]) => { const B = barsOf([...range, ...tail]); return zoneEvents(B, DAILY_ZONES, range.length).map(e => e.name); };
