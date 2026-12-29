@@ -133,6 +133,5 @@ export default function Wave3() {
         <dt>Coverage</dt><dd>Renewed on weekdays after the close. Not covered: stocks with under 100 days of prices, and BSE-only stocks that listed after June 2026 or have too few trades on record.</dd>
       </dl>
     </details>
-    <p className="mute small">Not investment advice.</p>
   </>;
 }

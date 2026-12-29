@@ -4,7 +4,7 @@ import LevelsChart, { type Average, type CardFrame, type Level } from "./LevelsC
 import Menu from "./Menu";
 import type { Analysis } from "@/lib/analyze";
 import { type Bar, emaLine, monthly, weekly } from "@/lib/engine/indicators";
-import { day, rupees, signed } from "@/lib/explain";
+import { rupees, signed } from "@/lib/explain";
 
 const FRAMES: [CardFrame, string][] = [["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"]];
 /** Months of prices on the chart. A new timeframe starts on its own range. */
@@ -16,11 +16,10 @@ const EMAS: [number, string][] = [[20, "#d97706"], [50, "#a02fb8"], [100, "#0097
 /** What is switched off, remembered by the browser. Levels from other timeframes start off, to keep the chart clean: "weekly", "monthly" or the days of an EMA. */
 const OFF = "card-lines-off";
 const BIGGER = [["weekly", "Weekly"], ["monthly", "Monthly"]] as const;
-const TONE: Record<string, string> = { Uptrend: "good", Downtrend: "bad" };
 
-/** The card at the top of a stock's page. `full` adds the chart, the notes and the Elliott reading. */
-export default function Summary({ data, full }: { data: Analysis; full: boolean }) {
-  const [chosen, setChosen] = useState<CardFrame>("daily"), tf = full && data.plans[chosen] ? chosen : "daily";
+/** The first card of the Levels section: the chart with its levels, the notes and the Elliott reading. */
+export default function Summary({ data }: { data: Analysis }) {
+  const [chosen, setChosen] = useState<CardFrame>("daily"), tf = data.plans[chosen] ? chosen : "daily";
   const { price } = data, plan = data.plans[tf]!, { targets } = plan;
   const [picked, setPicked] = useState<number | null>(null);
   // A range is offered only if the stock's history goes further back than the range before it.
@@ -52,14 +51,8 @@ export default function Summary({ data, full }: { data: Analysis; full: boolean 
     ...(plan.major != null ? [{ name: "Major support", price: plan.major, color: "#b3261e" }] : []),
   ].sort((a, b) => b.price - a.price); // price can sit past a level until the day, week or month closes
   const ratio = `${plan.rr.toFixed(1)} / ${plan.rr2.toFixed(1)}`, ratioHelp = "Entry at the confirmation level, stop just under support, or one normal movement under confirmation (half on monthly) if support is closer than that";
-  const time = new Date(data.asOf).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" });
   return (
     <section className="card summary">
-      <header>
-        <div><h1>{data.name}<span className={`tag ${TONE[data.state] ?? "flat"}`}>{data.state}</span></h1><div className="mute small">{data.symbol}</div></div>
-        <div className="quote"><b>{rupees(price)}</b><span className={data.change >= 0 ? "up" : "dn"}>{signed(data.change)}</span><div className="mute small">{day(data.lastBar)}, {time} IST</div></div>
-      </header>
-      {full ? <>
         <div className="picker">
           <div role="group" aria-label="Timeframe">{FRAMES.map(([id, label]) => <button key={id} type="button" aria-pressed={tf === id} disabled={!data.plans[id]} title={data.plans[id] ? undefined : "Too little price history"} onClick={() => { setChosen(id); setPicked(null); }}>{label}</button>)}</div>
           <div role="group" aria-label="Period">{RANGES.map(([label, n]) => <button key={n} type="button" aria-pressed={months === n} disabled={!offered.includes(n)} title={offered.includes(n) ? undefined : "Too little price history"} onClick={() => setPicked(n)}>{label}</button>)}</div>
@@ -76,12 +69,8 @@ export default function Summary({ data, full }: { data: Analysis; full: boolean 
           <tbody>{levels.map(l => <tr key={l.name} className={l.name === "Price now" ? "now" : undefined}><th scope="row">{l.name}</th><td><b>{rupees(l.price)}</b></td><td className="mute">{l.name === "Price now" ? "" : signed((l.price / price - 1) * 100)}</td></tr>)}</tbody>
         </table>
         <div className="facts">{plan.notes.map(n => <div key={n.title}><h2>{n.title}</h2><p>{n.text}</p></div>)}<div title={ratioHelp}><h2>Reward to risk, target 1 / 2</h2><p><b>{ratio}</b></p></div></div>
-      </> : <div className="levels">
-        {levels.filter(l => l.name !== "Price now").reverse().map(l => <div key={l.name}>{l.name}<b>{rupees(l.price)}</b></div>)}
-        <div title={ratioHelp}>Reward to risk<b>{ratio}</b></div>
-      </div>}
       {data.warnings.map(t => <p key={t} className="warn">{t}</p>)}
-      {full && <details><summary>Daily Elliott reading</summary>{data.elliott.map(t => <p key={t}>{t}</p>)}</details>}
+      <details><summary>Daily Elliott reading</summary>{data.elliott.map(t => <p key={t}>{t}</p>)}</details>
     </section>
   );
 }
