@@ -226,6 +226,12 @@ export function weekFinished(lastBar: string, asOf: string, now: number): boolea
   const last = Date.parse(lastBar + "T00:00:00Z"), day = new Date(last).getUTCDay();
   return !sessionOpen(lastBar, asOf, now) && (day === 5 || day === 6 || now + 19800e3 >= last + (6 - day) * 864e5);
 }
+/** A month is finished after the close of its last weekday, or once the next month starts. */
+export function monthFinished(lastBar: string, asOf: string, now: number): boolean {
+  if (sessionOpen(lastBar, asOf, now)) return false;
+  const next = new Date(Date.parse(lastBar + "T00:00:00Z") + 864e5); while (next.getUTCDay() % 6 === 0) next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 7) !== lastBar.slice(0, 7) || new Date(now + 19800e3).toISOString().slice(0, 7) !== lastBar.slice(0, 7);
+}
 export function indicatorPanel(B: Bar[], W: Bar[], asOf: string, index: Close[] | null, now = Date.now()): Panel {
   const last = B[B.length - 1].d, open = sessionOpen(last, asOf, now), weekDone = weekFinished(last, asOf, now);
   const side = (X: Bar[], tf: Frame, done: number) => {

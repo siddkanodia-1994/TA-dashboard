@@ -50,8 +50,8 @@ export default function Summary({ data, full }: { data: Analysis; full: boolean 
     { name: "Target 2", price: targets[1], color: "#2456c7" }, { name: "Target 1", price: targets[0], color: "#2456c7" }, { name: "Confirmation", price: plan.trigger, color: "#137a43" },
     { name: "Price now", price, color: "#17181a" }, { name: "Primary support", price: plan.support, color: "#b3261e" },
     ...(plan.major != null ? [{ name: "Major support", price: plan.major, color: "#b3261e" }] : []),
-  ];
-  const ratio = `${plan.rr.toFixed(1)} / ${plan.rr2.toFixed(1)}`, ratioHelp = "Entry at the confirmation level, stop just under support";
+  ].sort((a, b) => b.price - a.price); // price can sit past a level until the day, week or month closes
+  const ratio = `${plan.rr.toFixed(1)} / ${plan.rr2.toFixed(1)}`, ratioHelp = "Entry at the confirmation level, stop just under support, or one normal movement under confirmation (half on monthly) if support is closer than that";
   const time = new Date(data.asOf).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" });
   return (
     <section className="card summary">
