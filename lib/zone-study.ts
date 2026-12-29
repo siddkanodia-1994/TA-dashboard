@@ -53,7 +53,8 @@ export function zoneStudy(B: Bar[], tf: Frame, done = B.length) {
   });
   const h = rec.hold, line = (k: "support" | "resistance") => `${k === "support" ? "Support" : "Resistance"} held in ${h[k].held}% of ${h[k].n.toLocaleString("en-IN")} settled cases, against ${h[k].random}% for levels placed at random the same distance away (${verdict(h[k].held, h[k].random, h[k].n)} chance).`;
   sections.push({ title: "Past record", text: `A zone held if price reached it and then moved two normal ${s}s' ranges away before closing beyond it, within ${FOLLOWED[tf]}. ${line("support")} ${line("resistance")} More touches did not make a zone more reliable once distance was allowed for. Use the zones to plan entries, stops and targets, not as a reason to expect a turn.` });
-  return { list, sections, action, events, trend, side: st && !st.broken ? st.state : "mixed" };
+  const highs = P.filter(p => p.t === "H" && p.i >= done - scale.window).map(p => p.p);
+  return { list, highs, sections, action, events, trend, side: st && !st.broken ? st.state : "mixed" };
 }
 /** Zones still ahead of price between a pattern's breakout level and its second target, nearest first. */
 export function inTheWay(list: ZoneView[], side: "up" | "down", level: number, target: number): ZoneView[] {

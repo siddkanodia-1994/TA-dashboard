@@ -36,10 +36,11 @@ type Band = { lo: number; hi: number; turn?: number; turns?: number };
  * The card's levels taken from the support and resistance bands of the Patterns tab (a single turn is a band of one price), so the page shows one set of levels.
  * Confirmation is the top of the nearest band that reaches above the price, because a break needs a close beyond the whole band.
  * Support is the bottom of the nearest band with room for normal movement. Targets are where the next bands start, each 3% apart.
+ * With no band left, `highs` (every swing high known on this timeframe) gives the next past high. Only above all of them is a target projected.
  * `major`, the second support, is the latest turn in the next band at least 3% lower. A band with two or more turns goes before a nearer single turn.
  * `single` (the single swing levels above) fills a side that has no band.
  */
-export function zoneLevels(price: number, atr: number, bands: Band[], single: ReturnType<typeof cardLevels>, room = ROOM) {
+export function zoneLevels(price: number, atr: number, bands: Band[], single: ReturnType<typeof cardLevels>, highs: number[], room = ROOM) {
   const cap = Math.min(price * 0.995, price - room * atr);
   const under = bands.filter(z => z.lo < price * 0.995).sort((a, b) => b.lo - a.lo), over = bands.filter(z => z.hi > price * 1.005).sort((a, b) => a.hi - b.hi);
   const base = under.find(z => z.lo < cap), roof = over[0];
@@ -47,10 +48,13 @@ export function zoneLevels(price: number, atr: number, bands: Band[], single: Re
   const near = under[0] && under[0].lo > support ? under[0].lo : null;
   const lower = base ? under.filter(z => z.hi < base.lo).map(z => ({ p: z.turn ?? z.hi, zone: (z.turns ?? 1) > 1 })).filter(x => x.p < support * 0.97) : [];
   const major = base ? (lower.find(x => x.zone) ?? lower[0])?.p ?? null : single.major;
-  const further = bands.map(z => z.lo).filter(x => x > trigger * 1.03).sort((a, b) => a - b);
-  const t1 = further[0] ?? trigger + (trigger - support), next = further.find(x => x > t1 * 1.03), t2 = next ?? t1 + (trigger - support);
+  const after = (from: number): Band | undefined => {
+    const band = bands.filter(z => z.lo > from).sort((a, b) => a.lo - b.lo)[0]; if (band) return band;
+    const past = highs.filter(x => x > from); return past.length ? { lo: Math.min(...past), hi: Math.min(...past) } : undefined;
+  };
+  const one = after(trigger * 1.03), t1 = one?.lo ?? trigger + (trigger - support), two = after(Math.max(t1 * 1.03, one?.hi ?? 0)), t2 = two?.lo ?? t1 + (trigger - support);
   return {
     support, near, major, trigger, targets: [t1, t2] as [number, number], stop: support * 0.995,
-    projected: [further[0] == null, next == null], supportBand: base ?? null, triggerBand: roof ?? null,
+    projected: [!one, !two], supportBand: base ?? null, triggerBand: roof ?? null,
   };
 }

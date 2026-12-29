@@ -543,8 +543,14 @@ test("a single turn nearer than every zone is a level, and the major support is 
   const shown = listed(Z, 420, 25), low = shown.filter(z => z.hi < 420).map(z => z.lo);
   assert.deepEqual(low, [378, 298, 250]); assert.deepEqual(shown.filter(z => z.lo > 420).map(z => z.lo).at(-1), 440);
   assert.ok(!listed(Z, 420, 60).some(z => z.lo === 378), "a single low within a normal bar's movement is left out");
-  const l = zoneLevels(420, 25, shown.map(z => ({ lo: z.lo, hi: z.hi, turn: z.touches.at(-1)!.p, turns: z.touches.length })), cardLevels([{ d: "2021-01-01", o: 420, h: 421, l: 419, c: 420, v: 1 }], [], 25));
+  const l = zoneLevels(420, 25, shown.map(z => ({ lo: z.lo, hi: z.hi, turn: z.touches.at(-1)!.p, turns: z.touches.length })), cardLevels([{ d: "2021-01-01", o: 420, h: 421, l: 419, c: 420, v: 1 }], [], 25), []);
   assert.deepEqual([l.support, l.major, l.trigger], [378, 298, 440]);
+});
+test("targets use every past high left before one is projected", () => {
+  const bar: Bar = { d: "2021-01-01", o: 100, h: 101, l: 99, c: 100, v: 1 }, bands = [{ lo: 90, hi: 92 }, { lo: 108, hi: 110 }, { lo: 120, hi: 125 }], single = cardLevels([bar], [], 4);
+  const at = (highs: number[]) => { const l = zoneLevels(100, 4, bands, single, highs); return [...l.targets, ...l.projected]; };
+  assert.deepEqual(at([109, 124.5, 150, 135]), [120, 135, false, false], "a high inside target 1's own zone is not target 2");
+  assert.deepEqual(at([109, 124.5]), [120, 140, false, true]);
 });
 test("price action at a zone: break, retest, failed break, bounce and rejection", () => {
   const names = (tail: number[]) => { const B = barsOf([...range, ...tail]); return zoneEvents(B, DAILY_ZONES, range.length).map(e => e.name); };

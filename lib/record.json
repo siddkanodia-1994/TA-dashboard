@@ -1370,14 +1370,14 @@
   "room": 1,
   "confirmed": {
    "n": 35134,
-   "hit1": 72,
-   "randomHit1": 70,
-   "stopped": 24,
-   "randomStopped": 25,
+   "hit1": 73,
+   "randomHit1": 71,
+   "stopped": 23,
+   "randomStopped": 24,
    "avg": 0.4,
    "randomAvg": 0.1,
    "risk": 12.6,
-   "rr": 0.63,
+   "rr": 0.62,
    "excess": -0.2,
    "se": 0.08
   },
@@ -1398,7 +1398,7 @@
   "weekly": {
    "stocks": 1593,
    "n": 15979,
-   "hit1": 73,
+   "hit1": 74,
    "randomHit1": 72,
    "in5": 10,
    "gap": 16

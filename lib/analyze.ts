@@ -41,10 +41,10 @@ function frame(B: Bar[], sizes: number[]) {
   };
 }
 /** The summary card on one timeframe: its levels and short notes. Null when there is too little history. */
-function cardPlan(B: Bar[], tf: keyof typeof LEVEL_FRAMES, trend: string, bands?: ZoneView[]) {
+function cardPlan(B: Bar[], tf: keyof typeof LEVEL_FRAMES, trend: string, found?: { list: ZoneView[]; highs: number[] }) {
   const { swing, year, least, room } = LEVEL_FRAMES[tf]; if (B.length < least) return null;
   const unit = { daily: "day", weekly: "week", monthly: "month" }[tf], atr = atrSeries(B)[B.length - 1], swings = pivots(B, swing);
-  const single = cardLevels(B, swings, atr, B.length - 1, room, year), banded = bands ? zoneLevels(B[B.length - 1].c, atr, bands, single, room) : null;
+  const single = cardLevels(B, swings, atr, B.length - 1, room, year), banded = found ? zoneLevels(B[B.length - 1].c, atr, found.list, single, found.highs, room) : null;
   // Daily and weekly use the bands of the Patterns tab. There are no monthly bands, so monthly keeps single swings.
   const { support, near, major, trigger, targets, stop } = banded ?? single, [t1, t2] = targets;
   const zone = (z: { lo: number; hi: number } | null | undefined, edge: "Top" | "Bottom") => (z && f(z.lo) !== f(z.hi) ? ` ${edge} of the ${band(z)} zone.` : "");
@@ -90,7 +90,7 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
   const waveConflict = main && big && main.bias !== big.bias ? `The daily count points ${main.bias} but the weekly count points ${big.bias}, so treat both with caution.` : null;
   const trend = `${Number.isFinite(d.sma200) ? `${above(d.sma200) ? "Above" : "Below"} the 200-day simple average. ` : ""}RSI is ${d.rsi.toFixed(0)} daily${Number.isFinite(w.rsi) ? ` and ${w.rsi.toFixed(0)} weekly` : ""}.`;
   const bands = { daily: zoneStudy(B, "daily", done.daily), weekly: zoneStudy(W, "weekly", done.weekly) };
-  const plans = { daily: cardPlan(B, "daily", trend, bands.daily.list)!, weekly: cardPlan(W, "weekly", trend, bands.weekly.list), monthly: cardPlan(monthly(B), "monthly", trend) };
+  const plans = { daily: cardPlan(B, "daily", trend, bands.daily)!, weekly: cardPlan(W, "weekly", trend, bands.weekly), monthly: cardPlan(monthly(B), "monthly", trend) };
   const elliott: string[] = [];
   const warnings = [...h.adjustments], idle = Math.floor((now - Date.parse(`${B[B.length - 1].d}T00:00:00+05:30`)) / 864e5);
   if (idle > 10) warnings.unshift(`No trades in the feed for ${idle} days, so this price is old. Trading may be suspended or very rare.`);
