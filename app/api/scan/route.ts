@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { runDaily } from "@/lib/scan";
 export const dynamic = "force-dynamic";
 export const maxDuration = 800;
-// Called by the schedule in vercel.json at 17:00 IST on weekdays. Set CRON_SECRET in Vercel to refuse everyone else.
+// Called by the schedule in vercel.json at 17:00 IST on weekdays, and again at 19:00, which does nothing if the day is already saved. Set CRON_SECRET in Vercel to refuse everyone else.
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (secret && req.headers.get("authorization") !== `Bearer ${secret}`) return NextResponse.json({ error: "Not allowed" }, { status: 401 });

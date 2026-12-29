@@ -100,6 +100,7 @@ export default function Wave3() {
   return <>
     <section className="card toolbar">
       <div className="heading"><h2>Wave 3 stocks</h2><span className="mute small">Daily chart · close of {day(list.asOf)} · {rs(list.scanned)} stocks scanned</span></div>
+      {list.missing && <p className="warn">This list is old. The scan for {day(list.missing)} did not save, so what you see is from the close of {day(list.asOf)}.</p>}
       <div className="controls">
         <div className="segments" role="group" aria-label="Direction">{([["up", "Rising"], ["down", "Falling"]] as const).map(([d, label]) => <button key={d} type="button" aria-pressed={dir === d} onClick={() => setDir(d)}>{label} <span>{count(d)}</span></button>)}</div>
         <label className="control">Market cap over ₹<input type="number" min={FLOOR} step={500} inputMode="numeric" aria-label="Lowest market cap in rupees crore" value={cap} onChange={e => change(e.target.value)} />cr</label>

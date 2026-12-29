@@ -1,1 +1,1 @@
-{"regions":["bom1"],"framework":"nextjs","crons":[{"path":"/api/scan","schedule":"30 11 * * 1-5"}]}
+{"regions":["bom1"],"framework":"nextjs","buildCommand":"npm test && next build","crons":[{"path":"/api/scan","schedule":"30 11 * * 1-5"},{"path":"/api/scan","schedule":"30 13 * * 1-5"}]}

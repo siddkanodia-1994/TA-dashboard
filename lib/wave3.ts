@@ -19,7 +19,8 @@ export type Reading = { dir: "up" | "down"; stage: BigStage };
 /** `cap` is the market cap in Rs crore on the day `on`. Prices move it from there, and splits do not disturb it. */
 export type Company = { symbol: string; name: string; cap: number; on: string };
 export type Row = { symbol: string; name: string; price: number; bar: string; /** Rs crore. */ mcap: number; daily: Reading | null; weekly: Reading | null; /** How the daily count sits inside the weekly one. */ fit: Fit; /** Past prices were scaled for an apparent demerger, so the count rests on that being right. */ demerged?: boolean; setups: Setup[] };
-export type Wave3List = { asOf: string; scanned: number; rows: Row[] };
+/** `missing` is set only when served: the last trading day, if its scan did not save a list. */
+export type Wave3List = { asOf: string; scanned: number; rows: Row[]; missing?: string | null };
 
 const brief = (b: Reading | null): Reading | null => b && { dir: b.dir, stage: b.stage };
 
