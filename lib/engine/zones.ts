@@ -38,12 +38,12 @@ export function zones(B: Bar[], scale: ZoneScale): Zone[] {
 const SHOWN = 3;
 /**
  * The zones the page lists, highest first: up to three each side of the price with two or more turns, and any the price is in.
- * A single swing low (or a high above the price) joins them when it is nearer than every zone on its side. `room` is how far below the price a low must sit, normally one ATR.
+ * A single swing low (or a high above the price) joins them when it is nearer than every zone on its side.
  * With fewer than two zones on a side, the nearest single swings of either kind fill the gap, because they are the only other references.
  */
-export function listed(all: Zone[], price: number, room: number): Zone[] {
-  const many = all.filter(z => z.touches.length > 1), cap = Math.min(price * 0.995, price - room);
-  const counts = (z: Zone) => (z.lo > price ? z.lo > price * 1.005 && (z.touches.length > 1 || z.touches[0].t === "H") : z.lo < cap && (z.touches.length > 1 || z.touches[0].t === "L"));
+export function listed(all: Zone[], price: number): Zone[] {
+  const many = all.filter(z => z.touches.length > 1);
+  const counts = (z: Zone) => (z.lo > price ? z.lo > price * 1.005 && (z.touches.length > 1 || z.touches[0].t === "H") : z.lo < price && (z.touches.length > 1 || z.touches[0].t === "L"));
   const above = (a: Zone[]) => a.filter(z => z.lo > price), below = (a: Zone[]) => a.filter(z => z.hi < price).reverse();
   const side = (pick: (a: Zone[]) => Zone[]) => { 
     const z = pick(many).slice(0, SHOWN), near = pick(all.filter(counts)).slice(0, 1), fill = pick(all).filter(x => x.touches.length === 1).slice(0, Math.max(0, 2 - z.length));
