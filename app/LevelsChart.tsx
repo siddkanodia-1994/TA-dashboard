@@ -33,7 +33,7 @@ export default function LevelsChart({ bars: all, tf, levels, bigger, averages }:
     o.observe(box.current!); return () => o.disconnect();
   }, []);
   const narrow = w < NARROW, now = levels.find(l => l.name === "Price now")!.price, long = Math.max(...levels.map(l => rupees(l.price).length)) > 7;
-  const TAG = narrow ? (long ? 74 : 58) : long ? 262 : 240, GAP = narrow ? 19 : 24;
+  const TAG = long ? 80 : narrow ? 58 : 66, GAP = 19;
   // The price axis on the left is as wide as its longest price.
   const left = 14 + 6.5 * Math.max(4, rupees(Math.max(...all.map(b => b.h), ...levels.map(l => l.price))).length - 1);
   const right = w - TAG, room = right - 8 - left, fit = room / all.length, share = narrow ? PHONE[tf] : 1;
@@ -61,8 +61,8 @@ export default function LevelsChart({ bars: all, tf, levels, bigger, averages }:
   for (let k = spots.length - 2; k >= 0; k--) up[k] = Math.min(up[k], up[k + 1] - GAP);
   const tags = down.map((v, k) => (v + up[k]) / 2), shift = Math.max(0, 12 - tags[0]) - Math.max(0, tags.at(-1)! - floor + 2);
   tags.forEach((_, k) => { tags[k] += shift; });
-  // Names of the bigger levels sit on their lines at the left, and move down when two would touch.
-  const names = bigger.filter(b => inside(b.price)).sort((a, b) => b.price - a.price).map(b => ({ ...b, at: y(b.price) - 4 }));
+  // Names of the levels sit on their lines at the left, and move down when two would touch.
+  const names = [...bigger.map(b => ({ ...b, text: `${b.label} ${rupees(b.price)}` })), ...(!narrow ? levels.filter(l => l.price !== now).map(l => ({ label: l.name, price: l.price, color: l.color, text: `${l.name} ${signed((l.price / now - 1) * 100)}` })) : [])].filter(b => inside(b.price)).sort((a, b) => b.price - a.price).map(b => ({ ...b, at: y(b.price) - 4 }));
   names.forEach((b, k) => { if (b.at < 10) b.at = y(b.price) + 13; if (k && b.at - names[k - 1].at < 14) b.at = Math.max(y(b.price) + 13, names[k - 1].at + 14); });
   const seen = at && bars[at.i] ? bars[at.i] : null, before = seen && all[hidden - back + at!.i - 1];
   const height = seen ? Math.min(Math.max(at!.y, 12), floor) : 0, onLeft = seen && x(at!.i) > (left + right) / 2;
@@ -84,13 +84,11 @@ export default function LevelsChart({ bars: all, tf, levels, bigger, averages }:
         {levels.map((l, k) => <g key={l.name} opacity={inside(l.price) ? 1 : 0.45}>
           {inside(l.price) && <line x1={left} x2={right} y1={y(l.price)} y2={y(l.price)} stroke={l.color} strokeDasharray={l.price === now ? "1 3" : undefined} opacity={0.6} />}
           {inside(l.price) && <line x1={right} x2={right + 8} y1={y(l.price)} y2={tags[k]} stroke={l.color} opacity={0.4} />}
-          {!narrow && <text x={right + 14} y={tags[k] + 5} fontSize={13} fontWeight={l.price === now ? 600 : 400} fill="#17181a">{l.name}</text>}
-          <text x={narrow ? right + 12 : w - 58} y={tags[k] + (narrow ? 4 : 5)} textAnchor={narrow ? undefined : "end"} fontSize={narrow ? 12 : 14} fontWeight={600} fill={l.color}>{rupees(l.price)}</text>
-          {!narrow && l.price !== now && <text x={w} y={tags[k] + 5} textAnchor="end" fontSize={12} fill="#66686d">{signed((l.price / now - 1) * 100)}</text>}
+          <text x={right + 12} y={tags[k] + 4} fontSize={12} fontWeight={600} fill={l.color}>{rupees(l.price)}</text>
         </g>)}
         {names.map(b => <g key={b.label}>
           {!levels.some(l => l.price === b.price) && <line x1={left} x2={right} y1={y(b.price)} y2={y(b.price)} stroke={b.color} strokeDasharray="6 4" opacity={0.7} />}
-          <text x={left + 2} y={b.at} fontSize={11} fill={b.color} stroke="#fff" strokeWidth={3} paintOrder="stroke">{b.label} {rupees(b.price)}</text>
+          <text x={left + 2} y={b.at} fontSize={12} fontWeight={600} fill={b.color} stroke="#fff" strokeWidth={4} paintOrder="stroke">{b.text}</text>
         </g>)}
         {seen && <g>
           <line x1={x(at!.i)} x2={x(at!.i)} y1={0} y2={floor} stroke="#9aa0a6" strokeDasharray="2 3" />

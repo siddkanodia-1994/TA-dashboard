@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Chart, { View } from "./Chart";
 import Summary from "./Summary";
-import Indicators, { Glance } from "./Indicators";
+import Indicators from "./Indicators";
+import LevelsLedger from "./LevelsLedger";
 import Wave3 from "./Wave3";
 import { TABS, Tab, toTab } from "./tabs";
 import record from "@/lib/record.json";
@@ -13,15 +14,18 @@ import { fullDaily } from "@/lib/full-chart";
 const f = (x: number | null | undefined) => (x == null || !Number.isFinite(x) ? "–" : x.toLocaleString("en-IN", { maximumFractionDigits: x < 100 ? 2 : 0 }));
 const pct = (x: number) => `${x > 0 ? "+" : ""}${x.toFixed(1)}%`;
 
-const VIEWS = [["waves", "Elliott waves"], ["demark", "DeMark"], ["patterns", "Patterns"], ["rsi", "RSI"]] as const;
 const Sections = ({ items }: { items: Section[] }) => <dl className="explain">{items.map(s => <div key={s.title}><dt>{s.title}</dt><dd>{s.text}</dd></div>)}</dl>;
 
+type Seen = { symbol: string; price: number; change: number; day: string };
+const RECENT = "recent-stocks", RAIL = "menu-rail", short = (s: string) => s.replace(/\.(NS|BO)$/, "").replace(/^\^/, "");
+/** One line drawing for each section of the menu. */
+const ICONS: Record<Tab, string> = { levels: "M4 6h16M4 12h10M4 18h16", waves: "M3 18l4-8 3 4 5-10 3 6 3-3", demark: "M9 4L7 20M17 4l-2 16M4 9h17M3 15h17", patterns: "M3 19L12 5l9 14z", rsi: "M3 12h4l3-7 4 14 3-7h4", indicators: "M5 20V10M12 20V4M19 20v-7", signals: "M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4", wave3: "M4 5h16M4 10h16M4 15h16M4 20h10" };
 export default function Page() {
   const [q, setQ] = useState(""); const [hits, setHits] = useState<{ symbol: string; name: string; exchange: string }[]>([]);
   const [note, setNote] = useState(""); const [symbol, setSymbol] = useState(""); const [data, setData] = useState<Analysis | null>(null);
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
-  const [tf, setTf] = useState<"daily" | "weekly">("daily"); const [view, setView] = useState<View>("waves"); const [degree, setDegree] = useState<"big" | "recent">("big");
-  const [tab, setTab] = useState<Tab>("chart");
+  const [tf, setTf] = useState<"daily" | "weekly">("daily"); const [degree, setDegree] = useState<"big" | "recent">("big");
+  const [tab, setTab] = useState<Tab>("levels"), view: View = tab === "demark" || tab === "patterns" || tab === "rsi" ? tab : "waves"; const [rail, setRail] = useState(false); const [seen, setSeen] = useState<Seen[]>([]);
   const [chosen, setChosen] = useState(""); const [chosenRsi, setChosenRsi] = useState(""); const [bands, setBands] = useState(true);
 
   useEffect(() => {
@@ -44,7 +48,7 @@ export default function Page() {
     } catch (e) { const why = e instanceof Error ? e.message : "Could not load"; setErr(quiet ? `The latest refresh failed, so older prices are shown. ${why}` : why); }
     setBusy(false);
   }, []);
-  const pick = (s: string) => { setSymbol(s); setChosen(""); setChosenRsi(""); setQ(""); setHits([]); if (tab === "wave3") setTab("chart"); load(s); };
+  const pick = (s: string) => { setSymbol(s); setChosen(""); setChosenRsi(""); setQ(""); setHits([]); if (tab === "wave3") setTab("levels"); load(s); };
   const open = (t: Tab) => { setTab(t); window.scrollTo(0, 0); };
   useEffect(() => { const u = new URLSearchParams(location.search), s = u.get("s"); setTab(toTab(u.get("tab"))); if (s) { setSymbol(s); load(s); } }, [load]);
   useEffect(() => { if (!symbol) return; const t = setInterval(() => load(symbol, true), 15 * 60 * 1000); return () => clearInterval(t); }, [symbol, load]);
@@ -53,7 +57,7 @@ export default function Page() {
   const started = useRef(false);
   useEffect(() => {
     if (!started.current) { started.current = true; return; }
-    const u = new URLSearchParams(); if (symbol) u.set("s", symbol); if (tab !== "chart") u.set("tab", tab);
+    const u = new URLSearchParams(); if (symbol) u.set("s", symbol); if (tab !== "levels") u.set("tab", tab);
     history.replaceState(null, "", u.size ? `?${u}` : location.pathname);
   }, [symbol, tab]);
 
@@ -104,31 +108,50 @@ export default function Page() {
               </tbody></table>}
             <div className="mute">&ldquo;Followed through&rdquo; is how often price then went two normal {tf === "daily" ? "days'" : "weeks'"} ranges the expected way before going that far the other way. Zones are worked out afresh each {tf === "daily" ? "day" : "week"}, so an event can name slightly different prices from the zones listed now.</div>
   </section>;
+  // The eight stocks opened last, as tabs. Each keeps the price from when it was opened, so an older one shows its date in place of the change.
+  useEffect(() => { try { const x = JSON.parse(localStorage.getItem(RECENT) ?? "[]"); if (Array.isArray(x)) setSeen(x.filter(s => typeof s?.symbol === "string" && Number.isFinite(s.price) && Number.isFinite(s.change) && typeof s.day === "string").slice(0, 8)); setRail(localStorage.getItem(RAIL) === "1"); } catch { /* storage can be blocked */ } }, []);
+  useEffect(() => {
+    if (!data) return; const now = { symbol: data.symbol, price: data.price, change: data.change, day: data.lastBar };
+    setSeen(old => { const next = old.some(x => x.symbol === now.symbol) ? old.map(x => (x.symbol === now.symbol ? now : x)) : [now, ...old].slice(0, 8); try { localStorage.setItem(RECENT, JSON.stringify(next)); } catch { /* the tabs still work for this visit */ } return next; });
+  }, [data]);
+  const time = data && new Date(data.asOf).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" }), title = TABS.find(([id]) => id === tab)![1], stock = tab !== "wave3", today = seen.reduce((a, x) => (x.day > a ? x.day : a), "");
 
   return (
-    <main>
-      <h1>Technical analysis dashboard</h1>
-      <div className="mute">NSE and BSE stocks, ETFs and indices. Rule-based readings from delayed data. Not investment advice.</div>
-      <form className="search" onSubmit={e => { e.preventDefault(); if (hits[0]) pick(hits[0].symbol); }}>
-        <input aria-label="Search stock, ETF or index" placeholder="Type a company, ETF or index name, or an NSE/BSE symbol" value={q} onChange={e => setQ(e.target.value)} />
-        {hits.length > 0 && <ul>{hits.map(h => <li key={h.symbol}><button type="button" onClick={() => pick(h.symbol)}><span>{h.name}</span><span className="mute">{h.symbol}</span></button></li>)}</ul>}
-        {note && <div className="mute small" role="status">{note}</div>}
-      </form>
-      <nav className="pagetabs" aria-label="Sections">
-        {TABS.map(([id, label]) => <button key={id} type="button" aria-current={tab === id ? "page" : undefined} onClick={() => open(id)}>{label}</button>)}
-      </nav>
-      {tab === "wave3" && <Wave3 />}
-      {tab !== "wave3" && !symbol && <div className="card">Search for a stock above to see its {tab === "indicators" ? "indicators" : "chart, levels and signals"}.</div>}
-      {tab !== "wave3" && busy && <div className="card">Loading {symbol}…</div>}
-      {tab !== "wave3" && err && <div className="card dn">{err}</div>}
-      {tab !== "wave3" && data && x && <>
-        <Summary data={data} full={tab === "chart"} />
-        {tab === "indicators" && <Indicators panel={data.panel} />}
-        {tab === "chart" && <>
+    <main className={`aa${rail ? " is-nav-rail" : ""}`}>
+      <aside className="aa-side">
+        <div className="aa-brand"><span className="aa-brand-mark">TA</span><span className="aa-brand-text"><b className="aa-brand-title">TECHNICAL ANALYSIS</b><span className="aa-brand-sub">NSE AND BSE</span></span>
+          <button type="button" className="aa-collapse" aria-label={rail ? "Show the menu" : "Hide the menu"} onClick={() => { setRail(!rail); try { localStorage.setItem(RAIL, rail ? "0" : "1"); } catch { /* the menu still changes for this visit */ } }}><svg viewBox="0 0 24 24"><path d={rail ? "M9 6l6 6-6 6" : "M15 6l-6 6 6 6"} /></svg></button></div>
+        <ul className="aa-nav" aria-label="Sections">
+          {TABS.map(([id, label]) => <li key={id}><button type="button" className="aa-nav-btn" title={label} aria-current={tab === id ? "page" : undefined} onClick={() => open(id)}><svg viewBox="0 0 24 24"><path d={ICONS[id]} /></svg><span className="aa-nav-label">{label}</span></button></li>)}
+        </ul>
+      </aside>
+      <div className="aa-main">
+        <div className="aa-strip">
+          <form className="search" onSubmit={e => { e.preventDefault(); if (hits[0]) pick(hits[0].symbol); }}>
+            <input aria-label="Search stock, ETF or index" placeholder="Search a stock, ETF or index" value={q} onChange={e => setQ(e.target.value)} />
+            {hits.length > 0 && <ul>{hits.map(h => <li key={h.symbol}><button type="button" onClick={() => pick(h.symbol)}><span>{h.name}</span><span className="mute">{h.symbol}</span></button></li>)}</ul>}
+            {note && <div className="mute small" role="status">{note}</div>}
+          </form>
+          {data && stock && <>
+            <span className="aa-chip"><span className="aa-chip-key">{short(data.symbol)}</span><span className="aa-chip-val">₹{data.price.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span><span className={data.change >= 0 ? "up" : "dn"}>{pct(data.change)}</span></span>
+            <span className="aa-chip"><span className="aa-chip-key">TREND</span><span className="aa-chip-val">{data.state}</span></span>
+            <span className="aa-chip-note">{day(data.lastBar)}, {time} IST</span>
+          </>}
+        </div>
+        <h1 className="aa-title">{title}{data && stock && <span className="mute"> · {data.name}</span>}</h1>
+        <div className="aa-body">
+          {stock && seen.length > 0 && <div className="pl-tabs" role="group" aria-label="Recent stocks">{seen.map(x => <button key={x.symbol} type="button" className={`pl-tab${x.symbol === (data?.symbol ?? symbol) ? " is-active" : ""}`} onClick={() => pick(x.symbol)}>{short(x.symbol)}<span className="pl-tab-px">{f(x.price)}{x.day < today ? <span className="pl-tab-chg pl-tab-chg--neu">{day(x.day)}</span> : <span className={`pl-tab-chg pl-tab-chg--${x.change >= 0 ? "pos" : "neg"}`}>{pct(x.change)}</span>}</span></button>)}</div>}
+          {tab === "wave3" && <Wave3 />}
+          {stock && !symbol && <div className="card">Search for a stock above.</div>}
+          {stock && busy && <div className="card">Loading {symbol}…</div>}
+          {stock && err && <div className="card dn">{err}</div>}
+          {stock && data && x && <>
+            {tab === "levels" && <><Summary data={data} /><LevelsLedger data={data} /></>}
+            {tab === "indicators" && <Indicators panel={data.panel} />}
+            {(tab === "waves" || tab === "demark" || tab === "patterns" || tab === "rsi") && <>
         <section className="card">
           <div className="tabs">
             {(["daily", "weekly"] as const).map(v => <button key={v} aria-pressed={tf === v} onClick={() => setTf(v)}>{v === "daily" ? "Daily" : "Weekly"}</button>)}
-            {VIEWS.map(([v, label]) => <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>{label}</button>)}
             {view === "patterns" && <label className="control end"><input type="checkbox" checked={bands} onChange={e => setBands(e.target.checked)} />Shade support and resistance</label>}
           </div>
           {view === "demark" && <div className="plan">
@@ -188,7 +211,8 @@ export default function Page() {
             {pattern && action}
           </div>}
         </div>
-        <Glance panel={data.panel} onOpen={() => open("indicators")} />
+            </>}
+            {tab === "signals" && <>
         <section className="card">
           <h2>Patterns and signals, last 15 trading days</h2>
           {data.forming.map(p => <p key={p.name}><b>{p.name} forming</b> at ₹{f(p.level)}. <span className="mute">{p.note}</span></p>)}
@@ -207,8 +231,11 @@ export default function Page() {
             </tbody></table>}
           <div className="mute">Buy at next open, stop at the signal low, target twice the risk, exit after 60 days, 0.3% cost. A random entry across all stocks averaged {pct(record.buy["Random day (benchmark)"].avg)}. Past results do not predict future ones.</div>
         </details>
-        </>}
-      </>}
+            </>}
+          </>}
+          <p className="aa-note">Rule-based readings from delayed data. Not investment advice.</p>
+        </div>
+      </div>
     </main>
   );
 }

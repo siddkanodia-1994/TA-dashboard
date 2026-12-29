@@ -30,7 +30,7 @@ function Meaning({ row: { daily, weekly } }: { row: Row }) {
   if (daily.note === weekly.note) return <>{daily.tag !== "No data" && <span className="mute">Both: </span>}{cap(daily.note)}</>;
   return <><div><span className="mute">Daily:</span> {cap(daily.note)}</div><div><span className="mute">Weekly:</span> {cap(weekly.note)}</div></>;
 }
-/** Daily against weekly for trend, momentum and money flow. Also shown on the Chart tab. */
+/** Daily against weekly for trend, momentum and money flow. */
 function Compare({ panel }: { panel: Panel }) {
   return (
     <div className="compare">
@@ -40,15 +40,6 @@ function Compare({ panel }: { panel: Panel }) {
         <div className="mute small">From {c.basis}</div>
       </div>)}
     </div>
-  );
-}
-/** The short version for the Chart tab. */
-export function Glance({ panel, onOpen }: { panel: Panel; onOpen: () => void }) {
-  return (
-    <section className="card">
-      <div className="line" style={{ marginBottom: 10 }}><h2 style={{ margin: 0 }}>Indicators at a glance</h2><button type="button" className="more" onClick={onOpen}>See all indicators</button></div>
-      <Compare panel={panel} />
-    </section>
   );
 }
 export default function Indicators({ panel }: { panel: Panel }) {
