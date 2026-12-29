@@ -21,7 +21,7 @@ export default function Score() {
   if (!data) return <div className="card">Loading the scores…</div>;
   const s = data.scores.find(x => x.month === month) ?? data.scores[0], levels = [...(s?.tallies ?? [])].sort((a, b) => a.kind.localeCompare(b.kind) || b.group.localeCompare(a.group, "en", { numeric: true }));
   return <>
-    <section className="card">
+    <section className="card score">
       <h2>Call score{s && <span>All saved calls, prices up to the end of {monthOf(s.month)}</span>}</h2>
       {!s && <p><b>No score yet.</b> The first one covers {monthOf(data.next)} and is due on the evening of {dueOn(data.next)}.</p>}
       {data.waiting && !s && <p className="mute">Saved so far: daily levels for {data.waiting.levels} stocks, and {data.waiting.wave3} stocks waiting for wave 3 on the latest list.</p>}
@@ -33,7 +33,7 @@ export default function Score() {
       {s && s.unread > 0 && <p className="mute small">{s.unread} saved calls are left out, because their prices could not be read.</p>}
       {s && <p className="mute small">Next score: {monthOf(data.next)}, on the evening of {dueOn(data.next)}.</p>}
     </section>
-    {s && <section className="card">
+    {s && <section className="card score">
       <h2>Decided in {monthOf(s.month)} <span>{s.decided.length}</span></h2>
       {!s.decided.length ? <p>No call was decided in this month.</p> : <div className="scroll"><table>
         <thead><tr><th>Stock</th><th>Call</th><th>Saved on</th><th>Decided on</th><th>Result</th></tr></thead>
