@@ -1369,14 +1369,14 @@
   "asOf": "2026-09-24",
   "confirmed": {
    "n": 36850,
-   "hit1": 68,
-   "randomHit1": 66,
-   "stopped": 31,
-   "randomStopped": 32,
-   "avg": -0.1,
-   "randomAvg": -0.2,
+   "hit1": 72,
+   "randomHit1": 70,
+   "stopped": 28,
+   "randomStopped": 28,
+   "avg": -0.2,
+   "randomAvg": -0.3,
    "risk": 7,
-   "rr": 1.09,
+   "rr": 0.89,
    "excess": -0.2,
    "se": 0.09
   },
@@ -1407,16 +1407,16 @@
   "weekly": {
    "stocks": 1593,
    "n": 16407,
-   "hit1": 69,
-   "randomHit1": 68,
+   "hit1": 75,
+   "randomHit1": 75,
    "in5": 33,
    "gap": 8.3
   },
   "monthly": {
    "stocks": 1302,
-   "n": 4413,
-   "hit1": 70,
-   "randomHit1": 70,
+   "n": 5028,
+   "hit1": 87,
+   "randomHit1": 85,
    "in5": 43,
    "gap": 8.3
   }

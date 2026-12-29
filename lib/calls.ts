@@ -6,8 +6,9 @@ import type { Analysis } from "./analyze";
  * 4: support is at least one ATR below the price.
  * 8: targets are the nearest past highs.
  * 9: weekly support needs half an ATR of room, and single swings count old highs as support.
- * 10: support stays until a finished bar closes below it, however close price is. */
-export const RULES_VERSION = 10;
+ * 10: support stays until a finished bar closes below it, however close price is.
+ * 11: targets are past highs only, without an ATR of distance, and projected ones use the last fall from the top. */
+export const RULES_VERSION = 11;
 
 const SCHEMA = `
 create table if not exists calls (

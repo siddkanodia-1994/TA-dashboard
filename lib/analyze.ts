@@ -45,11 +45,11 @@ function frame(B: Bar[], sizes: number[]) {
  * The summary card on one timeframe: its levels and short notes. `done` counts the finished bars and `close` is the last finished day's: levels rest on them alone, so a move during the day shifts nothing.
  * An EMA is named when it lies within `beside` rupees of the support. Null when there is too little history.
  */
-function cardPlan(B: Bar[], tf: LevelFrame, done: number, close: number, trend: string, emas: [number, number][], beside: number) {
-  const now = levelsNow(B.slice(0, done), tf, close); if (!now) return null;
+function cardPlan(B: Bar[], tf: LevelFrame, done: number, close: number, trend: string, emas: [number, number][], beside: number, weeks: Bar[] = []) {
+  const now = levelsNow(B.slice(0, done), tf, close, weeks); if (!now) return null;
   const { support, major, majorTurns, trigger, targets, projected, stop, supportLevel, triggerLevel, atr, levels, lost } = now, [t1, t2] = targets, price = B[B.length - 1].c;
   const unit = { daily: "day", weekly: "week", monthly: "month" }[tf], zone = (z: { lo: number; hi: number } | null, edge: "Top" | "Bottom") => (z && f(z.lo) !== f(z.hi) ? ` ${edge} of the ${band(z)} zone.` : "");
-  // A target with no past high at its price is projected from the gap between support and confirmation.
+  // A target with no past high at its price is projected from the last fall from the top.
   const named = (t: number) => f(t) + (projected[targets.indexOf(t)] ? " (projected)" : ""), closes = tf === "daily" ? "it closes" : `a ${unit} closes`;
   // Measured from the confirmation level, where the plan starts. From today's price the ratio balloons when the stop is just below it.
   const [rr, rr2] = targets.map(t => (t - trigger) / (trigger - stop));
@@ -102,7 +102,7 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
   const trend = `${e200 ? `${above(e200) ? "Above" : "Below"} the 200-day EMA${!above(e200) && lag < 0 ? `, where past breakouts did ${Math.abs(lag)} points worse than the average stock over 60 days` : ""}. ` : ""}RSI is ${d.rsi.toFixed(0)} daily${Number.isFinite(w.rsi) ? ` and ${w.rsi.toFixed(0)} weekly` : ""}.`;
   const bands = { daily: zoneStudy(B, "daily", done.daily), weekly: zoneStudy(W, "weekly", done.weekly) };
   const M = monthly(B), months = M.length - (monthFinished(B[B.length - 1].d, h.asOf, now) ? 0 : 1), shut = B[done.daily - 1].c;
-  const plans = { daily: cardPlan(B, "daily", done.daily, shut, trend, emas, d.atr / 2) ?? cardPlan(B, "daily", B.length, price, trend, emas, d.atr / 2)!, weekly: cardPlan(W, "weekly", done.weekly, shut, trend, emas, d.atr / 2), monthly: cardPlan(M, "monthly", months, shut, trend, emas, d.atr / 2) };
+  const plans = { daily: cardPlan(B, "daily", done.daily, shut, trend, emas, d.atr / 2) ?? cardPlan(B, "daily", B.length, price, trend, emas, d.atr / 2)!, weekly: cardPlan(W, "weekly", done.weekly, shut, trend, emas, d.atr / 2), monthly: cardPlan(M, "monthly", months, shut, trend, emas, d.atr / 2, W.slice(0, done.weekly)) };
   const elliott: string[] = [];
   const warnings = [...h.adjustments], idle = Math.floor((now - Date.parse(`${B[B.length - 1].d}T00:00:00+05:30`)) / 864e5);
   if (idle > 10) warnings.unshift(`No trades in the feed for ${idle} days, so this price is old. Trading may be suspended or very rare.`);
