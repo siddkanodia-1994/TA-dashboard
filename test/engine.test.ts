@@ -368,6 +368,12 @@ test("support has room for a normal day's movement, and a nearer low is still na
   // Half the room, as on monthly: the nearer low is support, and a low less than that below it is not a second support.
   const half = cardLevels(B, [swing("L", 78), swing("L", 84), swing("L", 90)], 16, 0, 0.5);
   assert.deepEqual([half.support, half.major], [90, 78]);
+  // The nearest level counts, not the latest, and an old high the price broke above is one. Targets keep their own spacing.
+  const old = cardLevels(B, [swing("H", 92), swing("L", 85), swing("L", 70), swing("H", 104), swing("H", 109), swing("H", 125)], 10, 0, 0.5, 250, 1);
+  assert.deepEqual([old.support, old.major, old.trigger, old.targets[0]], [92, 85, 104, 125]);
+  // The major support is a level where price turned more than once, before a nearer single turn.
+  const turned = cardLevels(B, [swing("L", 90), swing("L", 80), swing("H", 70), swing("L", 71), swing("H", 104)], 10, 0, 0.5);
+  assert.deepEqual([turned.support, turned.major, turned.majorTurns], [90, 71, 2]);
 });
 test("the card has a plan for each timeframe with enough history, and its levels are in order", () => {
   const at = (n: number) => analyze({ symbol: "X.NS", name: "X", bars: series.slice(0, n).map(b => ({ ...b })), asOf: "2024-06-01T10:00:00Z", adjustments: [] }).plans;

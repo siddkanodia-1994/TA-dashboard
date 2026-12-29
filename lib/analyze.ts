@@ -43,21 +43,24 @@ function frame(B: Bar[], sizes: number[]) {
 }
 /** The summary card on one timeframe: its levels and short notes. An EMA is named when it lies within `beside` rupees of the support. Null when there is too little history. */
 function cardPlan(B: Bar[], tf: keyof typeof LEVEL_FRAMES, trend: string, emas: [number, number][], beside: number, found?: { list: ZoneView[]; highs: number[] }) {
-  const { swing, year, least, room } = LEVEL_FRAMES[tf]; if (B.length < least) return null;
+  const { swing, year, least, room, space } = LEVEL_FRAMES[tf]; if (B.length < least) return null;
   const unit = { daily: "day", weekly: "week", monthly: "month" }[tf], atr = atrSeries(B)[B.length - 1], swings = pivots(B, swing);
-  const single = cardLevels(B, swings, atr, B.length - 1, room, year), banded = found ? zoneLevels(B[B.length - 1].c, atr, found.list, single, found.highs, room) : null;
+  const single = cardLevels(B, swings, atr, B.length - 1, room, year, space), banded = found ? zoneLevels(B[B.length - 1].c, atr, found.list, single, found.highs, room, space) : null;
   // Daily and weekly use the bands of the Patterns tab. There are no monthly bands, so monthly keeps single swings.
-  const { support, near, major, trigger, targets, projected, stop } = banded ?? single, [t1, t2] = targets;
+  const { support, near, major, majorTurns, trigger, targets, projected, stop } = banded ?? single, [t1, t2] = targets;
   const zone = (z: { lo: number; hi: number } | null | undefined, edge: "Top" | "Bottom") => (z && f(z.lo) !== f(z.hi) ? ` ${edge} of the ${band(z)} zone.` : "");
   // A target with no past high at its price is projected from the gap between support and confirmation.
   const named = (t: number) => f(t) + (projected[targets.indexOf(t)] ? " (projected)" : ""), closes = tf === "daily" ? "it closes" : `a ${unit} closes`;
   // Measured from the confirmation level, where the plan starts. From today's price the ratio balloons when the stop is just below it.
   const [rr, rr2] = targets.map(t => (t - trigger) / (trigger - stop));
+  // What kind of level the support is: a band's turns, or the single swing it comes from.
+  const swung = swings.findLast(p => p.p === support), held = found?.list.find(z => z.lo === support), month = (d: string) => new Date(d).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
+  const kind = held ? (held.turns > 1 ? ` Price has turned there ${held.turns} times.` : ` ${f(support)} is ${held.text}.`) : swung ? ` ${f(support)} is the ${swung.t === "H" ? "high" : "low"} of ${month(B[swung.i].d)}.` : "";
   const averages = emas.filter(([, x]) => Math.abs(x - support) < beside).map(([n]) => n);
   const notes = [
     { title: "Trend", text: trend },
     { title: `If ${closes} above ${f(trigger)}`, text: `Opens ${named(t1)}, then ${named(t2)}.${zone(banded?.triggerBand, "Top")}` },
-    { title: `If ${closes} below ${f(support)}`, text: `The view fails.${zone(banded?.supportBand, "Bottom")}${near ? ` A dip below the nearer ${banded ? "support" : "low"} at ${f(near)} is within ${room < 1 ? "half " : ""}a normal ${unit}'s movement (${f(room * atr)}).` : ""}${averages.length ? ` The ${averages.join(" and ")}-day EMA ${averages.length > 1 ? "are" : "is"} close to ${f(support)}.` : ""}${major != null ? ` The major support is then ${f(major)}.` : ""}` },
+    { title: `If ${closes} below ${f(support)}`, text: `The view fails.${zone(banded?.supportBand, "Bottom")}${kind}${near ? ` A dip below the nearer support at ${f(near)} is within ${room < 1 ? "half " : ""}a normal ${unit}'s movement (${f(room * atr)}).` : ""}${averages.length ? ` The ${averages.join(" and ")}-day EMA ${averages.length > 1 ? "are" : "is"} close to ${f(support)}.` : ""}${major != null ? ` The major support is then ${f(major)}${majorTurns > 1 ? `, where price has turned ${majorTurns} times` : ""}.` : ""}` },
   ];
   return { trigger, support, major, targets, rr, rr2, notes };
 }

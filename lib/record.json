@@ -1388,7 +1388,7 @@
    "random20": 33,
    "tight": 34,
    "tightIn5": 7,
-   "breaks": 68677,
+   "breaks": 68680,
    "back10": 69,
    "excess": -0.4,
    "se": 0.19
@@ -1408,18 +1408,18 @@
   "weekly": {
    "stocks": 1593,
    "n": 15979,
-   "hit1": 74,
-   "randomHit1": 73,
-   "in5": 10,
-   "gap": 16
+   "hit1": 73,
+   "randomHit1": 71,
+   "in5": 19,
+   "gap": 12.1
   },
   "monthly": {
    "stocks": 1302,
    "n": 4374,
-   "hit1": 72,
-   "randomHit1": 72,
-   "in5": 16,
-   "gap": 26.9
+   "hit1": 73,
+   "randomHit1": 73,
+   "in5": 28,
+   "gap": 15.8
   }
  },
  "zones": {

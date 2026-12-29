@@ -17,7 +17,7 @@ const all = stocks(process.argv[2]), out: Record<string, unknown> = {};
 const middle = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1];
 let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
 for (const tf of ["weekly", "monthly"] as const) {
-  const { build, ahead: H, jump, swings } = TEST[tf], { least, year, room, swing: used } = LEVEL_FRAMES[tf], rows: Record<string, unknown> = {};
+  const { build, ahead: H, jump, swings } = TEST[tf], { least, year, room, space, swing: used } = LEVEL_FRAMES[tf], rows: Record<string, unknown> = {};
   const sets = all.map(build).filter(B => B.length > least + H + 12);
   for (const swing of swings) {
     const hits: number[] = [], random: number[] = [], in5: number[] = [], gap: number[] = [];
@@ -30,9 +30,9 @@ for (const tf of ["weekly", "monthly"] as const) {
         const p = i - 1; while (known < P.length && P[known].seen <= p) known++;
         while (seen.length < ZP.length && ZP[seen.length].seen <= p) seen.push(ZP[seen.length]);
         if (!usable(i)) continue;
-        const single = cardLevels(B, P.slice(Math.max(0, known - 30), known), atr[p], p, room, year), price = B[p].c;
+        const single = cardLevels(B, P.slice(Math.max(0, known - 30), known), atr[p], p, room, year, space), price = B[p].c;
         const turns = seen.filter(x => x.i > p - WEEKLY_ZONES.window);
-        const l = tf === "weekly" ? zoneLevels(price, atr[p], listed(zonesFrom(turns, atr[p] / price, WEEKLY_ZONES), price, atr[p]), single, seen.filter(x => x.t === "H").map(x => x.p)) : single;
+        const l = tf === "weekly" ? zoneLevels(price, atr[p], listed(zonesFrom(turns, atr[p] / price, WEEKLY_ZONES), price, room * atr[p]), single, seen.filter(x => x.t === "H").map(x => x.p), room, space) : single;
         if (i % 5 === 0) { in5.push(+B.slice(i, i + 5).some((b: Bar) => b.c < l.support)); gap.push(1 - l.support / B[p].c); }
         if (B[i].c > l.trigger && B[p].c <= l.trigger && i - last >= H) {
           last = i; hits.push(first(i, l.stop, l.targets[0]));

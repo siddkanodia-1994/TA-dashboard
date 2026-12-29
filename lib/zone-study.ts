@@ -1,6 +1,7 @@
 import type { Bar } from "./engine/indicators";
 import { atrSeries } from "./engine/indicators";
 import { pivots } from "./engine/elliott";
+import { LEVEL_FRAMES } from "./engine/levels";
 import { zones, zoneEvents, structure, flipped, listed, DAILY_ZONES, WEEKLY_ZONES, EventName, Zone } from "./engine/zones";
 import { rupees as f, day, span, signed, Frame, Section, FOLLOWED } from "./explain";
 import record from "./record.json";
@@ -32,7 +33,7 @@ export function zoneStudy(B: Bar[], tf: Frame, done = B.length) {
     return { lo: z.lo, hi: z.hi, role, away, turn: last.p, turns: k, touches: z.touches.map(t => ({ time: B[t.i].d, value: t.p })),
       text: `${k === 1 ? `a single swing ${last.t === "H" ? "high" : "low"}` : `turned ${k} times, last`} ${on(last.i)}${flipped(z) ? "; has been both support and resistance" : ""}` };
   };
-  const picked = listed(all, price, atr), list: ZoneView[] = picked.map(view), sections: Section[] = [];
+  const picked = listed(all, price, LEVEL_FRAMES[tf].room * atr), list: ZoneView[] = picked.map(view), sections: Section[] = [];
   const up = picked.filter(z => z.lo > price).reverse(), down = picked.filter(z => z.hi < price), inside = picked.filter(z => z.lo <= price && z.hi >= price), r = up[0], d = down[0];
   const room = r ? r.lo - price : null, risk = d ? price - d.lo : null;
   const at = inside.length ? `Price is inside a zone at ${band(inside[0])}, so it is being tested now. A close above ${f(inside[0].hi)} or below ${f(inside[0].lo)} shows which side won. ` : "";
