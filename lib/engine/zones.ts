@@ -1,7 +1,7 @@
 import { Bar, atrSeries } from "./indicators";
 import { pivots, Pivot } from "./elliott";
 // Support and resistance zones, what price has done at them, and the order of its swings.
-// A zone is a narrow price band in which price turned at least twice. Its role depends only on where price is: below price it is support, above it is resistance.
+// A zone is a narrow price band in which price turned at least twice. A single turn is kept as a level of its own. Its role depends only on where price is: below price it is support, above it is resistance.
 /** swing: smallest turn that counts. window: bars looked back. width: narrowest and widest zone, as a share of price. */
 export type ZoneScale = { swing: number; window: number; width: [number, number] };
 // 6% is also the swing size of the summary card's levels.
@@ -12,7 +12,7 @@ export type Zone = { lo: number; hi: number; touches: Pivot[] };
 export const flipped = (z: Zone) => z.touches.some(t => t.t === "H") && z.touches.some(t => t.t === "L");
 /** Zones sit at least this many zone widths apart, or a chart would be striped with them. */
 const APART = 1.5;
-/** Groups swings into bands no wider than one normal bar's range (ATR), fullest band first. Swings just outside a band are left out. Single swings are kept as bands with one touch. */
+/** Groups swings into bands no wider than one normal bar's range (ATR), fullest band first. Swings just outside a band are left out. Single swings are kept as bands with one touch, and never push each other out. */
 export function zonesFrom(swings: Pivot[], atrShare: number, scale: ZoneScale): Zone[] {
   const share = Math.min(scale.width[1], Math.max(scale.width[0], atrShare)), w = 1 + share, clear = 1 + APART * share, out: Zone[] = [];
   let left = [...swings].sort((a, b) => a.p - b.p);
@@ -24,7 +24,7 @@ export function zonesFrom(swings: Pivot[], atrShare: number, scale: ZoneScale): 
       let recent = -1; for (let j = a; j < b; j++) recent = Math.max(recent, left[j].i);
       if (b - a > size || recent > last) { at = a; size = b - a; last = recent; }
     }
-    const hit = left.slice(at, at + size), lo = hit[0].p, hi = hit[size - 1].p; left = left.filter(p => p.p < lo / clear || p.p > hi * clear);
+    const hit = left.slice(at, at + size), lo = hit[0].p, hi = hit[size - 1].p; left = size > 1 ? left.filter(p => p.p < lo / clear || p.p > hi * clear) : left.filter(p => p !== hit[0]);
     out.push({ lo, hi, touches: hit.sort((a, b) => a.i - b.i) });
   }
   return out.sort((a, b) => a.lo - b.lo);
@@ -38,12 +38,17 @@ export function zones(B: Bar[], scale: ZoneScale): Zone[] {
 const SHOWN = 3;
 /**
  * The zones the page lists, highest first: up to three each side of the price with two or more turns, and any the price is in.
- * With fewer than two zones on a side, the nearest single swings fill the gap, because they are the only other references.
+ * A single swing low (or a high above the price) joins them when it is nearer than every zone on its side. `room` is how far below the price a low must sit, normally one ATR.
+ * With fewer than two zones on a side, the nearest single swings of either kind fill the gap, because they are the only other references.
  */
-export function listed(all: Zone[], price: number): Zone[] {
-  const many = all.filter(z => z.touches.length > 1);
+export function listed(all: Zone[], price: number, room: number): Zone[] {
+  const many = all.filter(z => z.touches.length > 1), cap = Math.min(price * 0.995, price - room);
+  const counts = (z: Zone) => (z.lo > price ? z.lo > price * 1.005 && (z.touches.length > 1 || z.touches[0].t === "H") : z.lo < cap && (z.touches.length > 1 || z.touches[0].t === "L"));
   const above = (a: Zone[]) => a.filter(z => z.lo > price), below = (a: Zone[]) => a.filter(z => z.hi < price).reverse();
-  const side = (pick: (a: Zone[]) => Zone[]) => { const z = pick(many).slice(0, SHOWN), one = pick(all).filter(x => x.touches.length === 1).slice(0, Math.max(0, 2 - z.length)); return pick([...z, ...one].sort((a, b) => a.lo - b.lo)); };
+  const side = (pick: (a: Zone[]) => Zone[]) => { 
+    const z = pick(many).slice(0, SHOWN), near = pick(all.filter(counts)).slice(0, 1), fill = pick(all).filter(x => x.touches.length === 1).slice(0, Math.max(0, 2 - z.length));
+    return pick([...new Set([...z, ...near, ...fill])].sort((a, b) => a.lo - b.lo));
+  };
   return [...side(above).reverse(), ...many.filter(z => z.lo <= price && z.hi >= price), ...side(below)];
 }
 
