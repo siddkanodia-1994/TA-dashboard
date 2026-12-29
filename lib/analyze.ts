@@ -41,6 +41,8 @@ function frame(B: Bar[], sizes: number[]) {
     counts: readWaves(B, sizes), demark: demark(B), divergence: rsiDivergence(B), rsiSeries: r,
   };
 }
+/** Date, open, high, low and close. Very low old prices keep four digits, so that none rounds to zero. */
+const compact = (B: Bar[]) => B.map(b => [b.d, ...[b.o, b.h, b.l, b.c].map(x => +(x < 10 ? x.toPrecision(4) : x.toFixed(2)))] as [string, number, number, number, number]);
 export function analyze(h: History, index: Close[] | null = null, now = Date.now()) {
   const B = h.bars;
   if (B.length < 60) throw new Error("Too little price history to analyse (under 60 days)");
@@ -160,9 +162,9 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
   const views = { daily: view(B, d, "daily"), weekly: view(W, w, "weekly") };
   return {
     symbol: h.symbol, name: h.name, asOf: h.asOf, lastBar: B[B.length - 1].d, price, change: (price / prev - 1) * 100,
-    index: !!h.index, state: levels.daily?.trend.text ?? "Sideways", cards: levels, splits: h.splits ?? [], prices: B.map(b => [b.d, ...[b.o, b.h, b.l, b.c].map(x => +x.toFixed(2))] as [string, number, number, number, number]), elliott, warnings, mainCount: main, altCount: alt, waveConflict,
+    index: !!h.index, state: levels.daily?.trend.text ?? "Sideways", cards: levels, splits: h.splits ?? [], prices: compact(B), /** Usable days before the last ten years, for the daily Elliott chart only. `adjusted`: splits or demergers were applied to them. */ older: { prices: compact(h.older ?? []), adjusted: !!h.olderNotes?.length }, elliott, warnings, mainCount: main, altCount: alt, waveConflict,
     daily: strip(d), weekly: strip(w), panel: indicatorPanel(B, W, h.asOf, index, now), forming: views.daily.patterns.filter(p => p.stage === "forming").map(p => ({ name: p.name, level: p.level, note: `Confirmed only by a close ${p.side === "up" ? "above" : "below"} this level.` })), recent, history,
-    charts: { /** Longer when the Elliott count starts earlier, so that all of it is drawn. */ daily: chart(B, d, Math.max(BIG_WINDOW.daily, nested.big ? B.length - nested.big.start.i + 20 : 0)), weekly: chart(W, w, W.length), /** The full history, for the weekly Elliott count only. Null when there is nothing older than ten years. */ long: long && chart(long, { rsiSeries: rsi(long.map(b => b.c)), counts: [], demark: { marks: [] } }, long.length) },
+    charts: { /** The Elliott view draws `fullDaily()` instead. */ daily: chart(B, d, BIG_WINDOW.daily), weekly: chart(W, w, W.length), /** The full history, for the weekly Elliott count only. Null when there is nothing older than ten years. */ long: long && chart(long, { rsiSeries: rsi(long.map(b => b.c)), counts: [], demark: { marks: [] } }, long.length) },
     views,
   };
 }

@@ -8,6 +8,7 @@ import { flatKind, triangleKind, diagonalKind, truncated, tripleThree, extended 
 import { dailyReading, nestDaily } from "../lib/engine/nesting";
 import { bigPicture, majorTurn, wave5Targets } from "../lib/engine/bigpicture";
 import { explainBig } from "../lib/explain";
+import { fullDaily } from "../lib/full-chart";
 import { bigPullback, countPullback, pullbackZone } from "../lib/engine/pullback";
 import { bigCorrection, correction, CORRECTION_SWINGS } from "../lib/engine/correction";
 import { setups, pickRows, read, collect, targetMove, sortLines, FRESH } from "../lib/wave3";
@@ -256,6 +257,13 @@ test("the weekly count reads the full history, so Karnataka Bank's rise from 202
   const days = new Set(long.charts.long!.bars.map(x => x.time)); assert.ok(b.main.every(p => days.has(p.time)));
   assert.deepEqual([long.cards, long.charts.weekly, long.views.weekly.demark, long.views.weekly.zones], [short.cards, short.charts.weekly, short.views.weekly.demark, short.views.weekly.zones]);
   assert.deepEqual(read({ symbol: "T", name: "T", cap: 1000, on: B[0].d }, B, [], full.slice(0, cut))?.last, B.at(-1)!.d);
+});
+test("the daily Elliott chart reaches back to the first price, and the count does not change with it", () => {
+  const full = yearly("2005-01-03", ...Array.from({ length: 90 }, (_, k) => (k % 2 ? 1.2 : 1) * (0.004 + k))), B = full.slice(400), h = { symbol: "T", name: "T", bars: B, asOf: "2030-01-01T00:00:00Z", adjustments: [] };
+  const long = analyze({ ...h, older: full.slice(0, 400) }), short = analyze(h), c = fullDaily(long), days = new Set(c.bars.map(b => b.time));
+  assert.equal(c.bars.length, full.length); assert.equal(c.bars[0].time, full[0].d); assert.ok(c.bars.every(b => b.low > 0)); assert.equal(fullDaily(short).bars.length, B.length);
+  assert.ok([...long.views.daily.big!.main, ...c.waves].every(p => days.has(p.time))); assert.equal(c.sma200.length, full.length - 199);
+  assert.deepEqual([long.charts.daily, long.prices], [short.charts.daily, short.prices]);
 });
 test("a fall still in wave A is not also drawn as a finished a-b-c", () => {
   const b = analyze({ symbol: "T", name: "T", bars: yearly("2016-01-04", 40, 38, 40, 34.2, 81.85, 55.2, 285, 162.2, 370.8, 312, 327, 266.7), asOf: "2030-01-01T00:00:00Z", adjustments: [] }).views.weekly.big!;
