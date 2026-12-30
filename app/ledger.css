@@ -202,3 +202,5 @@ body{background:#f7f7f5}main.aa{max-width:none;margin:0;padding:0;border:0;min-h
 .aa .ledger>p{margin:0;padding:8px 12px}
 .aa .tabs .save{margin:0 8px 6px 0;height:34px}.aa .tabs .save:disabled{opacity:1;color:var(--mute);cursor:default}.aa .tabs .save:not(:disabled){border-color:var(--acc);color:var(--acc)}
 @media(min-width:761px){.aa .panel.from-left{left:0;right:auto}}
+/* The zoom of the Levels chart: minus, a number to type, plus. */
+.aa .tabs .zoom{margin:0 8px 6px 0;white-space:nowrap}.aa .zoom label{display:inline-flex;align-items:center;gap:3px;height:34px;margin:0 -1px 6px 0;padding:0 8px;border:1px solid var(--line);background:#fff;font-size:12.5px;box-sizing:border-box;vertical-align:top}.aa .zoom input{width:36px;border:0;padding:2px 0;font:inherit;font-weight:600;text-align:right;background:none;color:var(--ink)}

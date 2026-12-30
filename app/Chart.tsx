@@ -4,14 +4,17 @@ import { createChart, createSeriesMarkers, createTextWatermark, CandlestickSerie
 import { DemarkMarks } from "./demark-marks";
 import { ZoneBands } from "./zone-bands";
 import { day, signed } from "@/lib/explain";
-import { AXIS_PART, closeScale, EDGE, HEIGHT, nearLevels, RSI_PART } from "@/lib/levels-chart";
+import { AXIS_PART, closeScale, EDGE, HEIGHT, nearLevels, RSI_PART, zoomScale } from "@/lib/levels-chart";
 import type { Analysis, BigChart, DemarkLevels, PatternView, RsiView, ZonesView } from "@/lib/analyze";
 
 export type View = "waves" | "demark" | "patterns" | "rsi";
-type Props = { data: Pick<Analysis["charts"]["daily"], "bars" | "rsi"> & Partial<Analysis["charts"]["daily"]>; /** Equal percentage moves are drawn at equal height. */ log: boolean; /** One line at the average of each zone, not a band. */ single?: boolean; /** Drawn in place of the 20, 50 and 200 period averages. */ averages?: { color: string; points: { time: string; value: number }[] }[]; view: View; /** What one candle covers, for the name of the RSI panel. */ tf: "daily" | "weekly" | "monthly"; /** The DeMark signal whose levels are drawn. */ plan: DemarkLevels; pattern: PatternView | null; /** Support and resistance to shade in the Patterns view. */ zones: ZonesView["list"]; divergence: RsiView["list"][number] | null; trendline: RsiView["trendline"]; /** Bars covered by the Elliott count, or 0. */ waveBars: number; /** The bigger count, when it is the one shown. */ big: BigChart; levels: { price: number; label: string; color: string }[]; /** Bars in view at first, in place of the usual number. */ open?: number; /** Marks the Levels chart, which is short and zoomed in on the levels. Shows the prices of the candle under the cursor in a box, and names what one candle covers. */ priceBox?: "daily" | "weekly" | "monthly" };
+type Props = { data: Pick<Analysis["charts"]["daily"], "bars" | "rsi"> & Partial<Analysis["charts"]["daily"]>; /** Equal percentage moves are drawn at equal height. */ log: boolean; /** One line at the average of each zone, not a band. */ single?: boolean; /** Drawn in place of the 20, 50 and 200 period averages. */ averages?: { color: string; points: { time: string; value: number }[] }[]; view: View; /** What one candle covers, for the name of the RSI panel. */ tf: "daily" | "weekly" | "monthly"; /** The DeMark signal whose levels are drawn. */ plan: DemarkLevels; pattern: PatternView | null; /** Support and resistance to shade in the Patterns view. */ zones: ZonesView["list"]; divergence: RsiView["list"][number] | null; trendline: RsiView["trendline"]; /** Bars covered by the Elliott count, or 0. */ waveBars: number; /** The bigger count, when it is the one shown. */ big: BigChart; levels: { price: number; label: string; color: string }[]; /** Bars in view at first, in place of the usual number. */ open?: number; /** Zoom of the price scale of the Levels chart, in percent. */ zoom?: number; /** Marks the Levels chart, which is short and zoomed in on the levels. Shows the prices of the candle under the cursor in a box, and names what one candle covers. */ priceBox?: "daily" | "weekly" | "monthly" };
 const exact = (v: number) => v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-export default function Chart({ data, view, tf, plan, pattern, zones, divergence, trendline, waveBars, big, levels, log, single = false, averages: own, open, priceBox }: Props) {
+export default function Chart({ data, view, tf, plan, pattern, zones, divergence, trendline, waveBars, big, levels, log, single = false, averages: own, open, zoom = 100, priceBox }: Props) {
   const ref = useRef<HTMLDivElement>(null), [at, setAt] = useState<{ i: number; x: number; y: number } | null>(null);
+  const zoomed = useRef(zoom), rescale = useRef<(() => void) | null>(null);
+  // A new zoom only moves the scale, so the chart keeps the days it was dragged to.
+  useEffect(() => { zoomed.current = zoom; rescale.current?.(); }, [zoom]);
   const height = view === "rsi" ? 600 : priceBox ? HEIGHT : 520;
   useEffect(() => {
     if (!ref.current) return;
@@ -84,7 +87,7 @@ export default function Chart({ data, view, tf, plan, pattern, zones, divergence
     }
     if (priceBox) candles.applyOptions({ autoscaleInfoProvider: (base: () => any) => {
       const view = chart.timeScale().getVisibleLogicalRange(), a = base(), range = view && closeScale(data.bars, [last, ...zones.flatMap(z => [z.lo, z.hi]), ...levels.map(l => l.price)].filter(p => p > 0), view);
-      if (a && range) a.priceRange = range; return a;
+      if (a && range) a.priceRange = zoomScale(range, last, log, zoomed.current); return a;
     } });
     // Pattern lines are straight in rupees, so on a log scale they are drawn bar by bar, or they would miss the prices the rules use.
     const straight = (l: { time: string; value: number }[]) => !log || l.length < 2 ? l : l.flatMap((p, k) => {
@@ -140,11 +143,12 @@ export default function Chart({ data, view, tf, plan, pattern, zones, divergence
       const names = view === "patterns" && zones.length ? Math.min((narrow ? 95 : 205) + (levels.length ? (narrow ? 75 : 125) : 0), wide * (narrow ? 0.55 : 0.45)) : 0, after = Math.round((shown * names) / (wide - names));
       chart.timeScale().setVisibleLogicalRange({ from: n - shown, to: n + Math.max(after, (view === "patterns" && pattern) || (view === "waves" && waveBars > 0) || (drawn && levels.length) ? (phone ? 0 : room) : 5) });
     }
+    if (priceBox) rescale.current = () => candles.priceScale().applyOptions({ autoScale: true });
     if (priceBox) chart.subscribeCrosshairMove(e => {
       const i = e.time && e.point && !e.paneIndex ? data.bars.findIndex(b => b.time === e.time) : -1;
       setAt(i < 0 ? null : { i, x: e.point!.x, y: e.point!.y });
     });
-    return () => { setAt(null); chart.remove(); };
+    return () => { setAt(null); rescale.current = null; chart.remove(); };
   }, [data, view, tf, plan, pattern, zones, divergence, trendline, waveBars, big, levels, log, single, own, open, priceBox, height]);
   const box = <div ref={ref} style={{ height }} />; if (!priceBox) return box;
   const seen = at && data.bars[at.i], before = seen && data.bars[at.i - 1], width = ref.current?.clientWidth ?? 0;
