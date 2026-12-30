@@ -14,7 +14,8 @@ import type { Analysis } from "@/lib/analyze";
 import { day, type Section } from "@/lib/explain";
 import { percent } from "@/lib/turn-sizes";
 import { fullDaily } from "@/lib/full-chart";
-import { FULL_HISTORY, lookText, readLook, writeLook, type LookBack } from "@/lib/look-back";
+import { lookText, writeLook, type LookBack } from "@/lib/look-back";
+import { FIRST_VIEW, readView, writeView, type SavedView } from "@/lib/saved-view";
 import { barsIn, biggerLines, EMAS, levelsChart, offered, RANGES, startRange, type LevelsFrame } from "@/lib/levels-chart";
 
 const f = (x: number | null | undefined) => (x == null || !Number.isFinite(x) ? "–" : x.toLocaleString("en-IN", { maximumFractionDigits: x < 100 ? 2 : 0 }));
@@ -25,8 +26,15 @@ const Sections = ({ items }: { items: Section[] }) => <dl className="explain">{i
 
 /** One shared list, because a new one on each render would redraw the chart. */
 const NO_LINE: Analysis["views"]["daily"]["rsi"]["trendline"] = [];
-/** What is switched off on the Levels chart, remembered by the browser: "weekly", "monthly" or the days of an EMA. */
-const OFF = "card-lines-off", LOOK = "band-look-back", SINGLE = "band-single-line";
+/** Where the browser keeps the view that "Save view" stores. */
+const VIEW = "levels-view";
+/** Until 30 Dec 2026 three switches were remembered one by one. They still count until a view is saved. */
+function storedView(): [view: SavedView, saved: boolean] {
+  try {
+    const text = localStorage.getItem(VIEW); if (text) return [readView(text), true];
+    return [readView(JSON.stringify({ look: localStorage.getItem("band-look-back"), off: JSON.parse(localStorage.getItem("card-lines-off") ?? "null"), single: localStorage.getItem("band-single-line") !== "0" })), false];
+  } catch { return [FIRST_VIEW, false]; /* storage can be blocked */ }
+}
 type Seen = { symbol: string; price: number; change: number; day: string };
 const RECENT = "recent-stocks", RAIL = "menu-rail", short = (s: string) => s.replace(/\.(NS|BO)$/, "").replace(/^\^/, "");
 /** One line drawing for each section of the menu. */
@@ -35,7 +43,7 @@ export default function Page() {
   const [q, setQ] = useState(""); const [hits, setHits] = useState<{ symbol: string; name: string; exchange: string }[]>([]);
   const [note, setNote] = useState(""); const [symbol, setSymbol] = useState(""); const [data, setData] = useState<Analysis | null>(null);
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
-  const [tf, setTf] = useState<"daily" | "weekly">("daily"); const [levelsTf, setLevelsTf] = useState<LevelsFrame>("daily"), [picked, setPicked] = useState<number | null>(null), [phone, setPhone] = useState(false), [off, setOff] = useState<string[]>(["weekly", "monthly"]); const [degree, setDegree] = useState<"big" | "recent">("big");
+  const [tf, setTf] = useState<"daily" | "weekly">("daily"); const [levelsTf, setLevelsTf] = useState<LevelsFrame>("daily"), [picked, setPicked] = useState<SavedView["months"]>({}), [phone, setPhone] = useState(false), [off, setOff] = useState(FIRST_VIEW.off); const [degree, setDegree] = useState<"big" | "recent">("big");
   const [tab, setTab] = useState<Tab>("levels"), view: View = tab === "demark" || tab === "patterns" || tab === "rsi" ? tab : "waves"; const [rail, setRail] = useState(false); const [seen, setSeen] = useState<Seen[]>([]);
   const [chosen, setChosen] = useState(""); const [chosenRsi, setChosenRsi] = useState(""); const [bands, setBands] = useState(true), [single, setSingle] = useState(true), [log, setLog] = useState(true);
 
@@ -46,7 +54,7 @@ export default function Page() {
     return () => { clearTimeout(t); c.abort(); };
   }, [q]);
 
-  const [look, setLook] = useState<LookBack>(FULL_HISTORY), wanted = useRef("0,0,0");
+  const [look, setLook] = useState<LookBack>(FIRST_VIEW.look), wanted = useRef(writeLook(FIRST_VIEW.look));
   const asked = useRef(0);
   const load = useCallback(async (s: string, quiet = false) => {
     const turn = ++asked.current; // Only the latest request may change the page, or a slow answer would show the wrong stock.
@@ -62,9 +70,10 @@ export default function Page() {
   }, []);
   const pick = (s: string) => { setSymbol(s); setChosen(""); setChosenRsi(""); setQ(""); setHits([]); if (!stock) setTab("levels"); load(s); };
   const open = (t: Tab) => { setTab(t); window.scrollTo(0, 0); };
-  const pickLook = (l: LookBack) => { setLook(l); wanted.current = writeLook(l); try { localStorage.setItem(LOOK, wanted.current); } catch { /* the choice still applies to this visit */ } if (symbol) load(symbol, true); };
-  // The saved look-back is read before the first stock loads.
-  useEffect(() => { try { setSingle(localStorage.getItem(SINGLE) !== "0"); const l = readLook(localStorage.getItem(LOOK)); setLook(l); wanted.current = writeLook(l); } catch { /* storage can be blocked */ } const u = new URLSearchParams(location.search), s = u.get("s"); setTab(toTab(u.get("tab"))); if (s) { setSymbol(s); load(s); } }, [load]);
+  const pickLook = (l: LookBack) => { setLook(l); wanted.current = writeLook(l); if (symbol) load(symbol, true); };
+  // The saved view is read before the first stock loads, because its look-back is sent with the request.
+  const [kept, setKept] = useState(""), [unsaved, setUnsaved] = useState(false);
+  useEffect(() => { const [v, saved] = storedView(); if (saved) setKept(writeView(v)); setLevelsTf(v.tf); setPicked(v.months); setOff(v.off); setBands(v.bands); setSingle(v.single); setLook(v.look); wanted.current = writeLook(v.look); const u = new URLSearchParams(location.search), s = u.get("s"); setTab(toTab(u.get("tab"))); if (s) { setSymbol(s); load(s); } }, [load]);
   useEffect(() => { if (!symbol) return; const t = setInterval(() => load(symbol, true), 15 * 60 * 1000); return () => clearInterval(t); }, [symbol, load]);
 
   // Keeps the address in step with the stock and tab. The first run is skipped, because the address has not been read yet.
@@ -115,8 +124,7 @@ export default function Page() {
   // The Levels chart keeps its own timeframe, because only it has a monthly one.
   const main = useMemo(() => (data && tab === "levels" ? levelsChart(data, levelsTf) : null), [data, tab, levelsTf]);
   const emas = useMemo(() => main?.averages.filter(a => !off.includes(String(a.days))) ?? [], [main, off]), bigger = useMemo(() => (data && levelsTf === "daily" ? biggerLines(data.plans, off, phone) : []), [data, levelsTf, off, phone]);
-  useEffect(() => { try { const x = JSON.parse(localStorage.getItem(OFF) ?? "null"); if (Array.isArray(x)) setOff(x); } catch { /* storage can be blocked or hold something else */ } }, []);
-  const toggle = (id: string) => { const next = off.includes(id) ? off.filter(x => x !== id) : [...off, id]; setOff(next); try { localStorage.setItem(OFF, JSON.stringify(next)); } catch { /* the choice still applies to this visit */ } };
+  const toggle = (id: string) => setOff(off.includes(id) ? off.filter(x => x !== id) : [...off, id]);
   /** The levels of the table for the timeframe on the chart, which the notes describe. */
   const own = data?.plans[levelsTf] ?? null;
   const linesMenu = data && <Menu title="Lines" label="Lines on the chart">
@@ -126,10 +134,13 @@ export default function Page() {
   </Menu>;
   const mainZones = useMemo(() => (!data || !bands ? [] : levelsTf === "monthly" ? data.monthlyZones : data.views[levelsTf].zones.list), [data, bands, levelsTf]);
   useEffect(() => { const m = matchMedia("(max-width:640px)"), set = () => setPhone(m.matches); set(); m.addEventListener("change", set); return () => m.removeEventListener("change", set); }, []);
-  const ranges = data ? offered((data.older.prices[0] ?? data.prices[0])[0], data.lastBar) : [], months = Math.min(picked ?? startRange(levelsTf, phone), ranges.at(-1) ?? 120);
+  const ranges = data ? offered((data.older.prices[0] ?? data.prices[0])[0], data.lastBar) : [], months = Math.min(picked[levelsTf] ?? startRange(levelsTf, phone), ranges.at(-1) ?? 120);
   // Shared by the Levels chart and the Patterns section.
-  const pickSingle = (on: boolean) => { setSingle(on); try { localStorage.setItem(SINGLE, on ? "1" : "0"); } catch { /* the choice still applies to this visit */ } };
-  const shade = <><label className="control end"><input type="checkbox" checked={bands} onChange={e => setBands(e.target.checked)} />Support and resistance</label><span className="ranges" role="group" aria-label="Show each level as">{([[false, "Bands"], [true, "Average"]] as const).map(([v, label]) => <button key={label} aria-pressed={single === v} disabled={!bands} title={v ? "One line at the average price of the turns" : "From the lowest to the highest turn"} onClick={() => pickSingle(v)}>{label}</button>)}</span></>;
+  const now = writeView({ tf: levelsTf, months: picked, look, off, bands, single });
+  const saveView = () => { try { localStorage.setItem(VIEW, now); setKept(now); setUnsaved(false); } catch { setUnsaved(true); } };
+  const keep = <button type="button" className="control save" disabled={now === kept} title="Opens the charts this way next time, in this browser. The log scale is always on when you return." onClick={saveView}>{now === kept ? "View saved" : "Save view"}</button>;
+  const unsavedNote = unsaved && <p className="warn">This browser does not allow the page to save the view.</p>;
+  const shade = <><label className="control end"><input type="checkbox" checked={bands} onChange={e => setBands(e.target.checked)} />Support and resistance</label><span className="ranges" role="group" aria-label="Show each level as">{([[false, "Bands"], [true, "Average"]] as const).map(([v, label]) => <button key={label} aria-pressed={single === v} disabled={!bands} title={v ? "One line at the average price of the turns" : "From the lowest to the highest turn"} onClick={() => setSingle(v)}>{label}</button>)}</span></>;
   // On at every visit, by the owner's choice, so the browser does not remember it.
   const scale = <label className="control log" title="Equal percentage moves are drawn at equal height"><input type="checkbox" checked={log} onChange={e => setLog(e.target.checked)} />Log</label>;
   const turnsFailed = data?.turns.failed && <p className="warn">The saved turn sizes could not be read, so the standard 6% and 10% are used.</p>;
@@ -184,8 +195,8 @@ export default function Page() {
           {stock && data && x && <>
             {tab === "levels" && <>
         <section className="card">
-          <div className="tabs">{([["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"]] as const).map(([v, label]) => <button key={v} aria-pressed={levelsTf === v} onClick={() => { setLevelsTf(v); setPicked(null); }}>{label}</button>)}<span className="ranges" role="group" aria-label="Period">{RANGES.map(([label, n]) => <button key={n} aria-pressed={months === n} disabled={!ranges.includes(n)} title={ranges.includes(n) ? undefined : "Too little price history"} onClick={() => setPicked(n)}>{label}</button>)}</span>{shade}{scale}<LookBackMenu look={look} tf={levelsTf} pick={pickLook} />{linesMenu}</div>
-          {turnsFailed}
+          <div className="tabs">{([["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"]] as const).map(([v, label]) => <button key={v} aria-pressed={levelsTf === v} onClick={() => setLevelsTf(v)}>{label}</button>)}<span className="ranges" role="group" aria-label="Period">{RANGES.map(([label, n]) => <button key={n} aria-pressed={months === n} disabled={!ranges.includes(n)} title={ranges.includes(n) ? undefined : "Too little price history"} onClick={() => setPicked({ ...picked, [levelsTf]: n })}>{label}</button>)}</span>{shade}{scale}<TurnSizes turns={data.turns} tf={levelsTf} saved={() => load(symbol, true)} /><LookBackMenu look={look} tf={levelsTf} pick={pickLook} />{linesMenu}{keep}</div>
+          {turnsFailed}{unsavedNote}
           {main && <Chart data={main} averages={emas} view="patterns" plan={null} pattern={null} zones={mainZones} divergence={null} trendline={NO_LINE} waveBars={0} big={null} levels={bigger} log={log} single={single} open={barsIn(main.bars, data.lastBar, months)} priceBox={levelsTf} />}
           <div className="key">{emas.map(a => <span key={a.days}><i style={{ background: a.color }} />EMA {a.days}</span>)}</div>
           <div className="mute">Drag the chart for earlier prices. Averages are of daily closes. Lower panel: RSI (14).{mainZones.length ? `${single ? SINGLES : BANDS} They come from turns ${lookText(data.look[levelsTf])}.` : ""}{data.older.adjusted && mainZones.some(z => z.touches[0].time < data.prices[0][0]) ? " Some turns are over ten years old, and those prices were adjusted for splits or demergers." : ""}{bigger.length ? " Dashed lines are the weekly and monthly levels of the table below." : ""}</div>
@@ -203,8 +214,9 @@ export default function Page() {
             {view === "patterns" && <LookBackMenu look={look} tf={tf} pick={pickLook} />}
             {view === "patterns" && shade}
             {scale}
+            {view === "patterns" && keep}
           </div>
-          {view === "patterns" && turnsFailed}
+          {view === "patterns" && turnsFailed}{view === "patterns" && unsavedNote}
           {view === "demark" && <div className="plan">
             <div><b>{plan ? plan.heading : `No ${tf} 9 or 13 is in play`}</b> <span className="mute">{plan ? plan.status : `${data.views[tf].noPlan} The general levels from the daily chart are drawn instead.`}</span></div>
             <div className="levels">{[...levels].sort((a, b) => b.price - a.price).map(l => <div key={l.label} style={{ borderLeft: `3px solid ${l.color}`, paddingLeft: 10 }}>{l.label[0].toUpperCase() + l.label.slice(1)}<b style={{ color: l.color }}>₹{f(l.price)}</b></div>)}</div>
