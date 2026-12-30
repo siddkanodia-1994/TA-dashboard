@@ -52,3 +52,17 @@ export const TALL = { first: 100, least: 50, most: 200, step: 10 };
 export const tallLimits = (v: number) => (Number.isFinite(v) ? Math.min(TALL.most, Math.max(TALL.least, Math.round(v))) : TALL.first);
 /** Pixels at a percentage. The RSI panel and the axis keep their size, so all of the change goes to the prices. */
 export const tallPixels = (percent: number, fill: number) => Math.max(240, Math.round((fill * percent) / 100));
+type Scale = { minValue: number; maxValue: number };
+/** Rupees (or log rupees) per pixel of the price panel, whose own height is `pane` before any room is added below it. */
+const perPixel = (r: Scale, pane: number, log: boolean) => (log ? Math.log(r.maxValue / r.minValue) : r.maxValue - r.minValue) / (pane * (1 - 2 * EDGE));
+/** Pixels to add below the chart until `low` fits, without moving any level. None if it already fits. */
+export function roomBelow(r: Scale, low: number, pane: number, log: boolean) {
+  const drop = log ? Math.log(r.minValue / low) : r.minValue - low, u = perPixel(r, pane, log);
+  return drop > 0 && u > 0 ? Math.ceil(drop / u / (1 - EDGE)) : 0;
+}
+/** The price scale once `extra` pixels are added below: every price keeps its distance from the top of the chart. */
+export function scaleBelow(r: Scale, pane: number, extra: number, log: boolean): Scale {
+  if (!extra) return r;
+  const u = perPixel(r, pane, log), to = (p: number) => (log ? Math.log(p) : p), back = (v: number) => (log ? Math.exp(v) : v), top = to(r.maxValue) - u * EDGE * extra;
+  return { minValue: back(top - u * (pane + extra) * (1 - 2 * EDGE)), maxValue: back(top) };
+}
