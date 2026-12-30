@@ -11,7 +11,7 @@ import { dailyReading, nestDaily } from "../lib/engine/nesting";
 import { bigPicture, majorTurn, wave5Targets } from "../lib/engine/bigpicture";
 import { explainBig } from "../lib/explain";
 import { fullDaily } from "../lib/full-chart";
-import { barsIn, biggerLines, closeScale, fillHeight, HEIGHT, levelsChart, offered, roomBelow, scaleBelow, tallLimits, tallPixels } from "../lib/levels-chart";
+import { barsIn, biggerLines, closeScale, drawnZones, fillHeight, HEIGHT, levelsChart, offered, roomBelow, scaleBelow, tallLimits, tallPixels } from "../lib/levels-chart";
 import { bigPullback, countPullback, pullbackZone } from "../lib/engine/pullback";
 import { bigCorrection, correction, CORRECTION_SWINGS } from "../lib/engine/correction";
 import { setups, pickRows, read, collect, targetMove, sortLines, FRESH } from "../lib/wave3";
@@ -846,10 +846,15 @@ test("a stock listed under 14 weeks ago can be analysed", () => {
 });
 test("a saved view comes back as it was, and damaged ones fall back to the first view", () => {
   assert.deepEqual(readView(null), FIRST_VIEW); assert.deepEqual(readView("{oops"), FIRST_VIEW); assert.deepEqual(readView("7"), FIRST_VIEW); assert.deepEqual(readView("{}"), FIRST_VIEW);
-  const mine = { tf: "weekly" as const, months: { daily: 36, monthly: 1200 }, look: readLook("2,5,0"), off: ["weekly", "20"], bands: false, single: false, log: false, tall: { daily: 135, weekly: 80, monthly: 100 } };
+  const mine = { tf: "weekly" as const, months: { daily: 36, monthly: 1200 }, look: readLook("2,5,0"), off: ["weekly", "20"], bands: false, single: false, fourth: true, log: false, tall: { daily: 135, weekly: 80, monthly: 100 } };
   assert.deepEqual(readView(writeView(mine)), mine);
   assert.equal(writeView({ ...mine, off: ["20", "weekly"], months: { monthly: 1200, daily: 36 } }), writeView(mine), "the order of clicks does not count as a change");
   assert.deepEqual(readView('{"tf":"hourly","months":{"daily":7},"look":"9","off":["x","50"]}'), { ...FIRST_VIEW, off: ["50"] });
+});
+test("the lowest support stays hidden until it is asked for, also in a view saved before", () => {
+  const list = ["resistance", "resistance", "resistance", "resistance", "at price", "support", "support", "support", "support"].map((role, i) => ({ role, i }));
+  assert.deepEqual(drawnZones(list, false).map(z => z.i), [0, 1, 2, 3, 4, 5, 6, 7]); assert.deepEqual(drawnZones(list, true), list); assert.deepEqual(drawnZones(list.slice(0, 8), false), list.slice(0, 8));
+  assert.equal(readView('{"single":true}').fourth, false);
 });
 test("the height of the Levels chart stays within its limits, and one saved before it filled the window opens at 100%", () => {
   assert.deepEqual([10, 137.4, 9999, NaN].map(tallLimits), [50, 137, 200, 100]); assert.equal(tallPixels(100, 520), 520); assert.equal(tallPixels(80, 500), 400);

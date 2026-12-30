@@ -10,16 +10,18 @@ export type SavedView = {
   /** What the Lines menu has switched off: "weekly", "monthly" or the days of an EMA. */
   off: string[];
   bands: boolean; single: boolean;
+  /** Also draws the supports beyond the nearest three. */
+  fourth: boolean;
   /** The log price scale, on every price chart. */
   log: boolean;
   /** Height of the Levels chart on each timeframe, in percent of the one that fills the window. Saved as `fill`, which was one number for all three at first: a `tall` from before that was a percentage of 380 pixels, so it no longer counts. */
   tall: Record<LevelsFrame, number>;
 };
-export const FIRST_VIEW: SavedView = { tf: "daily", months: {}, look: FULL_HISTORY, off: ["weekly", "monthly"], bands: true, single: true, log: true, tall: { daily: TALL.first, weekly: TALL.first, monthly: TALL.first } };
+export const FIRST_VIEW: SavedView = { tf: "daily", months: {}, look: FULL_HISTORY, off: ["weekly", "monthly"], bands: true, single: true, fourth: false, log: true, tall: { daily: TALL.first, weekly: TALL.first, monthly: TALL.first } };
 const LINES = ["weekly", "monthly", ...EMAS.map(([days]) => String(days))];
 export const writeView = (v: SavedView) => JSON.stringify({
   tf: v.tf, months: Object.fromEntries(FRAMES.flatMap(tf => (v.months[tf] ? [[tf, v.months[tf]]] : []))), look: writeLook(v.look),
-  off: LINES.filter(id => v.off.includes(id)), bands: v.bands, single: v.single, log: v.log, fill: Object.fromEntries(FRAMES.map(tf => [tf, v.tall[tf]])),
+  off: LINES.filter(id => v.off.includes(id)), bands: v.bands, single: v.single, fourth: v.fourth, log: v.log, fill: Object.fromEntries(FRAMES.map(tf => [tf, v.tall[tf]])),
 });
 /** Reads a saved view. Anything missing or unknown falls back to the first view. */
 export function readView(text: string | null | undefined): SavedView {
@@ -33,6 +35,6 @@ export function readView(text: string | null | undefined): SavedView {
     months: Object.fromEntries(FRAMES.flatMap(tf => (RANGES.some(([, n]) => n === kept[tf]) ? [[tf, kept[tf]]] : []))),
     look: readLook(typeof x.look === "string" ? x.look : null),
     off: Array.isArray(off) ? LINES.filter(id => off.includes(id)) : FIRST_VIEW.off,
-    bands: x.bands !== false, single: x.single !== false, log: x.log !== false, tall: { daily: height("daily"), weekly: height("weekly"), monthly: height("monthly") },
+    bands: x.bands !== false, single: x.single !== false, fourth: x.fourth === true, log: x.log !== false, tall: { daily: height("daily"), weekly: height("weekly"), monthly: height("monthly") },
   };
 }
