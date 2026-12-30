@@ -20,6 +20,7 @@ import { adjust, eras, misscaled, toBars } from "../lib/data";
 import { scan, follow, chartPatterns, slipBack, DAILY, WEEKLY, STRONG } from "../lib/engine/shapes";
 import { zones, zonesFrom, listed, zoneEvents, structure, DAILY_ZONES, WEEKLY_ZONES, MONTHLY_ZONES } from "../lib/engine/zones";
 import { zoneStudy, monthlyBands, inTheWay } from "../lib/zone-study";
+import { FULL_HISTORY, readLook, writeLook } from "../lib/look-back";
 import { divergences, rsiEvents } from "../lib/engine/rsi";
 import { allSignals, analyze, simulate } from "../lib/analyze";
 
@@ -256,9 +257,9 @@ test("the weekly count reads the full history, so Karnataka Bank's rise from 202
   assert.equal(short.views.weekly.big!.stage, "wave 2"); assert.equal(short.charts.long, null);
   const b = long.views.weekly.big!; assert.equal(b.stage, "wave 4");
   assert.deepEqual(b.main.map(p => `${p.label} ${Math.round(p.value)}`), ["0 5", "(1) 195", "(2) 34", "(3) 371", "(4)? 267"]); assert.equal(b.levels.invalid, 195);
-  // Every point must exist on the chart it is drawn on, and nothing but the Elliott count may change.
+  // Every point must exist on the chart it is drawn on, and nothing but the Elliott count and the bands may change.
   const days = new Set(long.charts.long!.bars.map(x => x.time)); assert.ok(b.main.every(p => days.has(p.time)));
-  assert.deepEqual([long.plans, long.charts.weekly, long.views.weekly.demark, long.views.weekly.zones], [short.plans, short.charts.weekly, short.views.weekly.demark, short.views.weekly.zones]);
+  assert.deepEqual([long.plans, long.charts.weekly, long.views.weekly.demark], [short.plans, short.charts.weekly, short.views.weekly.demark]);
   assert.deepEqual(read({ symbol: "T", name: "T", cap: 1000, on: B[0].d }, B, [], full.slice(0, cut))?.last, B.at(-1)!.d);
 });
 test("the daily Elliott chart reaches back to the first price, and the count does not change with it", () => {
@@ -645,12 +646,12 @@ test("zones never overlap, stay narrow and hold every touch", () => {
 test("the Levels chart keeps every bar of each timeframe, and reads its averages from daily closes", () => {
   const w = walks[0], prices = w.map(b => [b.d, b.o, b.h, b.l, b.c] as [string, number, number, number, number]), closes = w.map(b => b.c), last = w.at(-1)!;
   for (const [tf, set] of [["daily", w], ["weekly", weekly(w)], ["monthly", monthly(w)]] as const) {
-    const c = levelsChart({ prices }, tf); assert.equal(c.bars.length, set.length); assert.equal(c.bars.at(-1)!.close, last.c); assert.equal(c.rsi.at(-1)!.time, set.at(-1)!.d);
+    const cut = 400, c = levelsChart({ prices: prices.slice(cut), older: { prices: prices.slice(0, cut), adjusted: false } }, tf); assert.equal(c.bars.length, set.length); assert.equal(c.bars.at(-1)!.close, last.c); assert.equal(c.rsi.at(-1)!.time, set.at(-1)!.d);
     assert.deepEqual(c.averages.map(a => a.days), [20, 50, 100, 200]);
     for (const a of c.averages) { assert.equal(a.points.at(-1)!.value, emaLine(closes, a.days).at(-1)); const p = a.points[a.points.length >> 1], next = set[set.findIndex(b => b.d === p.time) + 1].d; assert.equal(p.value, emaLine(closes, a.days)[w.findLastIndex(b => b.d < next)]); }
     const n = barsIn(c.bars, last.d, 12); assert.ok(n > 0 && c.bars.at(-n)!.time >= `${+last.d.slice(0, 4) - 1}` && n < c.bars.length);
   }
-  assert.deepEqual(offered("2026-02-01", "2026-12-30"), [6, 12]); assert.deepEqual(offered("2026-10-01", "2026-12-30"), [6]); assert.deepEqual(offered("2016-12-30", "2026-12-30"), [6, 12, 36, 60, 120]);
+  assert.deepEqual(offered("2026-02-01", "2026-12-30"), [6, 12]); assert.deepEqual(offered("2026-10-01", "2026-12-30"), [6]); assert.deepEqual(offered("2016-12-30", "2026-12-30"), [6, 12, 36, 60, 120]); assert.equal(offered("2003-01-01", "2026-12-30").at(-1), 1200);
 });
 test("weekly and monthly lines share a line when equal, and follow the switches", () => {
   const p = (support: number, trigger: number) => ({ support, trigger }), plans = { daily: p(1, 2), weekly: p(90, 120), monthly: p(80, 120) } as any;
@@ -664,6 +665,21 @@ test("monthly bands come from finished months only", () => {
     for (const z of list) { assert.ok(z.hi / z.lo <= 1 + MONTHLY_ZONES.width[1] + 1e-9); assert.ok(z.touches.every(t => t.time < M[done].d && t.value >= z.lo && t.value <= z.hi)); }
   }
   assert.deepEqual(monthlyBands([], 0), []);
+});
+test("the single line of a band is the average price of its turns", () => {
+  for (const w of walks) for (const z of [...zoneStudy(w, "daily").list, ...zoneStudy(weekly(w), "weekly").list, ...monthlyBands(monthly(w), monthly(w).length)]) {
+    assert.ok(Math.abs(z.average - z.touches.reduce((s, t) => s + t.value, 0) / z.turns) < 1e-9 && z.average >= z.lo - 1e-9 && z.average <= z.hi + 1e-9);
+  }
+});
+test("the look-back limits the turns of the bands, starts on the full history and leaves the levels alone", () => {
+  assert.deepEqual(readLook(null), FULL_HISTORY); assert.deepEqual(readLook("2,5,0"), { daily: 2, weekly: 5, monthly: 0 }); assert.deepEqual(readLook("7,x,-1"), FULL_HISTORY); assert.equal(writeLook(readLook("2,5,10")), "2,5,10");
+  for (const w of walks) {
+    const cut = 400, last = w.at(-1)!.d, at = (look?: string) => analyze({ symbol: "T.NS", name: "T", older: structuredClone(w.slice(0, cut)), bars: structuredClone(w.slice(cut)), asOf: `${last}T12:00:00Z`, adjustments: [] }, null, Date.parse(`${last}T12:00:00Z`), undefined, look == null ? undefined : readLook(look));
+    const all = at(), short = at("1,0,0"), first = w[w.length - 251].d, whole = zoneStudy(w, "daily");
+    assert.deepEqual(all.views.daily.zones.list, whole.list, "older prices count, and dates line up");
+    assert.ok(short.views.daily.zones.list.every(z => z.touches.every(t => t.time >= first))); assert.deepEqual(short.views.weekly.zones.list, all.views.weekly.zones.list); assert.deepEqual(short.plans, all.plans);
+    assert.ok(short.views.daily.zones.untested.includes("full price history") && !all.views.daily.zones.untested);
+  }
 });
 test("another turn size changes the Patterns zones and says that the record is for the standard one, but leaves the card alone", () => {
   for (const w of walks) {
