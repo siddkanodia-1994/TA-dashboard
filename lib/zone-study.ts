@@ -35,7 +35,8 @@ export function zoneStudy(B: Bar[], tf: Frame, done = B.length, scale: ZoneScale
   };
   // Larger turns can pass over a nearer single turn that the summary card shows, so the nearest one of the card's own size stays as a thin line.
   const small = scale.own ? pivots(F, scale.swing).filter(p => p.i > done - 1 - scale.window) : [];
-  const picked = withNearest(listed(all, price), small, price).sort((a, b) => b.lo - a.lo), list: ZoneView[] = picked.map(view), sections: Section[] = [];
+  // One right beside a band adds nothing and its name would print over the band's.
+  const bands = listed(all, price), picked = withNearest(bands, small.filter(p => !bands.some(z => p.p > z.lo / 1.015 && p.p < z.hi * 1.015)), price).sort((a, b) => b.lo - a.lo), list: ZoneView[] = picked.map(view), sections: Section[] = [];
   const up = picked.filter(z => z.lo > price).reverse(), down = picked.filter(z => z.hi < price), inside = picked.filter(z => z.lo <= price && z.hi >= price), r = up[0], d = down[0];
   const room = r ? r.lo - price : null, risk = d ? price - d.lo : null;
   const at = inside.length ? `Price is inside a zone at ${band(inside[0])}, so it is being tested now. A close above ${f(inside[0].hi)} or below ${f(inside[0].lo)} shows which side won. ` : "";
