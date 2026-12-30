@@ -11,7 +11,7 @@ import { dailyReading, nestDaily } from "../lib/engine/nesting";
 import { bigPicture, majorTurn, wave5Targets } from "../lib/engine/bigpicture";
 import { explainBig } from "../lib/explain";
 import { fullDaily } from "../lib/full-chart";
-import { barsIn, biggerLines, closeScale, fillHeight, HEIGHT, levelsChart, offered, tallLimits, tallPixels } from "../lib/levels-chart";
+import { barsIn, biggerLines, closeScale, fillHeight, HEIGHT, levelsChart, offered, roomBelow, scaleBelow, tallLimits, tallPixels } from "../lib/levels-chart";
 import { bigPullback, countPullback, pullbackZone } from "../lib/engine/pullback";
 import { bigCorrection, correction, CORRECTION_SWINGS } from "../lib/engine/correction";
 import { setups, pickRows, read, collect, targetMove, sortLines, FRESH } from "../lib/wave3";
@@ -848,6 +848,15 @@ test("the height of the Levels chart stays within its limits, and one saved befo
   assert.deepEqual([10, 137.4, 9999, NaN].map(tallLimits), [50, 137, 200, 100]); assert.equal(tallPixels(100, 520), 520); assert.equal(tallPixels(80, 500), 400);
   assert.deepEqual([[860, 300], [844, 760], [1600, 300]].map(([h, top]) => fillHeight(h, top)), [520, HEIGHT, 900], "a phone keeps the least height");
   assert.equal(readView('{"log":false}').tall, 100); assert.equal(readView('{"tall":80}').tall, 100); assert.equal(readView('{"fill":9999}').tall, 200);
+});
+test("room below the Levels chart shows lower candles without moving a level", () => {
+  const r = { minValue: 1979, maxValue: 4500 }, pane = 408, edge = 0.06;
+  for (const log of [true, false]) {
+    const to = (p: number) => (log ? Math.log(p) : p), y = (s: typeof r, h: number, p: number) => h * edge + ((to(s.maxValue) - to(p)) / (to(s.maxValue) - to(s.minValue))) * h * (1 - 2 * edge);
+    const extra = roomBelow(r, 800, pane, log), z = scaleBelow(r, pane, extra, log); assert.ok(extra > 0);
+    for (const p of [1979, 2551, 3966, 4333]) assert.ok(Math.abs(y(z, pane + extra, p) - y(r, pane, p)) < 1e-6);
+    assert.ok(y(z, pane + extra, 800) <= pane + extra, "the lowest candle is in view"); assert.equal(roomBelow(r, 2000, pane, log), 0); assert.equal(scaleBelow(r, pane, 0, log), r);
+  }
 });
 test("the Levels chart zooms in on the levels, and follows every candle once scrolled back", () => {
   const bars = Array.from({ length: 90 }, (_, i) => ({ low: 100 + i, high: 101 + i }));

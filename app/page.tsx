@@ -17,7 +17,7 @@ import { fullDaily } from "@/lib/full-chart";
 import { lookText, writeLook, type LookBack } from "@/lib/look-back";
 import Height from "./Height";
 import { FIRST_VIEW, readView, writeView, type SavedView } from "@/lib/saved-view";
-import { barsIn, biggerLines, EMAS, fillHeight, HEIGHT, levelsChart, offered, RANGES, startRange, type LevelsFrame, tallPixels } from "@/lib/levels-chart";
+import { barsIn, BELOW, biggerLines, EMAS, fillHeight, HEIGHT, levelsChart, offered, RANGES, startRange, type LevelsFrame, tallPixels } from "@/lib/levels-chart";
 
 const f = (x: number | null | undefined) => (x == null || !Number.isFinite(x) ? "–" : x.toLocaleString("en-IN", { maximumFractionDigits: x < 100 ? 2 : 0 }));
 const COLOURS = "orange is resistance, teal is support, grey is a zone price is in now. A dot marks each turn, and ×3 means three turns.", BANDS = ` Shaded bands: ${COLOURS}`, SINGLES = ` Each line is the average price of the turns in one band: ${COLOURS}`;
@@ -204,7 +204,7 @@ export default function Page() {
         <section className="card">
           <div className="tabs">{([["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"]] as const).map(([v, label]) => <button key={v} aria-pressed={levelsTf === v} onClick={() => setLevelsTf(v)}>{label}</button>)}<span className="ranges" role="group" aria-label="Period">{RANGES.map(([label, n]) => <button key={n} aria-pressed={months === n} disabled={!ranges.includes(n)} title={ranges.includes(n) ? undefined : "Too little price history"} onClick={() => setPicked({ ...picked, [levelsTf]: n })}>{label}</button>)}</span>{shade}{scale}<Height tall={tall} set={setTall} /><TurnSizes turns={data.turns} tf={levelsTf} saved={() => load(symbol, true)} /><LookBackMenu look={look} tf={levelsTf} pick={pickLook} />{linesMenu}{keep}</div>
           {turnsFailed}{unsavedNote}
-          {main && <div ref={frame}><Chart data={main} averages={emas} view="patterns" tf={levelsTf} plan={null} pattern={null} zones={mainZones} divergence={null} trendline={NO_LINE} waveBars={0} big={null} levels={bigger} log={log} single={single} open={barsIn(main.bars, data.lastBar, months)} tall={tallPixels(tall, fill)} priceBox={levelsTf} /></div>}
+          {main && <div ref={frame}><Chart data={main} averages={emas} view="patterns" tf={levelsTf} plan={null} pattern={null} zones={mainZones} divergence={null} trendline={NO_LINE} waveBars={0} big={null} levels={bigger} log={log} single={single} open={barsIn(main.bars, data.lastBar, months)} tall={tallPixels(tall, fill)} below={Math.round(BELOW * tallPixels(tall, fill))} priceBox={levelsTf} /></div>}
           <div className="key">{emas.map(a => <span key={a.days}><i style={{ background: a.color }} />EMA {a.days}</span>)}</div>
           <details className="more slim"><summary>{own ? [...own.notes.slice(1).map(n => n.title), `Reward to risk ${own.rr.toFixed(1)} / ${own.rr2.toFixed(1)}`].join(" · ") : "How to read this chart"}</summary>
           {own && <div className="facts">{own.notes.map(n => <div key={n.title}><h2>{n.title}</h2><p>{n.text}</p></div>)}<div title="Entry at the confirmation level, stop just under support, or one normal movement under confirmation (half on monthly) if support is closer than that"><h2>Reward to risk, target 1 / 2</h2><p><b>{own.rr.toFixed(1)} / {own.rr2.toFixed(1)}</b></p></div></div>}
