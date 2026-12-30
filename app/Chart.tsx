@@ -83,7 +83,7 @@ export default function Chart({ data, view, plan, pattern, zones, divergence, tr
       if (!pattern) keep([last, ...near, ...levels.map(l => l.price)]);
     }
     if (priceBox) candles.applyOptions({ autoscaleInfoProvider: (base: () => any) => {
-      const view = chart.timeScale().getVisibleLogicalRange(), a = base(), range = view && closeScale(data.bars, [last, ...near, ...levels.map(l => l.price)].filter(p => p > 0), view);
+      const view = chart.timeScale().getVisibleLogicalRange(), a = base(), range = view && closeScale(data.bars, [last, ...zones.flatMap(z => [z.lo, z.hi]), ...levels.map(l => l.price)].filter(p => p > 0), view);
       if (a && range) a.priceRange = range; return a;
     } });
     // Pattern lines are straight in rupees, so on a log scale they are drawn bar by bar, or they would miss the prices the rules use.
