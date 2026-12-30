@@ -45,3 +45,8 @@ export function closeScale(bars: { high: number; low: number }[], must: number[]
   const part = latest ? bars.slice(n - Math.max(5, Math.ceil((n - from) / 3))) : bars.slice(from, to + 1), lo = Math.min(...part.map(b => b.low), ...(latest ? must : [])), hi = Math.max(...part.map(b => b.high), ...(latest ? must : []));
   return { minValue: lo, maxValue: hi };
 }
+/** The height of the Levels chart as each person sets it, in percent of `HEIGHT`. */
+export const TALL = { first: 100, least: 70, most: 300, step: 10 };
+export const tallLimits = (v: number) => (Number.isFinite(v) ? Math.min(TALL.most, Math.max(TALL.least, Math.round(v))) : TALL.first);
+/** Pixels at a percentage. The RSI panel and the axis keep their size, so all of the change goes to the prices. */
+export const tallPixels = (percent: number) => Math.round((HEIGHT * percent) / 100);
