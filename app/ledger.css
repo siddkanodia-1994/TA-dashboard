@@ -182,7 +182,6 @@ body{background:#f7f7f5}main.aa{max-width:none;margin:0;padding:0;border:0;min-h
 .aa .compare>div,.aa .control,.aa .segments,.aa .segments button,.aa .panel,.aa .readout{border-radius:0}
 .aa .tabs{gap:0}.aa .tabs button{margin:0 -1px 6px 0;border-radius:0;font:600 11.5px/1.2 var(--pl-font-condensed);letter-spacing:.04em;text-transform:uppercase;padding:7px 12px}.aa .tabs button[aria-pressed=true]{background:#050505;border-color:#050505;color:#fff}.aa .tabs button[aria-pressed=true] span{color:inherit}
 .aa .segments{background:#fff;border:1px solid var(--pl-color-border);padding:0}.aa .segments button[aria-pressed=true]{background:#050505;color:#fff}.aa .segments button[aria-pressed=true] span{color:#fff}
-.aa .summary{padding:14px}.aa .picker{margin-top:0}.aa .picker>div[role=group]>button[aria-pressed=true]{border-color:var(--pl-color-primary);color:var(--pl-color-primary)}
 .aa .strip,.aa .search{margin:0}.aa .search{flex:0 1 300px;z-index:20}.aa .search input{padding:7px 10px;font-size:13px;border-radius:0}.aa .search ul{border-radius:0;min-width:320px}
 .aa .aa-chip .up,.aa .aa-chip .dn{font-weight:700}.aa .aa-chip-val{white-space:nowrap}
 .aa .ledger{padding:0}.aa .card.ledger>h2{margin:0}.aa .ledger table{font-size:13px}.aa .ledger tbody th{color:#333;font-weight:400;padding:6px 12px}.aa .ledger td{text-align:center;font-variant-numeric:tabular-nums;font-weight:600;padding:6px 8px}.aa .ledger td.chg{padding:0;height:1px}.aa .ledger td.avg{background:#f3f3f1}.aa .ledger td.avg:not(.chg){border-left:2px solid #1a1a1a}.aa .ledger .now>*{background:#f3f3f1;font-weight:700;border-block:2px solid #1a1a1a}
@@ -191,7 +190,6 @@ body{background:#f7f7f5}main.aa{max-width:none;margin:0;padding:0;border:0;min-h
 @media(pointer:coarse){.aa .search input{font-size:16px}}
 .aa .weights{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 12px;font-size:13px}.aa .weights label{display:flex;align-items:center;gap:6px}.aa .weights input{width:58px;padding:5px 6px;border:1px solid var(--pl-color-border);border-radius:0;background:#fff;color:inherit;font:600 13px var(--pl-font-sans);text-align:right}.aa .shares{display:block;font-size:11px;font-weight:400;opacity:.8}
 @media(pointer:coarse){.aa .weights input{font-size:16px;width:66px;min-height:40px}}
-@media(min-width:708px){.aa .plot{height:460px}}
 .aa .score td{white-space:nowrap}.aa .score td:first-child,.aa .score th:first-child{min-width:150px;white-space:normal}.aa .score td a{color:inherit;font-weight:600}
 /* The Turn size panel of the Patterns section. The .tabs rules around it are for the Daily and Weekly buttons. */
 .aa .tabs .menu .control{margin:0 8px 6px 0;height:34px;color:var(--ink)}
@@ -201,3 +199,4 @@ body{background:#f7f7f5}main.aa{max-width:none;margin:0;padding:0;border:0;min-h
 .aa .turns div{display:flex;align-items:center;gap:12px}.aa .tabs .turns button{margin:0}.aa .tabs .turns .link{border:0;background:none;padding:4px 0;color:var(--acc);font:inherit;text-transform:none;letter-spacing:0;text-decoration:underline}
 .aa .tabs .menu+.end{margin-left:0}
 @media(max-width:760px){.aa .tabs{position:relative}.aa .tabs .menu{position:static}.aa .tabs .menu .panel{left:0;right:auto}}
+.aa .ledger>p{margin:0;padding:8px 12px}

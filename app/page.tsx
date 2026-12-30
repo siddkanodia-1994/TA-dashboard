@@ -1,7 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Chart, { View } from "./Chart";
-import Summary from "./Summary";
 import Indicators from "./Indicators";
 import LevelsLedger from "./LevelsLedger";
 import Score from "./Score";
@@ -14,10 +13,13 @@ import { day, type Section } from "@/lib/explain";
 import { fullDaily } from "@/lib/full-chart";
 
 const f = (x: number | null | undefined) => (x == null || !Number.isFinite(x) ? "–" : x.toLocaleString("en-IN", { maximumFractionDigits: x < 100 ? 2 : 0 }));
+const BANDS = " Shaded bands: orange is resistance, teal is support, grey is a zone price is in now. A dot marks each turn, and ×3 means three turns.";
 const pct = (x: number) => `${x > 0 ? "+" : ""}${x.toFixed(1)}%`;
 
 const Sections = ({ items }: { items: Section[] }) => <dl className="explain">{items.map(s => <div key={s.title}><dt>{s.title}</dt><dd>{s.text}</dd></div>)}</dl>;
 
+/** The Levels chart draws no pattern levels. One shared list, because a new one on each render would redraw the chart. */
+const NONE: { price: number; label: string; color: string }[] = [], NO_LINE: Analysis["views"]["daily"]["rsi"]["trendline"] = [];
 type Seen = { symbol: string; price: number; change: number; day: string };
 const RECENT = "recent-stocks", RAIL = "menu-rail", short = (s: string) => s.replace(/\.(NS|BO)$/, "").replace(/^\^/, "");
 /** One line drawing for each section of the menu. */
@@ -65,7 +67,7 @@ export default function Page() {
 
   const patterns = data?.views[tf].patterns ?? [], key = (p: { name: string; stage: string }) => `${p.name}|${p.stage}`;
   const pattern = patterns.find(p => key(p) === chosen) ?? patterns[0] ?? null;
-  const zones = data?.views[tf].zones ?? null, shaded = useMemo(() => (view === "patterns" && bands && zones ? zones.list : []), [view, bands, zones]);
+  const zones = data?.views[tf].zones ?? null, shaded = useMemo(() => ((view === "patterns" || tab === "levels") && bands && zones ? zones.list : []), [view, tab, bands, zones]);
   const study = data?.views[tf].rsi ?? null, divergence = study?.list.find(d => d.key === chosenRsi) ?? study?.list[0] ?? null;
   const count = data?.views[tf].waves[0] ?? null;
   const big = view === "waves" && degree === "big" ? data?.views[tf].big ?? null : null;
@@ -100,6 +102,10 @@ export default function Page() {
   // Both daily Elliott views can be scrolled back to the first price. The other views keep the last 750 days.
   const full = useMemo(() => (data && view === "waves" && tf === "daily" ? fullDaily(data) : null), [data, view, tf]);
   const x = data?.[tf];
+  // Shared by the Levels chart and the Patterns section.
+  const frames = (["daily", "weekly"] as const).map(v => <button key={v} aria-pressed={tf === v} onClick={() => setTf(v)}>{v === "daily" ? "Daily" : "Weekly"}</button>);
+  const shade = <label className="control end"><input type="checkbox" checked={bands} onChange={e => setBands(e.target.checked)} />Shade support and resistance</label>;
+  const turnsFailed = data?.turns.failed && <p className="warn">The saved turn sizes could not be read, so the standard 6% and 10% are used.</p>;
   const action = zones && <section className="card">
             <h2>Price action ({tf})</h2>
             <Sections items={zones.action} />
@@ -149,22 +155,30 @@ export default function Page() {
           {stock && busy && <div className="card">Loading {symbol}…</div>}
           {stock && err && <div className="card dn">{err}</div>}
           {stock && data && x && <>
-            {tab === "levels" && <><Summary data={data} /><LevelsLedger data={data} /></>}
+            {tab === "levels" && <>
+        <section className="card">
+          <div className="tabs">{frames}{shade}</div>
+          {turnsFailed}
+          <Chart data={data.charts[tf]} view="patterns" plan={null} pattern={null} zones={shaded} divergence={null} trendline={NO_LINE} waveBars={0} big={null} levels={NONE} priceBox={tf} />
+          <div className="mute">Grey 20, blue 50, purple 200 period average. Lower panel: RSI (14).{shaded.length ? BANDS : ""}</div>
+          {data.warnings.map(t => <p key={t} className="warn">{t}</p>)}
+        </section>
+        <LevelsLedger data={data} /></>}
             {tab === "indicators" && <Indicators panel={data.panel} />}
             {(tab === "waves" || tab === "demark" || tab === "patterns" || tab === "rsi") && <>
         <section className="card">
           <div className="tabs">
-            {(["daily", "weekly"] as const).map(v => <button key={v} aria-pressed={tf === v} onClick={() => setTf(v)}>{v === "daily" ? "Daily" : "Weekly"}</button>)}
+            {frames}
             {view === "patterns" && <TurnSizes turns={data.turns} tf={tf} saved={() => load(symbol, true)} />}
-            {view === "patterns" && <label className="control end"><input type="checkbox" checked={bands} onChange={e => setBands(e.target.checked)} />Shade support and resistance</label>}
+            {view === "patterns" && shade}
           </div>
-          {view === "patterns" && data.turns.failed && <p className="warn">The saved turn sizes could not be read, so the standard 6% and 10% are used.</p>}
+          {view === "patterns" && turnsFailed}
           {view === "demark" && <div className="plan">
             <div><b>{plan ? plan.heading : `No ${tf} 9 or 13 is in play`}</b> <span className="mute">{plan ? plan.status : `${data.views[tf].noPlan} The general levels from the daily chart are drawn instead.`}</span></div>
             <div className="levels">{[...levels].sort((a, b) => b.price - a.price).map(l => <div key={l.label} style={{ borderLeft: `3px solid ${l.color}`, paddingLeft: 10 }}>{l.label[0].toUpperCase() + l.label.slice(1)}<b style={{ color: l.color }}>₹{f(l.price)}</b></div>)}</div>
           </div>}
           <Chart data={full ?? (big && tf === "weekly" && data.charts.long || data.charts[tf])} view={view} plan={plan} pattern={pattern} zones={shaded} divergence={divergence} trendline={data.views[tf].rsi.trendline} waveBars={big ? big.bars : count?.bars ?? 0} big={big} levels={levels} />
-          <div className="mute">Grey 20, blue 50, purple 200 period average. Lower panel: RSI (14). {view === "demark" ? `Green under the bars: buy count, 1 to 9. Red above the bars: sell count. A filled circle is a completed 9. Blue: the countdown, 1 to 13, with the 13 in a circle and + where a 13 was put off. A run that breaks before 9 is not drawn. Drag the chart to see older counts, and drag the date axis to zoom.${plan ? " Levels belong to the signal named above the chart." : ""}` : view === "patterns" ? `${pattern ? "Dashed levels belong to the pattern drawn." : ""}${shaded.length ? " Shaded bands: orange is resistance, teal is support, grey is a zone price is in now. A dot marks each turn, and ×3 means three turns." : ""}` : view === "rsi" && divergence ? `${divergence.live ? "Levels belong to the divergence drawn." : "This divergence has ended, so its levels are not drawn."}${study?.trendline.length ? " Dashed blue line: RSI trendline." : ""}` : big ? `Log price scale. Red: the move before. Blue: the main count. Dotted and dashed: smaller waves inside it.${big.correction ? " Orange: the A-B-C correction and its usual levels." : ""}${big.zone.length ? ` Orange levels: where ${big.zone[0].label.split(":")[0]} usually ends.` : ""}` : view === "waves" && count ? `Levels belong to the ${data.views[tf].waves.length > 1 ? "preferred " : ""}count drawn.` : "Levels are from the daily chart."}{full ? ` Drag the chart to see older prices, back to ${day(full.bars[0].time)}.${data.older.adjusted ? " Some of the oldest prices were adjusted for splits or demergers." : ""}` : ""}</div>
+          <div className="mute">Grey 20, blue 50, purple 200 period average. Lower panel: RSI (14). {view === "demark" ? `Green under the bars: buy count, 1 to 9. Red above the bars: sell count. A filled circle is a completed 9. Blue: the countdown, 1 to 13, with the 13 in a circle and + where a 13 was put off. A run that breaks before 9 is not drawn. Drag the chart to see older counts, and drag the date axis to zoom.${plan ? " Levels belong to the signal named above the chart." : ""}` : view === "patterns" ? `${pattern ? "Dashed levels belong to the pattern drawn." : ""}${shaded.length ? BANDS : ""}` : view === "rsi" && divergence ? `${divergence.live ? "Levels belong to the divergence drawn." : "This divergence has ended, so its levels are not drawn."}${study?.trendline.length ? " Dashed blue line: RSI trendline." : ""}` : big ? `Log price scale. Red: the move before. Blue: the main count. Dotted and dashed: smaller waves inside it.${big.correction ? " Orange: the A-B-C correction and its usual levels." : ""}${big.zone.length ? ` Orange levels: where ${big.zone[0].label.split(":")[0]} usually ends.` : ""}` : view === "waves" && count ? `Levels belong to the ${data.views[tf].waves.length > 1 ? "preferred " : ""}count drawn.` : "Levels are from the daily chart."}{full ? ` Drag the chart to see older prices, back to ${day(full.bars[0].time)}.${data.older.adjusted ? " Some of the oldest prices were adjusted for splits or demergers." : ""}` : ""}</div>
         </section>
         <div className="two">
           <div><section className="card">
