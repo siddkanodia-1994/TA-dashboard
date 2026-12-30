@@ -35,7 +35,7 @@ export function levelsChart(data: Pick<Analysis, "prices" | "older">, tf: Levels
     averages: EMAS.map(([days, color]) => { const e = emaLine(closes, days); return { days, color, points: line(i => e[ends[i]]) }; }).filter(a => a.points.length),
   };
 }
-/** Pixels of the whole Levels chart, its RSI panel and the date axis, and the empty share above and below the prices. */
+/** Least pixels of the Levels chart at 100%, its RSI panel and the date axis, and the empty share above and below the prices. */
 export const HEIGHT = 380, RSI_PART = 84, AXIS_PART = 28, EDGE = 0.06;
 /** Levels near the price, which the scale of the Patterns chart keeps in view. The Levels chart keeps every one it draws. */
 export const nearLevels = (zones: { lo: number; hi: number; away: number }[]) => zones.filter(z => Math.abs(z.away) < 12).flatMap(z => [z.lo, z.hi]);
@@ -45,8 +45,10 @@ export function closeScale(bars: { high: number; low: number }[], must: number[]
   const part = latest ? bars.slice(n - Math.max(5, Math.ceil((n - from) / 3))) : bars.slice(from, to + 1), lo = Math.min(...part.map(b => b.low), ...(latest ? must : [])), hi = Math.max(...part.map(b => b.high), ...(latest ? must : []));
   return { minValue: lo, maxValue: hi };
 }
-/** The height of the Levels chart as each person sets it, in percent of `HEIGHT`. */
-export const TALL = { first: 100, least: 70, most: 300, step: 10 };
+/** The chart fills the window from where it starts, less a line for the names of the averages. On a phone and in a low window it keeps `HEIGHT`. */
+export const fillHeight = (windowHeight: number, top: number) => Math.min(900, Math.max(HEIGHT, Math.round(windowHeight - top - 40)));
+/** The height as each person sets it, in percent of the one that fills the window. */
+export const TALL = { first: 100, least: 50, most: 200, step: 10 };
 export const tallLimits = (v: number) => (Number.isFinite(v) ? Math.min(TALL.most, Math.max(TALL.least, Math.round(v))) : TALL.first);
 /** Pixels at a percentage. The RSI panel and the axis keep their size, so all of the change goes to the prices. */
-export const tallPixels = (percent: number) => Math.round((HEIGHT * percent) / 100);
+export const tallPixels = (percent: number, fill: number) => Math.max(240, Math.round((fill * percent) / 100));
