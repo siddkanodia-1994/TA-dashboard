@@ -37,7 +37,7 @@ export default function Page() {
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const [tf, setTf] = useState<"daily" | "weekly">("daily"); const [levelsTf, setLevelsTf] = useState<LevelsFrame>("daily"), [picked, setPicked] = useState<number | null>(null), [phone, setPhone] = useState(false), [off, setOff] = useState<string[]>(["weekly", "monthly"]); const [degree, setDegree] = useState<"big" | "recent">("big");
   const [tab, setTab] = useState<Tab>("levels"), view: View = tab === "demark" || tab === "patterns" || tab === "rsi" ? tab : "waves"; const [rail, setRail] = useState(false); const [seen, setSeen] = useState<Seen[]>([]);
-  const [chosen, setChosen] = useState(""); const [chosenRsi, setChosenRsi] = useState(""); const [bands, setBands] = useState(true), [single, setSingle] = useState(false);
+  const [chosen, setChosen] = useState(""); const [chosenRsi, setChosenRsi] = useState(""); const [bands, setBands] = useState(true), [single, setSingle] = useState(true);
 
   useEffect(() => {
     setNote(""); if (q.trim().length < 2) { setHits([]); return; }
@@ -64,7 +64,7 @@ export default function Page() {
   const open = (t: Tab) => { setTab(t); window.scrollTo(0, 0); };
   const pickLook = (l: LookBack) => { setLook(l); wanted.current = writeLook(l); try { localStorage.setItem(LOOK, wanted.current); } catch { /* the choice still applies to this visit */ } if (symbol) load(symbol, true); };
   // The saved look-back is read before the first stock loads.
-  useEffect(() => { try { setSingle(localStorage.getItem(SINGLE) === "1"); const l = readLook(localStorage.getItem(LOOK)); setLook(l); wanted.current = writeLook(l); } catch { /* storage can be blocked */ } const u = new URLSearchParams(location.search), s = u.get("s"); setTab(toTab(u.get("tab"))); if (s) { setSymbol(s); load(s); } }, [load]);
+  useEffect(() => { try { setSingle(localStorage.getItem(SINGLE) !== "0"); const l = readLook(localStorage.getItem(LOOK)); setLook(l); wanted.current = writeLook(l); } catch { /* storage can be blocked */ } const u = new URLSearchParams(location.search), s = u.get("s"); setTab(toTab(u.get("tab"))); if (s) { setSymbol(s); load(s); } }, [load]);
   useEffect(() => { if (!symbol) return; const t = setInterval(() => load(symbol, true), 15 * 60 * 1000); return () => clearInterval(t); }, [symbol, load]);
 
   // Keeps the address in step with the stock and tab. The first run is skipped, because the address has not been read yet.
