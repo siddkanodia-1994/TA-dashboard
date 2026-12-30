@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { createChart, createSeriesMarkers, CandlestickSeries, LineSeries, LineStyle } from "lightweight-charts";
+import { createChart, createSeriesMarkers, createTextWatermark, CandlestickSeries, LineSeries, LineStyle } from "lightweight-charts";
 import { DemarkMarks } from "./demark-marks";
 import { ZoneBands } from "./zone-bands";
 import { day, signed } from "@/lib/explain";
@@ -8,11 +8,13 @@ import { AXIS_PART, closeScale, EDGE, HEIGHT, nearLevels, RSI_PART } from "@/lib
 import type { Analysis, BigChart, DemarkLevels, PatternView, RsiView, ZonesView } from "@/lib/analyze";
 
 export type View = "waves" | "demark" | "patterns" | "rsi";
-type Props = { data: Pick<Analysis["charts"]["daily"], "bars" | "rsi"> & Partial<Analysis["charts"]["daily"]>; /** Equal percentage moves are drawn at equal height. */ log: boolean; /** One line at the average of each zone, not a band. */ single?: boolean; /** Drawn in place of the 20, 50 and 200 period averages. */ averages?: { color: string; points: { time: string; value: number }[] }[]; view: View; /** The DeMark signal whose levels are drawn. */ plan: DemarkLevels; pattern: PatternView | null; /** Support and resistance to shade in the Patterns view. */ zones: ZonesView["list"]; divergence: RsiView["list"][number] | null; trendline: RsiView["trendline"]; /** Bars covered by the Elliott count, or 0. */ waveBars: number; /** The bigger count, when it is the one shown. */ big: BigChart; levels: { price: number; label: string; color: string }[]; /** Bars in view at first, in place of the usual number. */ open?: number; /** Marks the Levels chart, which is short and zoomed in on the levels. Shows the prices of the candle under the cursor in a box, and names what one candle covers. */ priceBox?: "daily" | "weekly" | "monthly" };
+type Props = { data: Pick<Analysis["charts"]["daily"], "bars" | "rsi"> & Partial<Analysis["charts"]["daily"]>; /** Equal percentage moves are drawn at equal height. */ log: boolean; /** One line at the average of each zone, not a band. */ single?: boolean; /** Drawn in place of the 20, 50 and 200 period averages. */ averages?: { color: string; points: { time: string; value: number }[] }[]; view: View; /** What one candle covers, for the name of the RSI panel. */ tf: "daily" | "weekly" | "monthly"; /** The DeMark signal whose levels are drawn. */ plan: DemarkLevels; pattern: PatternView | null; /** Support and resistance to shade in the Patterns view. */ zones: ZonesView["list"]; divergence: RsiView["list"][number] | null; trendline: RsiView["trendline"]; /** Bars covered by the Elliott count, or 0. */ waveBars: number; /** The bigger count, when it is the one shown. */ big: BigChart; levels: { price: number; label: string; color: string }[]; /** Bars in view at first, in place of the usual number. */ open?: number; /** Height of the Levels chart in pixels. */ tall?: number; /** Marks the Levels chart, which is short and zoomed in on the levels. Shows the prices of the candle under the cursor in a box, and names what one candle covers. */ priceBox?: "daily" | "weekly" | "monthly" };
 const exact = (v: number) => v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-export default function Chart({ data, view, plan, pattern, zones, divergence, trendline, waveBars, big, levels, log, single = false, averages: own, open, priceBox }: Props) {
+export default function Chart({ data, view, tf, plan, pattern, zones, divergence, trendline, waveBars, big, levels, log, single = false, averages: own, open, tall = HEIGHT, priceBox }: Props) {
   const ref = useRef<HTMLDivElement>(null), [at, setAt] = useState<{ i: number; x: number; y: number } | null>(null);
-  const height = view === "rsi" ? 600 : priceBox ? HEIGHT : 520;
+  const height = view === "rsi" ? 600 : priceBox ? tall : 520, pixels = useRef(height), share = useRef<(() => void) | null>(null);
+  // A new height only resizes the chart, so it keeps the days it was dragged to.
+  useEffect(() => { pixels.current = height; share.current?.(); }, [height]);
   useEffect(() => {
     if (!ref.current) return;
     const chart = createChart(ref.current, {
@@ -104,8 +106,13 @@ export default function Chart({ data, view, plan, pattern, zones, divergence, tr
     line(data.rsi, "#444", 1, 1);
     const r = chart.addSeries(LineSeries, { color: "transparent", priceLineVisible: false, lastValueVisible: false }, 1);
     r.setData(data.rsi);
-    chart.priceScale("right", 1).applyOptions({ mode: 0 }); // RSI stays linear
+    chart.priceScale("right", 1).applyOptions({ mode: 0, scaleMargins: { top: 0.1, bottom: 0.05 } }); // RSI stays linear
     [30, 70].forEach(v => r.createPriceLine({ price: v, color: "#bbb", lineStyle: LineStyle.Dotted, lineWidth: 1 }));
+    // Room above 70 and below 30 for the panel's name. Axis numbers next to the 70 and 30 tags are left out, because they covered each other.
+    r.applyOptions({ autoscaleInfoProvider: (base: () => any) => { const a = base(); if (a?.priceRange) a.priceRange = { minValue: Math.min(15, a.priceRange.minValue), maxValue: Math.max(90, a.priceRange.maxValue) }; return a; } });
+    const number = (v: number) => (Number.isInteger(v) ? `${v}` : v.toFixed(1)), clear = study ? 6 : 15;
+    chart.panes()[1].getSeries().forEach(x => x.applyOptions({ priceFormat: { type: "custom", minMove: 0.1, formatter: number, tickmarksFormatter: (all: number[]) => all.map(v => { const t = Math.round(v * 10) / 10; return t < 0 || t > 100 || Math.abs(t - 70) < clear || Math.abs(t - 30) < clear ? "" : number(t); }) } as any }));
+    createTextWatermark(chart.panes()[1], { horzAlign: "left", vertAlign: "top", lines: [{ text: `RSI (14 ${{ daily: "days", weekly: "weeks", monthly: "months" }[tf]})`, color: "#33353a", fontSize: 12, fontStyle: "600" }] });
     if (study) {
       r.createPriceLine({ price: 50, color: "#ddd", lineStyle: LineStyle.Dotted, lineWidth: 1, axisLabelVisible: false });
       if (trendline.length) line(trendline, "#2456c7", 1, 1).applyOptions({ lineStyle: LineStyle.Dashed });
@@ -115,7 +122,7 @@ export default function Chart({ data, view, plan, pattern, zones, divergence, tr
       }
     }
     chart.panes()[0].setStretchFactor(study ? 3 : 4); chart.panes()[1]?.setStretchFactor(study ? 2 : 1);
-    if (priceBox) { chart.panes()[0].setStretchFactor(height - AXIS_PART - RSI_PART); chart.panes()[1]?.setStretchFactor(RSI_PART); }
+    if (priceBox) { share.current = () => { chart.panes()[0].setStretchFactor(pixels.current - AXIS_PART - RSI_PART); chart.panes()[1]?.setStretchFactor(RSI_PART); }; share.current(); }
     const n = data.bars.length;
     // Level names sit on the right edge, so a long count needs empty space there or they cover its latest waves.
     const room = view === "waves" && big ? Math.max(25, Math.round(waveBars * Math.min(0.5, 170 / (ref.current!.clientWidth - 70)))) : 25;
@@ -139,8 +146,8 @@ export default function Chart({ data, view, plan, pattern, zones, divergence, tr
       const i = e.time && e.point && !e.paneIndex ? data.bars.findIndex(b => b.time === e.time) : -1;
       setAt(i < 0 ? null : { i, x: e.point!.x, y: e.point!.y });
     });
-    return () => { setAt(null); chart.remove(); };
-  }, [data, view, plan, pattern, zones, divergence, trendline, waveBars, big, levels, log, single, own, open, priceBox, height]);
+    return () => { setAt(null); share.current = null; chart.remove(); };
+  }, [data, view, tf, plan, pattern, zones, divergence, trendline, waveBars, big, levels, log, single, own, open, priceBox]);
   const box = <div ref={ref} style={{ height }} />; if (!priceBox) return box;
   const seen = at && data.bars[at.i], before = seen && data.bars[at.i - 1], width = ref.current?.clientWidth ?? 0;
   return <div style={{ position: "relative" }}>{box}

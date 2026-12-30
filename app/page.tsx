@@ -15,8 +15,9 @@ import { day, type Section } from "@/lib/explain";
 import { FIXED, percent } from "@/lib/turn-sizes";
 import { fullDaily } from "@/lib/full-chart";
 import { lookText, writeLook, type LookBack } from "@/lib/look-back";
+import Height from "./Height";
 import { FIRST_VIEW, readView, writeView, type SavedView } from "@/lib/saved-view";
-import { barsIn, biggerLines, EMAS, levelsChart, offered, RANGES, startRange, type LevelsFrame } from "@/lib/levels-chart";
+import { barsIn, biggerLines, EMAS, levelsChart, offered, RANGES, startRange, type LevelsFrame, tallPixels } from "@/lib/levels-chart";
 
 const f = (x: number | null | undefined) => (x == null || !Number.isFinite(x) ? "–" : x.toLocaleString("en-IN", { maximumFractionDigits: x < 100 ? 2 : 0 }));
 const COLOURS = "orange is resistance, teal is support, grey is a zone price is in now. A dot marks each turn, and ×3 means three turns.", BANDS = ` Shaded bands: ${COLOURS}`, SINGLES = ` Each line is the average price of the turns in one band: ${COLOURS}`;
@@ -45,7 +46,7 @@ export default function Page() {
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const [tf, setTf] = useState<"daily" | "weekly">("daily"); const [levelsTf, setLevelsTf] = useState<LevelsFrame>("daily"), [picked, setPicked] = useState<SavedView["months"]>({}), [phone, setPhone] = useState(false), [off, setOff] = useState(FIRST_VIEW.off); const [degree, setDegree] = useState<"big" | "recent">("big");
   const [tab, setTab] = useState<Tab>("levels"), view: View = tab === "demark" || tab === "patterns" || tab === "rsi" ? tab : "waves"; const [rail, setRail] = useState(false); const [seen, setSeen] = useState<Seen[]>([]);
-  const [chosen, setChosen] = useState(""); const [chosenRsi, setChosenRsi] = useState(""); const [bands, setBands] = useState(true), [single, setSingle] = useState(true), [log, setLog] = useState(true);
+  const [chosen, setChosen] = useState(""); const [chosenRsi, setChosenRsi] = useState(""); const [bands, setBands] = useState(true), [single, setSingle] = useState(true), [log, setLog] = useState(true), [tall, setTall] = useState(100);
 
   useEffect(() => {
     setNote(""); if (q.trim().length < 2) { setHits([]); return; }
@@ -73,7 +74,7 @@ export default function Page() {
   const pickLook = (l: LookBack) => { setLook(l); wanted.current = writeLook(l); if (symbol) load(symbol, true); };
   // The saved view is read before the first stock loads, because its look-back is sent with the request.
   const [kept, setKept] = useState(""), [unsaved, setUnsaved] = useState(false);
-  useEffect(() => { const [v, saved] = storedView(); if (saved) setKept(writeView(v)); setLevelsTf(v.tf); setPicked(v.months); setOff(v.off); setBands(v.bands); setSingle(v.single); setLog(v.log); setLook(v.look); wanted.current = writeLook(v.look); const u = new URLSearchParams(location.search), s = u.get("s"); setTab(toTab(u.get("tab"))); if (s) { setSymbol(s); load(s); } }, [load]);
+  useEffect(() => { const [v, saved] = storedView(); if (saved) setKept(writeView(v)); setLevelsTf(v.tf); setPicked(v.months); setOff(v.off); setBands(v.bands); setSingle(v.single); setLog(v.log); setTall(v.tall); setLook(v.look); wanted.current = writeLook(v.look); const u = new URLSearchParams(location.search), s = u.get("s"); setTab(toTab(u.get("tab"))); if (s) { setSymbol(s); load(s); } }, [load]);
   useEffect(() => { if (!symbol) return; const t = setInterval(() => load(symbol, true), 15 * 60 * 1000); return () => clearInterval(t); }, [symbol, load]);
 
   // Keeps the address in step with the stock and tab. The first run is skipped, because the address has not been read yet.
@@ -136,7 +137,7 @@ export default function Page() {
   useEffect(() => { const m = matchMedia("(max-width:640px)"), set = () => setPhone(m.matches); set(); m.addEventListener("change", set); return () => m.removeEventListener("change", set); }, []);
   const ranges = data ? offered((data.older.prices[0] ?? data.prices[0])[0], data.lastBar) : [], months = Math.min(picked[levelsTf] ?? startRange(levelsTf, phone), ranges.at(-1) ?? 120);
   // Shared by the Levels chart and the Patterns section.
-  const now = writeView({ tf: levelsTf, months: picked, look, off, bands, single, log });
+  const now = writeView({ tf: levelsTf, months: picked, look, off, bands, single, log, tall });
   const saveView = () => { try { localStorage.setItem(VIEW, now); setKept(now); setUnsaved(false); } catch { setUnsaved(true); } };
   const keep = <button type="button" className="control save" disabled={now === kept} title="Opens the charts this way next time, in this browser." onClick={saveView}>{now === kept ? "View saved" : "Save view"}</button>;
   const unsavedNote = unsaved && <p className="warn">This browser does not allow the page to save the view.</p>;
@@ -195,9 +196,9 @@ export default function Page() {
           {stock && data && x && <>
             {tab === "levels" && <>
         <section className="card">
-          <div className="tabs">{([["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"]] as const).map(([v, label]) => <button key={v} aria-pressed={levelsTf === v} onClick={() => setLevelsTf(v)}>{label}</button>)}<span className="ranges" role="group" aria-label="Period">{RANGES.map(([label, n]) => <button key={n} aria-pressed={months === n} disabled={!ranges.includes(n)} title={ranges.includes(n) ? undefined : "Too little price history"} onClick={() => setPicked({ ...picked, [levelsTf]: n })}>{label}</button>)}</span>{shade}{scale}<TurnSizes turns={data.turns} tf={levelsTf} saved={() => load(symbol, true)} /><LookBackMenu look={look} tf={levelsTf} pick={pickLook} />{linesMenu}{keep}</div>
+          <div className="tabs">{([["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"]] as const).map(([v, label]) => <button key={v} aria-pressed={levelsTf === v} onClick={() => setLevelsTf(v)}>{label}</button>)}<span className="ranges" role="group" aria-label="Period">{RANGES.map(([label, n]) => <button key={n} aria-pressed={months === n} disabled={!ranges.includes(n)} title={ranges.includes(n) ? undefined : "Too little price history"} onClick={() => setPicked({ ...picked, [levelsTf]: n })}>{label}</button>)}</span>{shade}{scale}<Height tall={tall} set={setTall} /><TurnSizes turns={data.turns} tf={levelsTf} saved={() => load(symbol, true)} /><LookBackMenu look={look} tf={levelsTf} pick={pickLook} />{linesMenu}{keep}</div>
           {turnsFailed}{unsavedNote}
-          {main && <Chart data={main} averages={emas} view="patterns" plan={null} pattern={null} zones={mainZones} divergence={null} trendline={NO_LINE} waveBars={0} big={null} levels={bigger} log={log} single={single} open={barsIn(main.bars, data.lastBar, months)} priceBox={levelsTf} />}
+          {main && <Chart data={main} averages={emas} view="patterns" tf={levelsTf} plan={null} pattern={null} zones={mainZones} divergence={null} trendline={NO_LINE} waveBars={0} big={null} levels={bigger} log={log} single={single} open={barsIn(main.bars, data.lastBar, months)} tall={tallPixels(tall)} priceBox={levelsTf} />}
           <div className="key">{emas.map(a => <span key={a.days}><i style={{ background: a.color }} />EMA {a.days}</span>)}</div>
           <div className="mute">Drag the chart for earlier prices. Averages are of daily closes. Lower panel: RSI (14).{mainZones.length ? `${single ? SINGLES : BANDS} They come from turns ${lookText(data.look[levelsTf])}.` : ""}{data.older.adjusted && mainZones.some(z => z.touches[0].time < data.prices[0][0]) ? " Some turns are over ten years old, and those prices were adjusted for splits or demergers." : ""}{bigger.length ? " Dashed lines are the weekly and monthly levels of the table below." : ""}</div>
           {own && <div className="facts">{own.notes.map(n => <div key={n.title}><h2>{n.title}</h2><p>{n.text}</p></div>)}<div title="Entry at the confirmation level, stop just under support, or one normal movement under confirmation (half on monthly) if support is closer than that"><h2>Reward to risk, target 1 / 2</h2><p><b>{own.rr.toFixed(1)} / {own.rr2.toFixed(1)}</b></p></div></div>}
@@ -221,7 +222,7 @@ export default function Page() {
             <div><b>{plan ? plan.heading : `No ${tf} 9 or 13 is in play`}</b> <span className="mute">{plan ? plan.status : `${data.views[tf].noPlan} The general levels from the daily chart are drawn instead.`}</span></div>
             <div className="levels">{[...levels].sort((a, b) => b.price - a.price).map(l => <div key={l.label} style={{ borderLeft: `3px solid ${l.color}`, paddingLeft: 10 }}>{l.label[0].toUpperCase() + l.label.slice(1)}<b style={{ color: l.color }}>₹{f(l.price)}</b></div>)}</div>
           </div>}
-          <Chart data={full ?? (big && tf === "weekly" && data.charts.long || data.charts[tf])} view={view} plan={plan} pattern={pattern} zones={shaded} divergence={divergence} trendline={data.views[tf].rsi.trendline} waveBars={big ? big.bars : count?.bars ?? 0} big={big} levels={levels} log={log} single={single} />
+          <Chart data={full ?? (big && tf === "weekly" && data.charts.long || data.charts[tf])} view={view} tf={tf} plan={plan} pattern={pattern} zones={shaded} divergence={divergence} trendline={data.views[tf].rsi.trendline} waveBars={big ? big.bars : count?.bars ?? 0} big={big} levels={levels} log={log} single={single} />
           <div className="mute">Grey 20, blue 50, purple 200 period average. Lower panel: RSI (14). {view === "demark" ? `Green under the bars: buy count, 1 to 9. Red above the bars: sell count. A filled circle is a completed 9. Blue: the countdown, 1 to 13, with the 13 in a circle and + where a 13 was put off. A run that breaks before 9 is not drawn. Drag the chart to see older counts, and drag the date axis to zoom.${plan ? " Levels belong to the signal named above the chart." : ""}` : view === "patterns" ? `${pattern ? "Dashed levels belong to the pattern drawn." : ""}${shaded.length ? (single ? SINGLES : BANDS) : ""}` : view === "rsi" && divergence ? `${divergence.live ? "Levels belong to the divergence drawn." : "This divergence has ended, so its levels are not drawn."}${study?.trendline.length ? " Dashed blue line: RSI trendline." : ""}` : big ? `${log ? "Log price scale. " : ""}Red: the move before. Blue: the main count. Dotted and dashed: smaller waves inside it.${big.correction ? " Orange: the A-B-C correction and its usual levels." : ""}${big.zone.length ? ` Orange levels: where ${big.zone[0].label.split(":")[0]} usually ends.` : ""}` : view === "waves" && count ? `Levels belong to the ${data.views[tf].waves.length > 1 ? "preferred " : ""}count drawn.` : "Levels are from the daily chart."}{full ? ` Drag the chart to see older prices, back to ${day(full.bars[0].time)}.${data.older.adjusted ? " Some of the oldest prices were adjusted for splits or demergers." : ""}` : ""}</div>
         </section>
         <div className="two">

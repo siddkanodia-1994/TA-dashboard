@@ -1,5 +1,5 @@
 import { type LookBack, FRAMES, FULL_HISTORY, readLook, writeLook } from "./look-back";
-import { EMAS, type LevelsFrame, RANGES } from "./levels-chart";
+import { EMAS, type LevelsFrame, RANGES, TALL, tallLimits } from "./levels-chart";
 
 /** How the Levels chart opens. "Save view" keeps it in the browser. */
 export type SavedView = {
@@ -12,12 +12,14 @@ export type SavedView = {
   bands: boolean; single: boolean;
   /** The log price scale, on every price chart. */
   log: boolean;
+  /** Height of the Levels chart, in percent of the usual one. */
+  tall: number;
 };
-export const FIRST_VIEW: SavedView = { tf: "daily", months: {}, look: FULL_HISTORY, off: ["weekly", "monthly"], bands: true, single: true, log: true };
+export const FIRST_VIEW: SavedView = { tf: "daily", months: {}, look: FULL_HISTORY, off: ["weekly", "monthly"], bands: true, single: true, log: true, tall: TALL.first };
 const LINES = ["weekly", "monthly", ...EMAS.map(([days]) => String(days))];
 export const writeView = (v: SavedView) => JSON.stringify({
   tf: v.tf, months: Object.fromEntries(FRAMES.flatMap(tf => (v.months[tf] ? [[tf, v.months[tf]]] : []))), look: writeLook(v.look),
-  off: LINES.filter(id => v.off.includes(id)), bands: v.bands, single: v.single, log: v.log,
+  off: LINES.filter(id => v.off.includes(id)), bands: v.bands, single: v.single, log: v.log, tall: v.tall,
 });
 /** Reads a saved view. Anything missing or unknown falls back to the first view. */
 export function readView(text: string | null | undefined): SavedView {
@@ -30,6 +32,6 @@ export function readView(text: string | null | undefined): SavedView {
     months: Object.fromEntries(FRAMES.flatMap(tf => (RANGES.some(([, n]) => n === kept[tf]) ? [[tf, kept[tf]]] : []))),
     look: readLook(typeof x.look === "string" ? x.look : null),
     off: Array.isArray(off) ? LINES.filter(id => off.includes(id)) : FIRST_VIEW.off,
-    bands: x.bands !== false, single: x.single !== false, log: x.log !== false,
+    bands: x.bands !== false, single: x.single !== false, log: x.log !== false, tall: typeof x.tall === "number" ? tallLimits(x.tall) : TALL.first,
   };
 }

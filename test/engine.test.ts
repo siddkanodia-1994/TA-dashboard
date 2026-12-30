@@ -11,7 +11,7 @@ import { dailyReading, nestDaily } from "../lib/engine/nesting";
 import { bigPicture, majorTurn, wave5Targets } from "../lib/engine/bigpicture";
 import { explainBig } from "../lib/explain";
 import { fullDaily } from "../lib/full-chart";
-import { barsIn, biggerLines, closeScale, levelsChart, offered } from "../lib/levels-chart";
+import { barsIn, biggerLines, closeScale, HEIGHT, levelsChart, offered, tallLimits, tallPixels } from "../lib/levels-chart";
 import { bigPullback, countPullback, pullbackZone } from "../lib/engine/pullback";
 import { bigCorrection, correction, CORRECTION_SWINGS } from "../lib/engine/correction";
 import { setups, pickRows, read, collect, targetMove, sortLines, FRESH } from "../lib/wave3";
@@ -839,10 +839,14 @@ test("a stock listed under 14 weeks ago can be analysed", () => {
 });
 test("a saved view comes back as it was, and damaged ones fall back to the first view", () => {
   assert.deepEqual(readView(null), FIRST_VIEW); assert.deepEqual(readView("{oops"), FIRST_VIEW); assert.deepEqual(readView("7"), FIRST_VIEW); assert.deepEqual(readView("{}"), FIRST_VIEW);
-  const mine = { tf: "weekly" as const, months: { daily: 36, monthly: 1200 }, look: readLook("2,5,0"), off: ["weekly", "20"], bands: false, single: false, log: false };
+  const mine = { tf: "weekly" as const, months: { daily: 36, monthly: 1200 }, look: readLook("2,5,0"), off: ["weekly", "20"], bands: false, single: false, log: false, tall: 135 };
   assert.deepEqual(readView(writeView(mine)), mine);
   assert.equal(writeView({ ...mine, off: ["20", "weekly"], months: { monthly: 1200, daily: 36 } }), writeView(mine), "the order of clicks does not count as a change");
   assert.deepEqual(readView('{"tf":"hourly","months":{"daily":7},"look":"9","off":["x","50"]}'), { ...FIRST_VIEW, off: ["50"] });
+});
+test("the height of the Levels chart stays within its limits, and a view saved before it opens at the usual one", () => {
+  assert.deepEqual([10, 137.4, 9999, NaN].map(tallLimits), [70, 137, 300, 100]); assert.equal(tallPixels(100), HEIGHT);
+  assert.equal(readView('{"log":false}').tall, 100); assert.equal(readView('{"tall":"200"}').tall, 100); assert.equal(readView('{"tall":9999}').tall, 300);
 });
 test("the Levels chart zooms in on the levels, and follows every candle once scrolled back", () => {
   const bars = Array.from({ length: 90 }, (_, i) => ({ low: 100 + i, high: 101 + i }));
