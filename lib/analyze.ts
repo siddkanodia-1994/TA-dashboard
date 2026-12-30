@@ -10,6 +10,7 @@ import { chartPatterns, DAILY, WEEKLY, STRONG } from "./engine/shapes";
 import { explainPattern, explainDemark, planText, noPlanText, explainWaves, explainBig, zoneLines, rupees as f, day, Frame } from "./explain";
 import { levelsNow, levelUnder, LEVEL_FRAMES, type LevelFrame } from "./engine/levels";
 import { rsiStudy } from "./rsi-study";
+import { FIXED, type Turns } from "./turn-sizes";
 import { zoneStudy, inTheWay, band } from "./zone-study";
 import record from "./record.json";
 import type { Close, History } from "./data";
@@ -70,7 +71,8 @@ function cardPlan(B: Bar[], tf: LevelFrame, done: number, close: number, trend: 
 }
 /** Date, open, high, low and close. Very low old prices keep four digits, so that none rounds to zero. */
 const compact = (B: Bar[]) => B.map(b => [b.d, ...[b.o, b.h, b.l, b.c].map(x => +(x < 10 ? x.toPrecision(4) : x.toFixed(2)))] as [string, number, number, number, number]);
-export function analyze(h: History, index: Close[] | null = null, now = Date.now()) {
+/** `turns`: the reversal that counts as a turn in the Patterns view. `failed` means that the saved numbers could not be read. */
+export function analyze(h: History, index: Close[] | null = null, now = Date.now(), turns: Turns & { failed: boolean } = { ...FIXED, failed: false }) {
   const B = h.bars;
   if (B.length < 60) throw new Error("Too little price history to analyse (under 60 days)");
   // Only the weekly Elliott count reads prices older than ten years. Everything else, and its past record, uses the last ten.
@@ -103,7 +105,7 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
   const waveConflict = main && big && main.bias !== big.bias ? `The daily count points ${main.bias} but the weekly count points ${big.bias}, so treat both with caution.` : null;
   const closes = B.map(b => b.c), emas = [20, 50, 200].map(n => [n, emaLine(closes, n).at(-1)!] as [number, number]).filter(([, x]) => Number.isFinite(x)), e200 = emas.find(([n]) => n === 200)?.[1], lag = record.levels.ema200.below.excess;
   const trend = `${e200 ? `${above(e200) ? "Above" : "Below"} the 200-day EMA${!above(e200) && lag < 0 ? `, where past breakouts did ${Math.abs(lag)} points worse than the average stock over 60 days` : ""}. ` : ""}RSI is ${d.rsi.toFixed(0)} daily${Number.isFinite(w.rsi) ? ` and ${w.rsi.toFixed(0)} weekly` : ""}.`;
-  const bands = { daily: zoneStudy(B, "daily", done.daily), weekly: zoneStudy(W, "weekly", done.weekly) };
+  const bands = { daily: zoneStudy(B, "daily", done.daily, turns.daily), weekly: zoneStudy(W, "weekly", done.weekly, turns.weekly) };
   const M = monthly(B), months = M.length - (monthFinished(B[B.length - 1].d, h.asOf, now) ? 0 : 1), shut = B[done.daily - 1].c;
   const plans = { daily: cardPlan(B, "daily", done.daily, shut, trend, emas, d.atr / 2) ?? cardPlan(B, "daily", B.length, price, trend, emas, d.atr / 2)!, weekly: cardPlan(W, "weekly", done.weekly, shut, trend, emas, d.atr / 2), monthly: cardPlan(M, "monthly", months, shut, trend, emas, d.atr / 2, W.slice(0, done.weekly)) };
   const elliott: string[] = [];
@@ -195,7 +197,7 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
   const views = { daily: view(B, d, "daily"), weekly: view(W, w, "weekly") };
   return {
     symbol: h.symbol, name: h.name, asOf: h.asOf, lastBar: B[B.length - 1].d, price, change: (price / prev - 1) * 100,
-    state, plans, prices: compact(B), /** Usable days before the last ten years, for the daily Elliott chart only. `adjusted`: splits or demergers were applied to them. */ older: { prices: compact(h.older ?? []), adjusted: !!h.olderNotes?.length }, elliott, warnings, mainCount: main, altCount: alt, waveConflict,
+    state, turns, plans, prices: compact(B), /** Usable days before the last ten years, for the daily Elliott chart only. `adjusted`: splits or demergers were applied to them. */ older: { prices: compact(h.older ?? []), adjusted: !!h.olderNotes?.length }, elliott, warnings, mainCount: main, altCount: alt, waveConflict,
     daily: strip(d), weekly: strip(w), panel: indicatorPanel(B, W, h.asOf, index, now), forming: views.daily.patterns.filter(p => p.stage === "forming").map(p => ({ name: p.name, level: p.level, note: `Confirmed only by a close ${p.side === "up" ? "above" : "below"} this level.` })), recent, history,
     charts: { /** The Elliott view draws `fullDaily()` instead. */ daily: chart(B, d, BIG_WINDOW.daily), weekly: chart(W, w, W.length), /** The full history, for the weekly Elliott count only. Null when there is nothing older than ten years. */ long: long && chart(long, { rsiSeries: rsi(long.map(b => b.c)), counts: [], demark: { marks: [] } }, long.length) },
     views,

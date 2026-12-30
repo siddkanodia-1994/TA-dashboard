@@ -2,12 +2,13 @@ import { after, NextRequest, NextResponse } from "next/server";
 import { history, nifty } from "@/lib/data";
 import { analyze } from "@/lib/analyze";
 import { logCall } from "@/lib/calls";
+import { savedTurns } from "@/lib/turns-kept";
 export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   const symbol = (req.nextUrl.searchParams.get("symbol") ?? "").toUpperCase();
   try {
-    const [h, index] = await Promise.all([history(symbol), nifty()]);
-    const a = analyze(h, index);
+    const [h, index, turns] = await Promise.all([history(symbol), nifty(), savedTurns()]);
+    const a = analyze(h, index, Date.now(), turns);
     after(() => logCall(a));
     return NextResponse.json(a, { headers: { "Cache-Control": "private, no-store" } });
   } catch (e) {
