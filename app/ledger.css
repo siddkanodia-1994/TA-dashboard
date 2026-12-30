@@ -204,3 +204,6 @@ body{background:#f7f7f5}main.aa{max-width:none;margin:0;padding:0;border:0;min-h
 @media(min-width:761px){.aa .panel.from-left{left:0;right:auto}}
 /* The height of the Levels chart: minus, a number to type, plus. */
 .aa .tabs .height{margin:0 8px 6px 0;white-space:nowrap}.aa .height label{display:inline-flex;align-items:center;gap:3px;height:34px;margin:0 -1px 6px 0;padding:0 8px;border:1px solid var(--line);background:#fff;font-size:12.5px;box-sizing:border-box;vertical-align:top}.aa .height input{width:36px;border:0;padding:2px 0;font:inherit;font-weight:600;text-align:right;background:none;color:var(--ink)}
+/* The notes under the Levels chart, folded into one line. */
+.aa .slim{margin-top:6px;padding-top:8px}.aa .slim .facts{margin-top:10px;padding-top:0;border-top:0}.aa .slim .mute{margin-top:12px}
+.aa details.more{color:inherit;cursor:auto;text-decoration:none}.aa details.more>summary{text-decoration:underline;text-decoration-color:var(--acc)}
