@@ -45,13 +45,3 @@ export function closeScale(bars: { high: number; low: number }[], must: number[]
   const part = latest ? bars.slice(n - Math.max(5, Math.ceil((n - from) / 3))) : bars.slice(from, to + 1), lo = Math.min(...part.map(b => b.low), ...(latest ? must : [])), hi = Math.max(...part.map(b => b.high), ...(latest ? must : []));
   return { minValue: lo, maxValue: hi };
 }
-/** Zoom of the price scale in percent. At 100 every support and resistance line fits. */
-export const ZOOM = { first: 100, least: 25, most: 500, step: 10 };
-export const zoomLimits = (v: number) => (Number.isFinite(v) ? Math.min(ZOOM.most, Math.max(ZOOM.least, Math.round(v))) : ZOOM.first);
-/** The price scale at a zoom. `at` is the price that keeps its height on the chart: the latest one, or the middle if that is out of view. */
-export function zoomScale(range: { minValue: number; maxValue: number }, at: number, log: boolean, zoom: number) {
-  if (zoom === 100) return range;
-  const to = (p: number) => (log ? Math.log(p) : p), back = (v: number) => (log ? Math.exp(v) : Math.max(0, v)), lo = to(range.minValue), hi = to(range.maxValue), k = zoom / 100;
-  const fixed = at >= range.minValue && at <= range.maxValue ? to(at) : (lo + hi) / 2;
-  return { minValue: back(fixed - (fixed - lo) / k), maxValue: back(fixed + (hi - fixed) / k) };
-}

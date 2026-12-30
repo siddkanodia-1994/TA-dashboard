@@ -11,7 +11,7 @@ import { dailyReading, nestDaily } from "../lib/engine/nesting";
 import { bigPicture, majorTurn, wave5Targets } from "../lib/engine/bigpicture";
 import { explainBig } from "../lib/explain";
 import { fullDaily } from "../lib/full-chart";
-import { barsIn, biggerLines, closeScale, levelsChart, offered, zoomLimits, zoomScale } from "../lib/levels-chart";
+import { barsIn, biggerLines, closeScale, levelsChart, offered } from "../lib/levels-chart";
 import { bigPullback, countPullback, pullbackZone } from "../lib/engine/pullback";
 import { bigCorrection, correction, CORRECTION_SWINGS } from "../lib/engine/correction";
 import { setups, pickRows, read, collect, targetMove, sortLines, FRESH } from "../lib/wave3";
@@ -839,18 +839,10 @@ test("a stock listed under 14 weeks ago can be analysed", () => {
 });
 test("a saved view comes back as it was, and damaged ones fall back to the first view", () => {
   assert.deepEqual(readView(null), FIRST_VIEW); assert.deepEqual(readView("{oops"), FIRST_VIEW); assert.deepEqual(readView("7"), FIRST_VIEW); assert.deepEqual(readView("{}"), FIRST_VIEW);
-  const mine = { tf: "weekly" as const, months: { daily: 36, monthly: 1200 }, look: readLook("2,5,0"), off: ["weekly", "20"], bands: false, single: false, log: false, zoom: 135 };
+  const mine = { tf: "weekly" as const, months: { daily: 36, monthly: 1200 }, look: readLook("2,5,0"), off: ["weekly", "20"], bands: false, single: false, log: false };
   assert.deepEqual(readView(writeView(mine)), mine);
   assert.equal(writeView({ ...mine, off: ["20", "weekly"], months: { monthly: 1200, daily: 36 } }), writeView(mine), "the order of clicks does not count as a change");
   assert.deepEqual(readView('{"tf":"hourly","months":{"daily":7},"look":"9","off":["x","50"]}'), { ...FIRST_VIEW, off: ["50"] });
-});
-test("the zoom of the Levels chart keeps the latest price at its height, and stays within its limits", () => {
-  const r = { minValue: 100, maxValue: 400 }, place = (x: typeof r, p: number, log: boolean) => { const to = (v: number) => (log ? Math.log(v) : v); return (to(p) - to(x.minValue)) / (to(x.maxValue) - to(x.minValue)); };
-  assert.equal(zoomScale(r, 200, true, 100), r);
-  for (const log of [true, false]) for (const zoom of [80, 150, 300]) { const z = zoomScale(r, 200, log, zoom); assert.ok(Math.abs(place(z, 200, log) - place(r, 200, log)) < 1e-9); assert.equal(z.maxValue - z.minValue > 300, zoom < 100); }
-  const mid = zoomScale(r, 900, false, 200); assert.deepEqual(mid, { minValue: 175, maxValue: 325 }, "a price out of view does not move the scale");
-  assert.ok(zoomScale(r, 200, false, 25).minValue >= 0);
-  assert.deepEqual([10, 137.4, 9999, NaN].map(zoomLimits), [25, 137, 500, 100]); assert.equal(readView('{"zoom":"200"}').zoom, 100); assert.equal(readView('{"zoom":9999}').zoom, 500);
 });
 test("the Levels chart zooms in on the levels, and follows every candle once scrolled back", () => {
   const bars = Array.from({ length: 90 }, (_, i) => ({ low: 100 + i, high: 101 + i }));
