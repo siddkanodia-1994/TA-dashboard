@@ -59,3 +59,7 @@ table+.mute{margin-top:8px}
 .wave3 th span{display:inline-block;width:12px;margin-left:3px;font-size:9px;text-align:center;opacity:.35}.wave3 th[aria-sort] span{opacity:1;color:var(--acc)}
 /* A card that starts closed, with its heading showing. */
 .fold summary{cursor:pointer}.fold summary h2{display:inline;margin:0}.fold[open] summary{margin-bottom:12px}
+
+/* Colours of the averages under the Levels chart. */
+.key{display:flex;flex-wrap:wrap;gap:2px 18px;margin:8px 0 4px;font-size:13px;color:var(--mute)}.key span{display:flex;align-items:center;gap:6px}.key i{width:16px;height:2.5px}
+.tabs .ranges{display:flex;margin-left:16px}.tabs button:disabled{opacity:.4;cursor:not-allowed}@media(max-width:640px){.tabs .ranges{margin-left:0}}

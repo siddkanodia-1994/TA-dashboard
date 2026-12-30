@@ -2,7 +2,7 @@ import type { Bar } from "./engine/indicators";
 import { atrSeries } from "./engine/indicators";
 import { pivots } from "./engine/elliott";
 import { FIXED, percent } from "./turn-sizes";
-import { zones, zoneEvents, structure, flipped, listed, DAILY_ZONES, WEEKLY_ZONES, EventName, Zone } from "./engine/zones";
+import { zones, zoneEvents, structure, flipped, listed, DAILY_ZONES, WEEKLY_ZONES, MONTHLY_ZONES, EventName, Zone } from "./engine/zones";
 import { rupees as f, day, span, signed, Frame, Section, FOLLOWED } from "./explain";
 import record from "./record.json";
 // Turns the zone engine's findings into the "Support and resistance" and "Price action" text and the bands on the chart.
@@ -23,18 +23,25 @@ function verdict(got: number, random: number, n: number) {
   const noise = Math.max(4, 200 * Math.sqrt((got / 100) * (1 - got / 100) / Math.max(1, n))), gap = got - random;
   return gap > noise ? "somewhat better than" : gap < -noise ? "worse than" : "about the same as";
 }
+/** Zones as the page shows them. `on` words the date of bar i. */
+const viewZones = (picked: Zone[], B: Bar[], price: number, on: (i: number) => string) => picked.map((z): ZoneView => {
+  const role = z.lo > price ? "resistance" : z.hi < price ? "support" : "at price", away = role === "at price" ? 0 : ((role === "support" ? z.hi : z.lo) / price - 1) * 100, last = z.touches[z.touches.length - 1], k = z.touches.length;
+  return { lo: z.lo, hi: z.hi, role, away, turn: last.p, turns: k, touches: z.touches.map(t => ({ time: B[t.i].d, value: t.p })),
+    text: `${k === 1 ? `a single swing ${last.t === "H" ? "high" : "low"}` : `turned ${k} times, last`} ${on(last.i)}${flipped(z) ? "; has been both support and resistance" : ""}` };
+});
+/** The bands of the monthly Levels chart. `done` counts the finished months. */
+export function monthlyBands(B: Bar[], done: number): ZoneView[] {
+  if (done < 2) return [];
+  const price = B[B.length - 1].c;
+  return viewZones(listed(zones(B.slice(0, done), MONTHLY_ZONES), price), B, price, i => `in ${new Date(B[i].d).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" })}`);
+}
 /** `swing` is the smallest turn that counts, if it is not the standard one. The summary card always keeps the standard one. */
 export function zoneStudy(B: Bar[], tf: Frame, done = B.length, swing = FIXED[tf]) {
   const scale = { ...(tf === "daily" ? DAILY_ZONES : WEEKLY_ZONES), swing }, untested = swing === FIXED[tf] ? "" : ` These past results were measured with ${percent(FIXED[tf])}% turns, not the ${percent(swing)}% set now.`, F = B.slice(0, done), n = B.length, price = B[n - 1].c, s = span(tf), rec = REC[tf];
   // Zones and events use finished bars only. Where price stands among them uses the latest price.
   const all = zones(F, scale), many = all.filter(z => z.touches.length > 1), window = B.slice(-scale.window), top = Math.max(...window.map(b => b.h)), low = Math.min(...window.map(b => b.l));
   const on = (i: number) => `${tf === "daily" ? "on " : "in the week of "}${day(B[i].d)}`, atr = atrSeries(F)[done - 1], length = tf === "daily" ? `${window.length} trading days` : `${window.length} weeks`;
-  const view = (z: Zone): ZoneView => {
-    const role = z.lo > price ? "resistance" : z.hi < price ? "support" : "at price", away = role === "at price" ? 0 : ((role === "support" ? z.hi : z.lo) / price - 1) * 100, last = z.touches[z.touches.length - 1], k = z.touches.length;
-    return { lo: z.lo, hi: z.hi, role, away, turn: last.p, turns: k, touches: z.touches.map(t => ({ time: B[t.i].d, value: t.p })),
-      text: `${k === 1 ? `a single swing ${last.t === "H" ? "high" : "low"}` : `turned ${k} times, last`} ${on(last.i)}${flipped(z) ? "; has been both support and resistance" : ""}` };
-  };
-  const picked = listed(all, price), list: ZoneView[] = picked.map(view), sections: Section[] = [];
+  const picked = listed(all, price), list = viewZones(picked, B, price, on), sections: Section[] = [];
   const up = picked.filter(z => z.lo > price).reverse(), down = picked.filter(z => z.hi < price), inside = picked.filter(z => z.lo <= price && z.hi >= price), r = up[0], d = down[0];
   const room = r ? r.lo - price : null, risk = d ? price - d.lo : null;
   const at = inside.length ? `Price is inside a zone at ${band(inside[0])}, so it is being tested now. A close above ${f(inside[0].hi)} or below ${f(inside[0].lo)} shows which side won. ` : "";

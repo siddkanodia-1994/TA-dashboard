@@ -7,6 +7,8 @@ export type ZoneScale = { swing: number; window: number; width: [number, number]
 // 6% is also the swing size of the summary card's levels.
 export const DAILY_ZONES: ZoneScale = { swing: 0.06, window: 500, width: [0.012, 0.04] };
 export const WEEKLY_ZONES: ZoneScale = { swing: 0.1, window: 260, width: [0.02, 0.06] };
+/** For the Levels chart only. No size from 10% to 25% held better than random levels, so the turns are those of the monthly support in the Levels table, which these bands then match most often. */
+export const MONTHLY_ZONES: ZoneScale = { swing: 0.2, window: 120, width: [0.03, 0.08] };
 export type Zone = { lo: number; hi: number; touches: Pivot[] };
 /** Turned price away from both sides, so it has been support and resistance. */
 export const flipped = (z: Zone) => z.touches.some(t => t.t === "H") && z.touches.some(t => t.t === "L");

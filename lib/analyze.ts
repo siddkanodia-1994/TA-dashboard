@@ -11,7 +11,7 @@ import { explainPattern, explainDemark, planText, noPlanText, explainWaves, expl
 import { levelsNow, levelUnder, LEVEL_FRAMES, type LevelFrame } from "./engine/levels";
 import { rsiStudy } from "./rsi-study";
 import { FIXED, type Turns } from "./turn-sizes";
-import { zoneStudy, inTheWay, band } from "./zone-study";
+import { zoneStudy, monthlyBands, inTheWay, band } from "./zone-study";
 import record from "./record.json";
 import type { Close, History } from "./data";
 import { indicatorPanel, sessionOpen, weekFinished, monthFinished } from "./panel";
@@ -200,7 +200,7 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
     state, turns, plans, prices: compact(B), /** Usable days before the last ten years, for the daily Elliott chart only. `adjusted`: splits or demergers were applied to them. */ older: { prices: compact(h.older ?? []), adjusted: !!h.olderNotes?.length }, elliott, warnings, mainCount: main, altCount: alt, waveConflict,
     daily: strip(d), weekly: strip(w), panel: indicatorPanel(B, W, h.asOf, index, now), forming: views.daily.patterns.filter(p => p.stage === "forming").map(p => ({ name: p.name, level: p.level, note: `Confirmed only by a close ${p.side === "up" ? "above" : "below"} this level.` })), recent, history,
     charts: { /** The Elliott view draws `fullDaily()` instead. */ daily: chart(B, d, BIG_WINDOW.daily), weekly: chart(W, w, W.length), /** The full history, for the weekly Elliott count only. Null when there is nothing older than ten years. */ long: long && chart(long, { rsiSeries: rsi(long.map(b => b.c)), counts: [], demark: { marks: [] } }, long.length) },
-    views,
+    views, /** Bands of the monthly Levels chart. */ monthlyZones: monthlyBands(M, months),
   };
 }
 export type Analysis = ReturnType<typeof analyze>;

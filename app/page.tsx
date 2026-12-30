@@ -11,6 +11,7 @@ import record from "@/lib/record.json";
 import type { Analysis } from "@/lib/analyze";
 import { day, type Section } from "@/lib/explain";
 import { fullDaily } from "@/lib/full-chart";
+import { barsIn, levelsChart, offered, RANGES, startRange, type LevelsFrame } from "@/lib/levels-chart";
 
 const f = (x: number | null | undefined) => (x == null || !Number.isFinite(x) ? "–" : x.toLocaleString("en-IN", { maximumFractionDigits: x < 100 ? 2 : 0 }));
 const BANDS = " Shaded bands: orange is resistance, teal is support, grey is a zone price is in now. A dot marks each turn, and ×3 means three turns.";
@@ -28,7 +29,7 @@ export default function Page() {
   const [q, setQ] = useState(""); const [hits, setHits] = useState<{ symbol: string; name: string; exchange: string }[]>([]);
   const [note, setNote] = useState(""); const [symbol, setSymbol] = useState(""); const [data, setData] = useState<Analysis | null>(null);
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
-  const [tf, setTf] = useState<"daily" | "weekly">("daily"); const [degree, setDegree] = useState<"big" | "recent">("big");
+  const [tf, setTf] = useState<"daily" | "weekly">("daily"); const [levelsTf, setLevelsTf] = useState<LevelsFrame>("daily"), [picked, setPicked] = useState<number | null>(null), [phone, setPhone] = useState(false); const [degree, setDegree] = useState<"big" | "recent">("big");
   const [tab, setTab] = useState<Tab>("levels"), view: View = tab === "demark" || tab === "patterns" || tab === "rsi" ? tab : "waves"; const [rail, setRail] = useState(false); const [seen, setSeen] = useState<Seen[]>([]);
   const [chosen, setChosen] = useState(""); const [chosenRsi, setChosenRsi] = useState(""); const [bands, setBands] = useState(true);
 
@@ -67,7 +68,7 @@ export default function Page() {
 
   const patterns = data?.views[tf].patterns ?? [], key = (p: { name: string; stage: string }) => `${p.name}|${p.stage}`;
   const pattern = patterns.find(p => key(p) === chosen) ?? patterns[0] ?? null;
-  const zones = data?.views[tf].zones ?? null, shaded = useMemo(() => ((view === "patterns" || tab === "levels") && bands && zones ? zones.list : []), [view, tab, bands, zones]);
+  const zones = data?.views[tf].zones ?? null, shaded = useMemo(() => (view === "patterns" && bands && zones ? zones.list : []), [view, bands, zones]);
   const study = data?.views[tf].rsi ?? null, divergence = study?.list.find(d => d.key === chosenRsi) ?? study?.list[0] ?? null;
   const count = data?.views[tf].waves[0] ?? null;
   const big = view === "waves" && degree === "big" ? data?.views[tf].big ?? null : null;
@@ -102,8 +103,12 @@ export default function Page() {
   // Both daily Elliott views can be scrolled back to the first price. The other views keep the last 750 days.
   const full = useMemo(() => (data && view === "waves" && tf === "daily" ? fullDaily(data) : null), [data, view, tf]);
   const x = data?.[tf];
+  // The Levels chart keeps its own timeframe, because only it has a monthly one.
+  const main = useMemo(() => (data && tab === "levels" ? levelsChart(data, levelsTf) : null), [data, tab, levelsTf]);
+  const mainZones = useMemo(() => (!data || !bands ? [] : levelsTf === "monthly" ? data.monthlyZones : data.views[levelsTf].zones.list), [data, bands, levelsTf]);
+  useEffect(() => { const m = matchMedia("(max-width:640px)"), set = () => setPhone(m.matches); set(); m.addEventListener("change", set); return () => m.removeEventListener("change", set); }, []);
+  const ranges = data ? offered(data.prices[0][0], data.lastBar) : [], months = Math.min(picked ?? startRange(levelsTf, phone), ranges.at(-1) ?? 120);
   // Shared by the Levels chart and the Patterns section.
-  const frames = (["daily", "weekly"] as const).map(v => <button key={v} aria-pressed={tf === v} onClick={() => setTf(v)}>{v === "daily" ? "Daily" : "Weekly"}</button>);
   const shade = <label className="control end"><input type="checkbox" checked={bands} onChange={e => setBands(e.target.checked)} />Shade support and resistance</label>;
   const turnsFailed = data?.turns.failed && <p className="warn">The saved turn sizes could not be read, so the standard 6% and 10% are used.</p>;
   const action = zones && <section className="card">
@@ -157,10 +162,11 @@ export default function Page() {
           {stock && data && x && <>
             {tab === "levels" && <>
         <section className="card">
-          <div className="tabs">{frames}{shade}</div>
+          <div className="tabs">{([["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"]] as const).map(([v, label]) => <button key={v} aria-pressed={levelsTf === v} onClick={() => { setLevelsTf(v); setPicked(null); }}>{label}</button>)}<span className="ranges" role="group" aria-label="Period">{RANGES.map(([label, n]) => <button key={n} aria-pressed={months === n} disabled={!ranges.includes(n)} title={ranges.includes(n) ? undefined : "Too little price history"} onClick={() => setPicked(n)}>{label}</button>)}</span>{shade}</div>
           {turnsFailed}
-          <Chart data={data.charts[tf]} view="patterns" plan={null} pattern={null} zones={shaded} divergence={null} trendline={NO_LINE} waveBars={0} big={null} levels={NONE} priceBox={tf} />
-          <div className="mute">Grey 20, blue 50, purple 200 period average. Lower panel: RSI (14).{shaded.length ? BANDS : ""}</div>
+          {main && <Chart data={main} averages={main.averages} view="patterns" plan={null} pattern={null} zones={mainZones} divergence={null} trendline={NO_LINE} waveBars={0} big={null} levels={NONE} open={barsIn(main.bars, data.lastBar, months)} priceBox={levelsTf} />}
+          <div className="key">{main?.averages.map(a => <span key={a.days}><i style={{ background: a.color }} />EMA {a.days}</span>)}</div>
+          <div className="mute">Drag the chart for earlier prices. Averages are of daily closes. Lower panel: RSI (14).{mainZones.length ? BANDS : ""}</div>
           {data.warnings.map(t => <p key={t} className="warn">{t}</p>)}
         </section>
         <LevelsLedger data={data} /></>}
@@ -168,7 +174,7 @@ export default function Page() {
             {(tab === "waves" || tab === "demark" || tab === "patterns" || tab === "rsi") && <>
         <section className="card">
           <div className="tabs">
-            {frames}
+            {(["daily", "weekly"] as const).map(v => <button key={v} aria-pressed={tf === v} onClick={() => setTf(v)}>{v === "daily" ? "Daily" : "Weekly"}</button>)}
             {view === "patterns" && <TurnSizes turns={data.turns} tf={tf} saved={() => load(symbol, true)} />}
             {view === "patterns" && shade}
           </div>

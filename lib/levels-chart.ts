@@ -1,0 +1,27 @@
+import type { Analysis } from "./analyze";
+import { type Bar, emaLine, monthly, rsi, weekly } from "./engine/indicators";
+
+export type LevelsFrame = "daily" | "weekly" | "monthly";
+/** Averages of daily closes, on every timeframe. Each has its own colour, away from the bands. */
+export const EMAS: [number, string][] = [[20, "#d97706"], [50, "#a02fb8"], [100, "#0097a7"], [200, "#1f2328"]];
+/** Months of prices the chart opens on. The rest of the ten years is there to scroll back to. */
+export const RANGES: [string, number][] = [["6M", 6], ["1Y", 12], ["3Y", 36], ["5Y", 60], ["10Y", 120]];
+/** Days are too thin to read over a longer time, and on a phone over half of it. */
+export const startRange = (tf: LevelsFrame, phone: boolean) => (tf === "daily" ? (phone ? 6 : 12) : tf === "weekly" ? (phone ? 36 : 60) : 120);
+const back = (d: string, months: number) => { const t = new Date(d); t.setUTCMonth(t.getUTCMonth() - months); return t.toISOString().slice(0, 10); };
+/** A range is offered only if the history goes further back than the range before it. */
+export const offered = (first: string, last: string) => RANGES.filter((_, k) => !k || first < back(last, RANGES[k - 1][1])).map(r => r[1]);
+/** Bars in the last `months`. */
+export const barsIn = (bars: { time: string }[], last: string, months: number) => { const from = back(last, months), at = bars.findIndex(b => b.time >= from); return at < 0 ? bars.length : bars.length - at; };
+/** The chart of the Levels section, built in the browser from the ten years of daily prices the page already has. */
+export function levelsChart(data: Pick<Analysis, "prices">, tf: LevelsFrame) {
+  const all: Bar[] = data.prices.map(([d, o, h, l, c]) => ({ d, o, h, l, c, v: 0 })), set = tf === "daily" ? all : tf === "weekly" ? weekly(all) : monthly(all);
+  // The last day inside each bar, where the daily averages are read.
+  let k = 0; const ends = set.map((_, i) => { while (k + 1 < all.length && (i + 1 === set.length || all[k + 1].d < set[i + 1].d)) k++; return k; });
+  const line = (value: (i: number) => number) => set.flatMap((b, i) => (Number.isFinite(value(i)) ? [{ time: b.d, value: value(i) }] : []));
+  const closes = all.map(b => b.c), strength = rsi(set.map(b => b.c));
+  return {
+    bars: set.map(b => ({ time: b.d, open: b.o, high: b.h, low: b.l, close: b.c })), rsi: line(i => strength[i]),
+    averages: EMAS.map(([days, color]) => { const e = emaLine(closes, days); return { days, color, points: line(i => e[ends[i]]) }; }).filter(a => a.points.length),
+  };
+}
