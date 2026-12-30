@@ -839,7 +839,7 @@ test("a stock listed under 14 weeks ago can be analysed", () => {
 });
 test("a saved view comes back as it was, and damaged ones fall back to the first view", () => {
   assert.deepEqual(readView(null), FIRST_VIEW); assert.deepEqual(readView("{oops"), FIRST_VIEW); assert.deepEqual(readView("7"), FIRST_VIEW); assert.deepEqual(readView("{}"), FIRST_VIEW);
-  const mine = { tf: "weekly" as const, months: { daily: 36, monthly: 1200 }, look: readLook("2,5,0"), off: ["weekly", "20"], bands: false, single: false, log: false, tall: 135 };
+  const mine = { tf: "weekly" as const, months: { daily: 36, monthly: 1200 }, look: readLook("2,5,0"), off: ["weekly", "20"], bands: false, single: false, log: false, tall: { daily: 135, weekly: 80, monthly: 100 } };
   assert.deepEqual(readView(writeView(mine)), mine);
   assert.equal(writeView({ ...mine, off: ["20", "weekly"], months: { monthly: 1200, daily: 36 } }), writeView(mine), "the order of clicks does not count as a change");
   assert.deepEqual(readView('{"tf":"hourly","months":{"daily":7},"look":"9","off":["x","50"]}'), { ...FIRST_VIEW, off: ["50"] });
@@ -847,7 +847,10 @@ test("a saved view comes back as it was, and damaged ones fall back to the first
 test("the height of the Levels chart stays within its limits, and one saved before it filled the window opens at 100%", () => {
   assert.deepEqual([10, 137.4, 9999, NaN].map(tallLimits), [50, 137, 200, 100]); assert.equal(tallPixels(100, 520), 520); assert.equal(tallPixels(80, 500), 400);
   assert.deepEqual([[860, 300], [844, 760], [1600, 300]].map(([h, top]) => fillHeight(h, top)), [520, HEIGHT, 900], "a phone keeps the least height");
-  assert.equal(readView('{"log":false}').tall, 100); assert.equal(readView('{"tall":80}').tall, 100); assert.equal(readView('{"fill":9999}').tall, 200);
+  const at = (daily: number, weekly = daily, monthly = daily) => ({ daily, weekly, monthly });
+  assert.deepEqual(readView('{"log":false}').tall, at(100)); assert.deepEqual(readView('{"tall":80}').tall, at(100));
+  assert.deepEqual(readView('{"fill":130}').tall, at(130), "one height saved for all three timeframes still counts");
+  assert.deepEqual(readView('{"fill":{"daily":9999,"weekly":70,"monthly":"x"}}').tall, at(200, 70, 100)); assert.deepEqual(readView('{"fill":null}').tall, at(100));
 });
 test("room below the Levels chart shows lower candles without moving a level", () => {
   const r = { minValue: 1979, maxValue: 4500 }, pane = 408, edge = 0.06;
