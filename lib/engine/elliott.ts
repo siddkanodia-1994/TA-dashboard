@@ -10,10 +10,11 @@ export type Stage = "wave 2 forming" | "wave 3 possible" | "wave 3 started" | "w
 /** A guideline and whether the count meets it. */
 export type Check = { ok: boolean; text: string };
 export type Count = { stage: Stage; title: string; points: Point[]; invalidation: number; trigger: number; targets: number[]; bias: "up" | "down"; note: string; checks: Check[]; /** The A-B-C move after a finished five. */ correction?: Correction; /** Swing size that defined the waves, such as 0.12. */ swing: number };
-/** Zigzag pivots, each stamped with the bar on which it became knowable. */
-export function pivots(B: Bar[], thr: number): Pivot[] {
+/** Zigzag pivots, each stamped with the bar on which it became knowable. `size` is the smallest turn: one share of price, or one for each bar. */
+export function pivots(B: Bar[], size: number | number[]): Pivot[] {
   const P: Pivot[] = []; let d = 1, ei = 0;
   for (let i = 1; i < B.length; i++) {
+    const thr = typeof size === "number" ? size : size[i];
     if (d === 1) {
       if (B[i].h > B[ei].h) ei = i;
       else if (B[i].l < B[ei].h * (1 - thr)) { P.push({ t: "H", i: ei, p: B[ei].h, seen: i }); d = -1; ei = i; }

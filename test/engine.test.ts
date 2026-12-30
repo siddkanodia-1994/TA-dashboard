@@ -17,7 +17,7 @@ import { setups, pickRows, read, collect, targetMove, sortLines, FRESH } from ".
 import { demark, demarkPlan, followPlan, lastThirteen } from "../lib/engine/demark";
 import { adjust, eras, misscaled, toBars } from "../lib/data";
 import { scan, follow, chartPatterns, slipBack, DAILY, WEEKLY, STRONG } from "../lib/engine/shapes";
-import { zones, zonesFrom, listed, zoneEvents, structure, DAILY_ZONES, WEEKLY_ZONES } from "../lib/engine/zones";
+import { zones, zonesFrom, listed, zoneEvents, structure, turnsOf, turnSizes, DAILY_ZONES, WEEKLY_ZONES, DAILY_BANDS, WEEKLY_BANDS } from "../lib/engine/zones";
 import { zoneStudy, inTheWay } from "../lib/zone-study";
 import { divergences, rsiEvents } from "../lib/engine/rsi";
 import { allSignals, analyze, simulate } from "../lib/analyze";
@@ -640,6 +640,18 @@ test("zones never overlap, stay narrow and hold every touch", () => {
     if (k) assert.ok(x.lo > z[k - 1].hi);
   });
   assert.deepEqual(zonesFrom([], 0.02, DAILY_ZONES), []);
+});
+test("turns sized to each stock: a calm and a wild copy of the same chart have the same turns, and none ever vanishes", () => {
+  // The same path with moves half and twice as large.
+  const scaled = (B: Bar[], k: number) => B.map(b => ({ ...b, o: Math.pow(b.o, k), h: Math.pow(b.h, k), l: Math.pow(b.l, k), c: Math.pow(b.c, k) }));
+  for (const w of walks) {
+    const at = (k: number, own: boolean) => turnsOf(scaled(w, k), own ? DAILY_BANDS : DAILY_ZONES).length;
+    assert.ok(Math.abs(at(2, true) / at(1, true) - 1) < 0.15); assert.ok(at(2, false) / at(1, false) > 1.3);
+    for (const [B, scale] of [[w, DAILY_BANDS], [weekly(w), WEEKLY_BANDS]] as const) {
+      const all = turnsOf(B, scale), n = Math.floor(B.length * 0.7);
+      assert.deepEqual(turnsOf(B.slice(0, n), scale), all.filter(p => p.seen < n)); assert.ok(turnSizes(B, scale).every(x => x >= scale.own!.ranges * scale.width[0]));
+    }
+  }
 });
 test("a single turn nearer than every zone is a level, and the major support is the next zone below", () => {
   const T = (t: "H" | "L", i: number, p: number): Pivot => ({ t, i, p, seen: i });

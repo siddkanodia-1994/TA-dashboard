@@ -3,8 +3,7 @@
 // 2 ATR the expected way before 2 ATR the other way? Both within 60 bars (26 on weekly charts), against random days in the same stock with the same distances.
 // Usage: npx tsx research/zones.ts <folder of price files> [daily or weekly, to run the two at the same time]
 import { Bar, atrSeries } from "../lib/engine/indicators";
-import { pivots } from "../lib/engine/elliott";
-import { zonesFrom, zoneEvents, structure, flipped, DAILY_ZONES, WEEKLY_ZONES } from "../lib/engine/zones";
+import { zonesFrom, zoneEvents, turnsOf, structure, flipped, DAILY_BANDS, WEEKLY_BANDS } from "../lib/engine/zones";
 import { stocks, study, save, share, recorded, FRAMES } from "./common";
 const all = stocks(process.argv[2]), only = process.argv[3], AWAY = 2;
 /** 1 if price touched `good` first, 0 if it touched `bad` first, null if neither. If one bar touches both, bad counts. */
@@ -26,11 +25,11 @@ function hold(B: Bar[], i: number, H: number, up: boolean, near: number, far: nu
 const settled = (a: (number | null)[]) => a.filter((x): x is number => x != null);
 for (const tf of ["daily", "weekly"] as const) {
   if (only && only !== tf) continue;
-  const s = study(all, tf), { ahead: H, first } = FRAMES[tf], scale = tf === "daily" ? DAILY_ZONES : WEEKLY_ZONES;
+  const s = study(all, tf), { ahead: H, first } = FRAMES[tf], scale = tf === "daily" ? DAILY_BANDS : WEEKLY_BANDS;
   type Case = { name: string; at: [number, number]; right: number | null; ref: (number | null)[]; d: string };
   const cases: Case[] = [], holds: { side: string; n: number; flip: boolean; d: string; got: ReturnType<typeof hold>; ref: ReturnType<typeof hold>[] }[] = [];
   s.bars.forEach((B, k) => {
-    const P = pivots(B, scale.swing), atr = atrSeries(B);
+    const P = turnsOf(B, scale), atr = atrSeries(B);
     const add = (name: string, i: number, up: boolean) => { const dist = (AWAY * atr[i]) / B[i].c; cases.push({ name, at: [k, i], d: B[i].d, right: race(B, i, H, up, dist), ref: s.days(k).map(z => race(B, z, H, up, dist)) }); };
     for (const e of zoneEvents(B, scale, first)) if (s.usable(k, e.i)) add(e.name, e.i, e.side === "up");
     for (let i = first + (k % 20); i + H + 1 < B.length; i += 20) {

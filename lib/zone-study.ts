@@ -1,7 +1,8 @@
 import type { Bar } from "./engine/indicators";
 import { atrSeries } from "./engine/indicators";
 import { pivots } from "./engine/elliott";
-import { zones, zoneEvents, structure, flipped, listed, DAILY_ZONES, WEEKLY_ZONES, EventName, Zone } from "./engine/zones";
+import { zones, zoneEvents, turnsOf, turnSizes, structure, flipped, listed, DAILY_BANDS, WEEKLY_BANDS, EventName, Zone, ZoneScale } from "./engine/zones";
+import { withNearest } from "./engine/levels";
 import { rupees as f, day, span, signed, Frame, Section, FOLLOWED } from "./explain";
 import record from "./record.json";
 // Turns the zone engine's findings into the "Support and resistance" and "Price action" text and the bands on the chart.
@@ -22,8 +23,8 @@ function verdict(got: number, random: number, n: number) {
   const noise = Math.max(4, 200 * Math.sqrt((got / 100) * (1 - got / 100) / Math.max(1, n))), gap = got - random;
   return gap > noise ? "somewhat better than" : gap < -noise ? "worse than" : "about the same as";
 }
-export function zoneStudy(B: Bar[], tf: Frame, done = B.length) {
-  const scale = tf === "daily" ? DAILY_ZONES : WEEKLY_ZONES, F = B.slice(0, done), n = B.length, price = B[n - 1].c, s = span(tf), rec = REC[tf];
+export function zoneStudy(B: Bar[], tf: Frame, done = B.length, scale: ZoneScale = tf === "daily" ? DAILY_BANDS : WEEKLY_BANDS) {
+  const F = B.slice(0, done), n = B.length, price = B[n - 1].c, s = span(tf), rec = REC[tf];
   // Zones and events use finished bars only. Where price stands among them uses the latest price.
   const all = zones(F, scale), many = all.filter(z => z.touches.length > 1), window = B.slice(-scale.window), top = Math.max(...window.map(b => b.h)), low = Math.min(...window.map(b => b.l));
   const on = (i: number) => `${tf === "daily" ? "on " : "in the week of "}${day(B[i].d)}`, atr = atrSeries(F)[done - 1], length = tf === "daily" ? `${window.length} trading days` : `${window.length} weeks`;
@@ -32,20 +33,22 @@ export function zoneStudy(B: Bar[], tf: Frame, done = B.length) {
     return { lo: z.lo, hi: z.hi, role, away, turn: last.p, turns: k, touches: z.touches.map(t => ({ time: B[t.i].d, value: t.p })),
       text: `${k === 1 ? `a single swing ${last.t === "H" ? "high" : "low"}` : `turned ${k} times, last`} ${on(last.i)}${flipped(z) ? "; has been both support and resistance" : ""}` };
   };
-  const picked = listed(all, price), list: ZoneView[] = picked.map(view), sections: Section[] = [];
+  // Larger turns can pass over a nearer single turn that the summary card shows, so the nearest one of the card's own size stays as a thin line.
+  const small = scale.own ? pivots(F, scale.swing).filter(p => p.i > done - 1 - scale.window) : [];
+  const picked = withNearest(listed(all, price), small, price).sort((a, b) => b.lo - a.lo), list: ZoneView[] = picked.map(view), sections: Section[] = [];
   const up = picked.filter(z => z.lo > price).reverse(), down = picked.filter(z => z.hi < price), inside = picked.filter(z => z.lo <= price && z.hi >= price), r = up[0], d = down[0];
   const room = r ? r.lo - price : null, risk = d ? price - d.lo : null;
   const at = inside.length ? `Price is inside a zone at ${band(inside[0])}, so it is being tested now. A close above ${f(inside[0].hi)} or below ${f(inside[0].lo)} shows which side won. ` : "";
   sections.push({ title: "Where price is", text: at + (r && d ? `The next resistance starts ${signed((r.lo / price - 1) * 100)} away and the next support ${signed((d.hi / price - 1) * 100)} away. Rising to resistance would gain ${f(room!)}, and falling to the far side of support would lose ${f(risk!)}, a ratio of ${(room! / risk!).toFixed(1)} to 1.`
     : r ? `There is no support below in the last ${length}. The low of that period is ${f(low)}.` : d ? `There is no resistance above in the last ${length}. The high of that period is ${f(top)}.` : `No other turning point was found in the last ${length}.`) + (Number.isFinite(atr) ? ` A normal ${s}'s range is ${f(atr)}, so a level closer than that can be touched by chance.` : "") });
 
-  const P = pivots(F, scale.swing), st = structure(P, B[done - 1].c), pair = (a: { p: number }[]) => `${f(a[0].p)} then ${f(a[1].p)}`;
+  const P = turnsOf(F, scale), size = turnSizes(F, scale)[done - 1], st = structure(P, B[done - 1].c), pair = (a: { p: number }[]) => `${f(a[0].p)} then ${f(a[1].p)}`;
   const action: Section[] = [];
   const trend = !st ? "Too few swings" : st.state === "mixed" ? "No clear order" : st.broken ? `${st.state === "up" ? "Uptrend" : "Downtrend"} order broken` : st.state === "up" ? "Higher highs and higher lows" : "Lower highs and lower lows";
   if (st) {
-    const size = `Swings of at least ${(scale.swing * 100).toFixed(0)}% are counted.`, e = st.turn && rec.events[`${st.state === "up" ? "Higher" : "Lower"} highs and lows${st.broken ? ", broken" : ""}`];
+    const sizes = `Swings of at least ${(size * 100).toFixed(size < 0.1 ? 1 : 0)}% are counted${scale.own ? `, sized to this stock's normal ${s}` : ""}.`, e = st.turn && rec.events[`${st.state === "up" ? "Higher" : "Lower"} highs and lows${st.broken ? ", broken" : ""}`];
     action.push({ title: `Swing order: ${trend.toLowerCase()}`, text: `The last two highs were ${pair(st.highs)}, and the last two lows were ${pair(st.lows)}. ${st.state === "mixed" ? `They point different ways, so price is ranging or changing direction. A close above ${f(st.highs[1].p)} or below ${f(st.lows[1].p)} would give the next clue.`
-      : st.broken ? `Price has since closed ${st.state === "up" ? "below the last swing low" : "above the last swing high"} at ${f(st.turn!.p)}, which is the first sign that the ${st.state === "up" ? "rise" : "decline"} has ended.` : `The order holds until a close ${st.state === "up" ? "below the last swing low" : "above the last swing high"} at ${f(st.turn!.p)} (${signed((st.turn!.p / price - 1) * 100)}).`} ${size}${e ? ` In past cases, price moved the way this suggests first ${e.right}% of the time, against ${e.random}% from random ${s}s.` : ""}` });
+      : st.broken ? `Price has since closed ${st.state === "up" ? "below the last swing low" : "above the last swing high"} at ${f(st.turn!.p)}, which is the first sign that the ${st.state === "up" ? "rise" : "decline"} has ended.` : `The order holds until a close ${st.state === "up" ? "below the last swing low" : "above the last swing high"} at ${f(st.turn!.p)} (${signed((st.turn!.p / price - 1) * 100)}).`} ${sizes}${e ? ` In past cases, price moved the way this suggests first ${e.right}% of the time, against ${e.random}% from random ${s}s.` : ""}` });
   }
   const events = zoneEvents(F, scale, done - 150).filter(e => e.i >= done - RECENT).slice(-EVENTS).reverse().map(e => {
     const x = rec.events[e.name];

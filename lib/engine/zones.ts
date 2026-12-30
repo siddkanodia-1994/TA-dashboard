@@ -1,12 +1,25 @@
-import { Bar, atrSeries } from "./indicators";
+import { Bar, atrSeries, trueRange } from "./indicators";
 import { pivots, Pivot } from "./elliott";
 // Support and resistance zones, what price has done at them, and the order of its swings.
 // A zone is a narrow price band in which price turned at least twice. A single turn is kept as a level of its own. Its role depends only on where price is: below price it is support, above it is resistance.
 /** swing: smallest turn that counts. window: bars looked back. width: narrowest and widest zone, as a share of price. */
-export type ZoneScale = { swing: number; window: number; width: [number, number] };
-// 6% is also the swing size of the summary card's levels.
+export type ZoneScale = { swing: number; window: number; width: [number, number]; /** If set, replaces `swing`: a turn is `ranges` times the stock's average bar range over the last `over` bars. */ own?: { ranges: number; over: number } };
+// The fixed sizes the summary card reads (6% is also its swing size).
 export const DAILY_ZONES: ZoneScale = { swing: 0.06, window: 500, width: [0.012, 0.04] };
 export const WEEKLY_ZONES: ZoneScale = { swing: 0.1, window: 260, width: [0.02, 0.06] };
+/** The bands of the Patterns view, with turns sized to each stock. The summary card keeps the fixed sizes above. */
+export const DAILY_BANDS: ZoneScale = { ...DAILY_ZONES, own: { ranges: 1.5, over: 250 } };
+export const WEEKLY_BANDS: ZoneScale = { ...WEEKLY_ZONES, own: { ranges: 2, over: 52 } };
+/**
+ * The smallest turn that counts at each bar, as a share of price. Each bar uses only itself and the bars before it, so a turn once found never vanishes.
+ * It is at least `ranges` times the narrowest band, so that the turns in a band are larger than the band.
+ */
+export function turnSizes(B: Bar[], scale: ZoneScale): number[] {
+  if (!scale.own) return B.map(() => scale.swing);
+  const { ranges, over } = scale.own, tr = trueRange(B).map((x, i) => x / B[i].c); let sum = 0;
+  return tr.map((x, i) => { sum += x - (i >= over ? tr[i - over] : 0); return i < 13 ? scale.swing : Math.max(ranges * scale.width[0], ranges * sum / Math.min(i + 1, over)); });
+}
+export const turnsOf = (B: Bar[], scale: ZoneScale): Pivot[] => pivots(B, turnSizes(B, scale));
 export type Zone = { lo: number; hi: number; touches: Pivot[] };
 /** Turned price away from both sides, so it has been support and resistance. */
 export const flipped = (z: Zone) => z.touches.some(t => t.t === "H") && z.touches.some(t => t.t === "L");
@@ -33,7 +46,7 @@ export function zonesFrom(swings: Pivot[], atrShare: number, scale: ZoneScale): 
 /** Swings that were known by bar i and lie inside the window. */
 const known = (P: Pivot[], i: number, scale: ZoneScale) => P.filter(p => p.seen <= i && p.i > i - scale.window);
 export function zones(B: Bar[], scale: ZoneScale): Zone[] {
-  const i = B.length - 1; return zonesFrom(known(pivots(B, scale.swing), i, scale), atrSeries(B)[i] / B[i].c, scale);
+  const i = B.length - 1; return zonesFrom(known(turnsOf(B, scale), i, scale), atrSeries(B)[i] / B[i].c, scale);
 }
 
 const SHOWN = 3;
@@ -62,7 +75,7 @@ const TRAP = 5, RETEST = 20; // bars after a break in which it can fail, or be r
  * Breaks and failures need a close beyond the whole zone. A turn needs a touch, a close back outside and a close in the better half of the bar.
  */
 export function zoneEvents(B: Bar[], scale: ZoneScale, from: number): ZoneEvent[] {
-  const P = pivots(B, scale.swing), atr = atrSeries(B), out: ZoneEvent[] = []; let breaks: ZoneEvent[] = [];
+  const P = turnsOf(B, scale), atr = atrSeries(B), out: ZoneEvent[] = []; let breaks: ZoneEvent[] = [];
   const same = (a: Zone, b: Zone) => a.lo <= b.hi && a.hi >= b.lo;
   for (let i = Math.max(from, 20); i < B.length; i++) {
     const p = i - 1, c0 = B[p].c, { h, l, c } = B[i], upper = c >= (h + l) / 2;
