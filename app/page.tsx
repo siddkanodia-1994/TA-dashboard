@@ -73,7 +73,7 @@ export default function Page() {
   const pickLook = (l: LookBack) => { setLook(l); wanted.current = writeLook(l); if (symbol) load(symbol, true); };
   // The saved view is read before the first stock loads, because its look-back is sent with the request.
   const [kept, setKept] = useState(""), [unsaved, setUnsaved] = useState(false);
-  useEffect(() => { const [v, saved] = storedView(); if (saved) setKept(writeView(v)); setLevelsTf(v.tf); setPicked(v.months); setOff(v.off); setBands(v.bands); setSingle(v.single); setLook(v.look); wanted.current = writeLook(v.look); const u = new URLSearchParams(location.search), s = u.get("s"); setTab(toTab(u.get("tab"))); if (s) { setSymbol(s); load(s); } }, [load]);
+  useEffect(() => { const [v, saved] = storedView(); if (saved) setKept(writeView(v)); setLevelsTf(v.tf); setPicked(v.months); setOff(v.off); setBands(v.bands); setSingle(v.single); setLog(v.log); setLook(v.look); wanted.current = writeLook(v.look); const u = new URLSearchParams(location.search), s = u.get("s"); setTab(toTab(u.get("tab"))); if (s) { setSymbol(s); load(s); } }, [load]);
   useEffect(() => { if (!symbol) return; const t = setInterval(() => load(symbol, true), 15 * 60 * 1000); return () => clearInterval(t); }, [symbol, load]);
 
   // Keeps the address in step with the stock and tab. The first run is skipped, because the address has not been read yet.
@@ -136,12 +136,12 @@ export default function Page() {
   useEffect(() => { const m = matchMedia("(max-width:640px)"), set = () => setPhone(m.matches); set(); m.addEventListener("change", set); return () => m.removeEventListener("change", set); }, []);
   const ranges = data ? offered((data.older.prices[0] ?? data.prices[0])[0], data.lastBar) : [], months = Math.min(picked[levelsTf] ?? startRange(levelsTf, phone), ranges.at(-1) ?? 120);
   // Shared by the Levels chart and the Patterns section.
-  const now = writeView({ tf: levelsTf, months: picked, look, off, bands, single });
+  const now = writeView({ tf: levelsTf, months: picked, look, off, bands, single, log });
   const saveView = () => { try { localStorage.setItem(VIEW, now); setKept(now); setUnsaved(false); } catch { setUnsaved(true); } };
-  const keep = <button type="button" className="control save" disabled={now === kept} title="Opens the charts this way next time, in this browser. The log scale is always on when you return." onClick={saveView}>{now === kept ? "View saved" : "Save view"}</button>;
+  const keep = <button type="button" className="control save" disabled={now === kept} title="Opens the charts this way next time, in this browser." onClick={saveView}>{now === kept ? "View saved" : "Save view"}</button>;
   const unsavedNote = unsaved && <p className="warn">This browser does not allow the page to save the view.</p>;
   const shade = <><label className="control end"><input type="checkbox" checked={bands} onChange={e => setBands(e.target.checked)} />Support and resistance</label><span className="ranges" role="group" aria-label="Show each level as">{([[false, "Bands"], [true, "Average"]] as const).map(([v, label]) => <button key={label} aria-pressed={single === v} disabled={!bands} title={v ? "One line at the average price of the turns" : "From the lowest to the highest turn"} onClick={() => setSingle(v)}>{label}</button>)}</span></>;
-  // On at every visit, by the owner's choice, so the browser does not remember it.
+  // On at first, by the owner's choice. Only a saved view can open the charts with it off.
   const scale = <label className="control log" title="Equal percentage moves are drawn at equal height"><input type="checkbox" checked={log} onChange={e => setLog(e.target.checked)} />Log</label>;
   const turnsFailed = data?.turns.failed && <p className="warn">The saved turn sizes could not be read, so the standard 6% and 10% are used.</p>;
   const action = zones && <section className="card">

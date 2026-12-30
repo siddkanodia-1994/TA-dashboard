@@ -838,7 +838,7 @@ test("a stock listed under 14 weeks ago can be analysed", () => {
 });
 test("a saved view comes back as it was, and damaged ones fall back to the first view", () => {
   assert.deepEqual(readView(null), FIRST_VIEW); assert.deepEqual(readView("{oops"), FIRST_VIEW); assert.deepEqual(readView("7"), FIRST_VIEW); assert.deepEqual(readView("{}"), FIRST_VIEW);
-  const mine = { tf: "weekly" as const, months: { daily: 36, monthly: 1200 }, look: readLook("2,5,0"), off: ["weekly", "20"], bands: false, single: false };
+  const mine = { tf: "weekly" as const, months: { daily: 36, monthly: 1200 }, look: readLook("2,5,0"), off: ["weekly", "20"], bands: false, single: false, log: false };
   assert.deepEqual(readView(writeView(mine)), mine);
   assert.equal(writeView({ ...mine, off: ["20", "weekly"], months: { monthly: 1200, daily: 36 } }), writeView(mine), "the order of clicks does not count as a change");
   assert.deepEqual(readView('{"tf":"hourly","months":{"daily":7},"look":"9","off":["x","50"]}'), { ...FIRST_VIEW, off: ["50"] });
