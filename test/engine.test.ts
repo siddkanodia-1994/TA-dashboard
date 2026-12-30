@@ -11,7 +11,7 @@ import { dailyReading, nestDaily } from "../lib/engine/nesting";
 import { bigPicture, majorTurn, wave5Targets } from "../lib/engine/bigpicture";
 import { explainBig } from "../lib/explain";
 import { fullDaily } from "../lib/full-chart";
-import { barsIn, levelsChart, offered } from "../lib/levels-chart";
+import { barsIn, biggerLines, levelsChart, offered } from "../lib/levels-chart";
 import { bigPullback, countPullback, pullbackZone } from "../lib/engine/pullback";
 import { bigCorrection, correction, CORRECTION_SWINGS } from "../lib/engine/correction";
 import { setups, pickRows, read, collect, targetMove, sortLines, FRESH } from "../lib/wave3";
@@ -651,6 +651,11 @@ test("the Levels chart keeps every bar of each timeframe, and reads its averages
     const n = barsIn(c.bars, last.d, 12); assert.ok(n > 0 && c.bars.at(-n)!.time >= `${+last.d.slice(0, 4) - 1}` && n < c.bars.length);
   }
   assert.deepEqual(offered("2026-02-01", "2026-12-30"), [6, 12]); assert.deepEqual(offered("2026-10-01", "2026-12-30"), [6]); assert.deepEqual(offered("2016-12-30", "2026-12-30"), [6, 12, 36, 60, 120]);
+});
+test("weekly and monthly lines share a line when equal, and follow the switches", () => {
+  const p = (support: number, trigger: number) => ({ support, trigger }), plans = { daily: p(1, 2), weekly: p(90, 120), monthly: p(80, 120) } as any;
+  assert.deepEqual(biggerLines(plans, [], false).map(x => [x.label, x.price]), [["weekly and monthly confirmation", 120], ["weekly support", 90], ["monthly support", 80]]);
+  assert.deepEqual(biggerLines(plans, ["monthly"], true).map(x => x.label), ["W confirm", "W support"]); assert.deepEqual(biggerLines({ ...plans, monthly: null }, ["weekly"], false), []);
 });
 test("monthly bands come from finished months only", () => {
   for (const w of walks) {

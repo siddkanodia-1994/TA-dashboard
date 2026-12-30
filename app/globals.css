@@ -63,3 +63,6 @@ table+.mute{margin-top:8px}
 /* Colours of the averages under the Levels chart. */
 .key{display:flex;flex-wrap:wrap;gap:2px 18px;margin:8px 0 4px;font-size:13px;color:var(--mute)}.key span{display:flex;align-items:center;gap:6px}.key i{width:16px;height:2.5px}
 .tabs .ranges{display:flex;margin-left:16px}.tabs button:disabled{opacity:.4;cursor:not-allowed}@media(max-width:640px){.tabs .ranges{margin-left:0}}
+.tabs .menu{margin:0 0 0 8px}.panel h3{margin:8px 8px 2px;font-size:12px;font-weight:500;color:var(--mute)}.panel label>i{width:16px;height:2px}.panel label>i.dashed{height:0;border-top:2px dashed var(--mute)}.panel label:has(:disabled){opacity:.5;cursor:not-allowed}
+.facts{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:12px 32px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.facts>div{max-width:300px}.facts h2{margin:0 0 2px;font-size:12px;font-weight:500;color:var(--mute)}.facts p{margin:0}@media(max-width:900px){.facts{grid-template-columns:minmax(0,1fr)}.facts>div{max-width:none}}
+.more{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.more summary{cursor:pointer;color:var(--mute)}.more p{margin:8px 0 0}

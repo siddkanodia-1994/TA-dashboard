@@ -4,6 +4,16 @@ import { type Bar, emaLine, monthly, rsi, weekly } from "./engine/indicators";
 export type LevelsFrame = "daily" | "weekly" | "monthly";
 /** Averages of daily closes, on every timeframe. Each has its own colour, away from the bands. */
 export const EMAS: [number, string][] = [[20, "#d97706"], [50, "#a02fb8"], [100, "#0097a7"], [200, "#1f2328"]];
+/** Confirmation and primary support of the weekly and monthly levels, for the daily chart. `off` holds what is switched off. Equal prices share a line. */
+export function biggerLines(plans: Analysis["plans"], off: string[], short: boolean) {
+  const out: { price: number; label: string; color: string }[] = [];
+  for (const [id, name] of [["weekly", "weekly"], ["monthly", "monthly"]] as const) for (const [what, color] of [["confirmation", "#137a43"], ["support", "#b3261e"]] as const) {
+    const p = plans[id]; if (!p || off.includes(id)) continue;
+    const price = what === "support" ? p.support : p.trigger, word = short && what === "confirmation" ? "confirm" : what, same = out.find(x => x.price === price && x.color === color);
+    if (same) same.label = short ? `W, M ${word}` : `weekly and monthly ${word}`; else out.push({ price, color, label: `${short ? name[0].toUpperCase() : name} ${word}` });
+  }
+  return out;
+}
 /** Months of prices the chart opens on. The rest of the ten years is there to scroll back to. */
 export const RANGES: [string, number][] = [["6M", 6], ["1Y", 12], ["3Y", 36], ["5Y", 60], ["10Y", 120]];
 /** Days are too thin to read over a longer time, and on a phone over half of it. */
