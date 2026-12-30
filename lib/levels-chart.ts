@@ -35,3 +35,14 @@ export function levelsChart(data: Pick<Analysis, "prices" | "older">, tf: Levels
     averages: EMAS.map(([days, color]) => { const e = emaLine(closes, days); return { days, color, points: line(i => e[ends[i]]) }; }).filter(a => a.points.length),
   };
 }
+/** Pixels of the RSI panel and the date axis under the prices, and the empty share above and below them. */
+export const RSI_PART = 98, AXIS_PART = 28, EDGE = 0.06;
+/** Prices the scale of the Levels chart must show: the candles in view and the levels near the price. Averages may run off the edge, because following them squeezed the levels. */
+export const nearLevels = (zones: { lo: number; hi: number; away: number }[]) => zones.filter(z => Math.abs(z.away) < 12).flatMap(z => [z.lo, z.hi]);
+/** A height at which the closest two levels are `gap` pixels apart, within `least` and `most`. Only levels inside the prices shown count. */
+export function clearHeight(bars: { high: number; low: number }[], must: number[], lines: number[], log: boolean, [least, most]: [number, number], gap = 30) {
+  const at = (p: number) => (log ? Math.log(p) : p), all = [...bars.flatMap(b => [b.low, b.high]), ...must].filter(p => p > 0); if (!all.length) return least;
+  const lo = all.reduce((a, b) => Math.min(a, b)), hi = all.reduce((a, b) => Math.max(a, b)), shown = lines.filter(p => p >= lo && p <= hi).sort((a, b) => a - b);
+  const closest = shown.slice(1).reduce((m, p, k) => Math.min(m, at(p) - at(shown[k])), Infinity); if (!(closest > 0) || closest === Infinity) return closest === Infinity ? least : most;
+  return Math.round(Math.min(most, Math.max(least, (gap * (at(hi) - at(lo))) / closest / (1 - 2 * EDGE) + RSI_PART + AXIS_PART)));
+}
