@@ -684,10 +684,11 @@ test("the look-back limits the turns of the bands, starts on the full history an
 });
 test("another turn size changes the Patterns zones and says that the record is for the standard one, but leaves the card alone", () => {
   for (const w of walks) {
-    const at = (daily: number) => analyze({ symbol: "T.NS", name: "T", bars: structuredClone(w), asOf: `${w.at(-1)!.d}T12:00:00Z`, adjustments: [] }, null, Date.parse(`${w.at(-1)!.d}T12:00:00Z`), { daily, weekly: 0.1, failed: false });
+    const at = (daily: number, size = 0.2) => analyze({ symbol: "T.NS", name: "T", bars: structuredClone(w), asOf: `${w.at(-1)!.d}T12:00:00Z`, adjustments: [] }, null, Date.parse(`${w.at(-1)!.d}T12:00:00Z`), { daily, weekly: 0.1, monthly: size, failed: false });
     const a = at(0.06), b = at(0.15), past = (x: typeof a) => x.views.daily.zones.sections.at(-1)!.text;
     assert.notDeepEqual(a.views.daily.zones.list, b.views.daily.zones.list); assert.deepEqual(a.views.weekly.zones.list, b.views.weekly.zones.list);
     assert.deepEqual(a.plans, b.plans); assert.ok(!past(a).includes("measured with") && past(b).includes("measured with 6% turns, not the 15% set now"));
+    const c = at(0.06, 0.08), M = monthly(w); assert.deepEqual(c.monthlyZones, monthlyBands(M, M.length - 1, 0.08)); assert.deepEqual([c.plans, c.views.daily.zones.list, c.views.weekly.zones.list], [a.plans, a.views.daily.zones.list, a.views.weekly.zones.list]);
   }
 });
 test("a single turn nearer than every zone is a level, and the major support is the next zone below", () => {

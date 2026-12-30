@@ -12,7 +12,7 @@ import TurnSizes from "./TurnSizes";
 import record from "@/lib/record.json";
 import type { Analysis } from "@/lib/analyze";
 import { day, type Section } from "@/lib/explain";
-import { percent } from "@/lib/turn-sizes";
+import { FIXED, percent } from "@/lib/turn-sizes";
 import { fullDaily } from "@/lib/full-chart";
 import { lookText, writeLook, type LookBack } from "@/lib/look-back";
 import { FIRST_VIEW, readView, writeView, type SavedView } from "@/lib/saved-view";
@@ -143,7 +143,7 @@ export default function Page() {
   const shade = <><label className="control end"><input type="checkbox" checked={bands} onChange={e => setBands(e.target.checked)} />Support and resistance</label><span className="ranges" role="group" aria-label="Show each level as">{([[false, "Bands"], [true, "Average"]] as const).map(([v, label]) => <button key={label} aria-pressed={single === v} disabled={!bands} title={v ? "One line at the average price of the turns" : "From the lowest to the highest turn"} onClick={() => setSingle(v)}>{label}</button>)}</span></>;
   // On at first, by the owner's choice. Only a saved view can open the charts with it off.
   const scale = <label className="control log" title="Equal percentage moves are drawn at equal height"><input type="checkbox" checked={log} onChange={e => setLog(e.target.checked)} />Log</label>;
-  const turnsFailed = data?.turns.failed && <p className="warn">The saved turn sizes could not be read, so the standard 6% and 10% are used.</p>;
+  const turnsFailed = data?.turns.failed && <p className="warn">The saved turn sizes could not be read, so the standard {percent(FIXED.daily)}%, {percent(FIXED.weekly)}% and {percent(FIXED.monthly)}% are used.</p>;
   const action = zones && <section className="card">
             <h2>Price action ({tf})</h2>
             <Sections items={zones.action} />

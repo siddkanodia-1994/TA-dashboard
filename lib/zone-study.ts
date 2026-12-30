@@ -30,11 +30,11 @@ const viewZones = (picked: Zone[], B: Bar[], price: number, on: (i: number) => s
   return { lo: z.lo, hi: z.hi, average: z.touches.reduce((s, t) => s + t.p, 0) / k, role, away, turn: last.p, turns: k, touches: z.touches.map(t => ({ time: B[t.i].d, value: t.p })),
     text: `${k === 1 ? `a single swing ${last.t === "H" ? "high" : "low"}` : `turned ${k} times, last`} ${on(last.i)}${flipped(z) ? "; has been both support and resistance" : ""}` };
 });
-/** The bands of the monthly Levels chart. `done` counts the finished months, and `years` is the look-back (0: full history). */
-export function monthlyBands(B: Bar[], done: number, years = 0): ZoneView[] {
+/** The bands of the monthly Levels chart. `done` counts the finished months, `swing` is the smallest turn that counts, and `years` is the look-back (0: full history). */
+export function monthlyBands(B: Bar[], done: number, swing = FIXED.monthly, years = 0): ZoneView[] {
   if (done < 2) return [];
   const price = B[B.length - 1].c;
-  return viewZones(listed(zones(B.slice(0, done), { ...MONTHLY_ZONES, window: lookBars("monthly", years) }), price), B, price, i => `in ${new Date(B[i].d).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" })}`);
+  return viewZones(listed(zones(B.slice(0, done), { ...MONTHLY_ZONES, swing, window: lookBars("monthly", years) }), price), B, price, i => `in ${new Date(B[i].d).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" })}`);
 }
 /** `years` is the look-back (0: full history). `swing` is the smallest turn that counts, if it is not the standard one. The summary card always keeps the standard one. */
 export function zoneStudy(B: Bar[], tf: Frame, done = B.length, swing = FIXED[tf], years = 0) {

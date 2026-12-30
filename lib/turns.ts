@@ -1,10 +1,12 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { Client } from "pg";
 import { checkTurns, FIXED, type Turns } from "./turn-sizes";
-// The reversal that counts as a turn in the Patterns view. Everyone sees the saved numbers, and only the owner can change them.
+// The reversal that counts as a turn for the bands. Everyone sees the saved numbers, and only the owner can change them.
 type Db = Pick<Client, "query">;
 // Every change adds a row, and the newest one counts.
 const SCHEMA = "create table if not exists turn_sizes (id bigint generated always as identity primary key, saved_at timestamptz not null default now(), daily float8 not null, weekly float8 not null)";
+// Added on 30 Dec 2026. Rows from before have none, and until the next save the table itself has no such column.
+const MONTHLY = "alter table turn_sizes add column if not exists monthly float8";
 /** A shorter key could be guessed, so it is refused. The key itself is only in the OWNER_KEY setting on Vercel, because this code is public. */
 export const LEAST_KEY = 12;
 const hash = (s: string) => createHash("sha256").update(s).digest();
@@ -14,11 +16,11 @@ export function isOwner(given: unknown, want: string | undefined): "yes" | "no" 
 }
 export async function readTurns(db: Db): Promise<Turns> {
   if ((await db.query("select to_regclass('turn_sizes') as t")).rows[0]?.t == null) return FIXED;
-  const r = (await db.query("select daily, weekly from turn_sizes order by id desc limit 1")).rows[0];
-  return r ? { daily: r.daily, weekly: r.weekly } : FIXED;
+  const r = (await db.query("select * from turn_sizes order by id desc limit 1")).rows[0];
+  return r ? { daily: r.daily, weekly: r.weekly, monthly: r.monthly ?? FIXED.monthly } : FIXED;
 }
 export async function saveTurns(db: Db, t: Turns): Promise<void> {
-  await db.query(SCHEMA); await db.query("insert into turn_sizes (daily, weekly) values ($1, $2)", [t.daily, t.weekly]);
+  await db.query(SCHEMA); await db.query(MONTHLY); await db.query("insert into turn_sizes (daily, weekly, monthly) values ($1, $2, $3)", [t.daily, t.weekly, t.monthly]);
 }
 /** Checks the key before anything else, so a stranger learns nothing and cannot reach the database. */
 export async function change(body: any, connect: () => Promise<(Db & { end(): Promise<void> }) | null>, key: string | undefined): Promise<{ status: number; error?: string; turns?: Turns }> {
