@@ -1427,16 +1427,16 @@
    "asOf": "2026-06-22",
    "hold": {
     "support": {
-     "n": 15818,
-     "reached": 69,
+     "n": 16909,
+     "reached": 73,
      "held": 36,
-     "random": 37
+     "random": 36
     },
     "resistance": {
-     "n": 15593,
-     "reached": 78,
+     "n": 16491,
+     "reached": 82,
      "held": 31,
-     "random": 33
+     "random": 32
     }
    },
    "events": {
@@ -1531,16 +1531,16 @@
    "asOf": "2026-09-29",
    "hold": {
     "support": {
-     "n": 96074,
-     "reached": 76,
-     "held": 39,
-     "random": 39
+     "n": 101383,
+     "reached": 80,
+     "held": 38,
+     "random": 38
     },
     "resistance": {
-     "n": 95052,
-     "reached": 81,
-     "held": 39,
-     "random": 40
+     "n": 99940,
+     "reached": 85,
+     "held": 38,
+     "random": 39
     }
    },
    "events": {

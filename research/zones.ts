@@ -1,11 +1,12 @@
 // Backtests the support and resistance zones, the events at them and the swing order, and writes them to "zones" in lib/record.json.
 // "hold": nearest zone on every 20th bar. Once price reached it, did price move 2 ATR away before a close beyond its far side? "events" and "order": did price go
 // 2 ATR the expected way before 2 ATR the other way? Both within 60 bars (26 on weekly charts), against random days in the same stock with the same distances.
+// "hold" uses the closer spacing of the charts, and "events" the wider one the events are found with.
 // Zones use every turn since the first usable price, the default on the page. The days tested are those of the last ten years.
 // Usage: npx tsx research/zones.ts <folder of price files> [daily or weekly, to run the two at the same time]
 import { Bar, atrSeries } from "../lib/engine/indicators";
 import { pivots } from "../lib/engine/elliott";
-import { zonesFrom, zoneEvents, structure, flipped, DAILY_ZONES, WEEKLY_ZONES } from "../lib/engine/zones";
+import { zonesFrom, zoneEvents, structure, flipped, CHART, DAILY_ZONES, WEEKLY_ZONES } from "../lib/engine/zones";
 import { stories, study, save, share, recorded, FRAMES } from "./common";
 const only = process.argv[3], AWAY = 2;
 /** 1 if price touched `good` first, 0 if it touched `bad` first, null if neither. If one bar touches both, bad counts. */
@@ -41,7 +42,7 @@ for (const tf of ["daily", "weekly"] as const) {
       if (!s.usable(k, i)) continue;
       const seen = P.filter(p => p.seen <= i), c = B[i].c, dist = (AWAY * atr[i]) / c, st = structure(seen, c);
       if (st && st.state !== "mixed") add(`${st.state === "up" ? "Higher" : "Lower"} highs and lows${st.broken ? ", broken" : ""}`, i, (st.state === "up") !== st.broken);
-      const Z = zonesFrom(seen.filter(p => p.i > i - scale.window), dist / AWAY, scale), many = Z.filter(z => z.touches.length > 1);
+      const Z = zonesFrom(seen.filter(p => p.i > i - scale.window), dist / AWAY, scale, CHART.apart), many = Z.filter(z => z.touches.length > 1);
       for (const [side, z] of [["support", many.findLast(z => z.hi < c)], ["resistance", many.find(z => z.lo > c)], ["single support", Z.findLast(z => z.hi < c && z.touches.length === 1)], ["single resistance", Z.find(z => z.lo > c && z.touches.length === 1)]] as const) {
         if (!z) continue; const up = side.endsWith("support"), near = (up ? z.hi : z.lo) / c, far = (up ? z.lo : z.hi) / c;
         holds.push({ side, n: z.touches.length, flip: flipped(z), d: B[i].d, got: hold(B, i, H, up, near, far, dist), ref: s.days(k).map(x => hold(B, x, H, up, near, far, dist)) });

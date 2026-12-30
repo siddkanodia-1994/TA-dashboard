@@ -4,7 +4,7 @@
 // Usage: npx tsx research/months.ts <folder of Yahoo files from universe.py>
 import { monthly, atrSeries, type Bar } from "../lib/engine/indicators";
 import { pivots } from "../lib/engine/elliott";
-import { zonesFrom, listed, MONTHLY_ZONES } from "../lib/engine/zones";
+import { zonesFrom, listed, CHART, MONTHLY_ZONES } from "../lib/engine/zones";
 import { stocks, share, round, mean } from "./common";
 const all = stocks(process.argv[2]).map(monthly), AHEAD = 12, FIRST = 24, JUMP = 0.8, rows: Record<string, unknown> = {};
 let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
@@ -22,8 +22,8 @@ function hold(B: Bar[], i: number, up: boolean, near: number, far: number, dist:
 for (const swing of [0.1, 0.15, 0.2, 0.25]) {
   const got = { support: [] as number[], resistance: [] as number[] }, random = { support: [] as number[], resistance: [] as number[] }, bands: number[] = [], scale = { ...MONTHLY_ZONES, swing };
   for (const B of all) {
-    const P = pivots(B, swing), atr = atrSeries(B), at = (i: number) => zonesFrom(P.filter(p => p.seen <= i && p.i > i - scale.window), atr[i] / B[i].c, scale), last = B.length - 1;
-    if (last >= FIRST) bands.push(listed(at(last), B[last].c).length);
+    const P = pivots(B, swing), atr = atrSeries(B), at = (i: number) => zonesFrom(P.filter(p => p.seen <= i && p.i > i - scale.window), atr[i] / B[i].c, scale, CHART.apart), last = B.length - 1;
+    if (last >= FIRST) bands.push(listed(at(last), B[last].c, CHART.shown).length);
     for (let i = FIRST; i + AHEAD < B.length; i += 3) {
       if (jumps(B, i)) continue; const c = B[i].c, Z = at(i).filter(z => z.touches.length > 1), dist = atr[i] / c;
       for (const [side, z] of [["support", Z.findLast(z => z.hi < c)], ["resistance", Z.find(z => z.lo > c)]] as const) {

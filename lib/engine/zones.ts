@@ -12,12 +12,14 @@ export const MONTHLY_ZONES: ZoneScale = { swing: 0.15, window: 120, width: [0.03
 export type Zone = { lo: number; hi: number; touches: Pivot[] };
 /** Turned price away from both sides, so it has been support and resistance. */
 export const flipped = (z: Zone) => z.touches.some(t => t.t === "H") && z.touches.some(t => t.t === "L");
-/** Zones sit at least this many zone widths apart, or a chart would be striped with them. */
+/** Zones sit at least this many zone widths apart, or a chart would be striped with them. The Levels table, the call log and the break and bounce events use this distance. */
 const APART = 1.5;
+/** The Levels and Patterns charts draw zones closer together, and up to four each side (owner, 30 Dec 2026). BSE daily is the reference case: four turns near 3,656 were pushed out by the zones around them. */
+export const CHART = { apart: 1, shown: 4 };
 /** `atrShare` is NaN until there are enough bars for an ATR (under 14 finished weeks after a listing); the narrowest band is used then.
  * Groups swings into bands no wider than one normal bar's range (ATR), fullest band first. Swings just outside a band are left out. Single swings are kept as bands with one touch, and never push each other out. */
-export function zonesFrom(swings: Pivot[], atrShare: number, scale: ZoneScale): Zone[] {
-  const share = Math.min(scale.width[1], Math.max(scale.width[0], atrShare || 0)), w = 1 + share, clear = 1 + APART * share, out: Zone[] = [];
+export function zonesFrom(swings: Pivot[], atrShare: number, scale: ZoneScale, apart = APART): Zone[] {
+  const share = Math.min(scale.width[1], Math.max(scale.width[0], atrShare || 0)), w = 1 + share, clear = 1 + apart * share, out: Zone[] = [];
   let left = [...swings].sort((a, b) => a.p - b.p);
   while (left.length) {
     let at = 0, size = 0, last = -1;
@@ -34,22 +36,22 @@ export function zonesFrom(swings: Pivot[], atrShare: number, scale: ZoneScale): 
 }
 /** Swings that were known by bar i and lie inside the window. */
 const known = (P: Pivot[], i: number, scale: ZoneScale) => P.filter(p => p.seen <= i && p.i > i - scale.window);
-export function zones(B: Bar[], scale: ZoneScale): Zone[] {
-  const i = B.length - 1; return zonesFrom(known(pivots(B, scale.swing), i, scale), atrSeries(B)[i] / B[i].c, scale);
+export function zones(B: Bar[], scale: ZoneScale, apart = APART): Zone[] {
+  const i = B.length - 1; return zonesFrom(known(pivots(B, scale.swing), i, scale), atrSeries(B)[i] / B[i].c, scale, apart);
 }
 
 const SHOWN = 3;
 /**
- * The zones the page lists, highest first: up to three each side of the price with two or more turns, and any the price is in.
+ * The zones the page lists, highest first: up to `shown` each side of the price with two or more turns, and any the price is in.
  * A single swing low (or a high above the price) joins them when it is nearer than every zone on its side.
  * With fewer than two zones on a side, the nearest single swings of either kind fill the gap, because they are the only other references.
  */
-export function listed(all: Zone[], price: number): Zone[] {
+export function listed(all: Zone[], price: number, shown = SHOWN): Zone[] {
   const many = all.filter(z => z.touches.length > 1);
   const counts = (z: Zone) => (z.lo > price ? z.lo > price * 1.005 && (z.touches.length > 1 || z.touches[0].t === "H") : z.lo < price && (z.touches.length > 1 || z.touches[0].t === "L"));
   const above = (a: Zone[]) => a.filter(z => z.lo > price), below = (a: Zone[]) => a.filter(z => z.hi < price).reverse();
   const side = (pick: (a: Zone[]) => Zone[]) => { 
-    const z = pick(many).slice(0, SHOWN), near = pick(all.filter(counts)).slice(0, 1), fill = pick(all).filter(x => x.touches.length === 1).slice(0, Math.max(0, 2 - z.length));
+    const z = pick(many).slice(0, shown), near = pick(all.filter(counts)).slice(0, 1), fill = pick(all).filter(x => x.touches.length === 1).slice(0, Math.max(0, 2 - z.length));
     return pick([...new Set([...z, ...near, ...fill])].sort((a, b) => a.lo - b.lo));
   };
   return [...side(above).reverse(), ...many.filter(z => z.lo <= price && z.hi >= price), ...side(below)];
