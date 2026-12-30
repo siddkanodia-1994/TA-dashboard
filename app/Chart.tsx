@@ -1,20 +1,18 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createChart, createSeriesMarkers, CandlestickSeries, LineSeries, LineStyle } from "lightweight-charts";
 import { DemarkMarks } from "./demark-marks";
 import { ZoneBands } from "./zone-bands";
 import { day, signed } from "@/lib/explain";
-import { AXIS_PART, clearHeight, EDGE, nearLevels, RSI_PART } from "@/lib/levels-chart";
+import { AXIS_PART, closeScale, EDGE, HEIGHT, nearLevels, RSI_PART } from "@/lib/levels-chart";
 import type { Analysis, BigChart, DemarkLevels, PatternView, RsiView, ZonesView } from "@/lib/analyze";
 
 export type View = "waves" | "demark" | "patterns" | "rsi";
-type Props = { data: Pick<Analysis["charts"]["daily"], "bars" | "rsi"> & Partial<Analysis["charts"]["daily"]>; /** Equal percentage moves are drawn at equal height. */ log: boolean; /** One line at the average of each zone, not a band. */ single?: boolean; /** Drawn in place of the 20, 50 and 200 period averages. */ averages?: { color: string; points: { time: string; value: number }[] }[]; view: View; /** The DeMark signal whose levels are drawn. */ plan: DemarkLevels; pattern: PatternView | null; /** Support and resistance to shade in the Patterns view. */ zones: ZonesView["list"]; divergence: RsiView["list"][number] | null; trendline: RsiView["trendline"]; /** Bars covered by the Elliott count, or 0. */ waveBars: number; /** The bigger count, when it is the one shown. */ big: BigChart; levels: { price: number; label: string; color: string }[]; /** Bars in view at first, in place of the usual number. */ open?: number; /** Marks the Levels chart, whose scale and height keep the levels apart. Shows the prices of the candle under the cursor in a box, and names what one candle covers. */ priceBox?: "daily" | "weekly" | "monthly" };
+type Props = { data: Pick<Analysis["charts"]["daily"], "bars" | "rsi"> & Partial<Analysis["charts"]["daily"]>; /** Equal percentage moves are drawn at equal height. */ log: boolean; /** One line at the average of each zone, not a band. */ single?: boolean; /** Drawn in place of the 20, 50 and 200 period averages. */ averages?: { color: string; points: { time: string; value: number }[] }[]; view: View; /** The DeMark signal whose levels are drawn. */ plan: DemarkLevels; pattern: PatternView | null; /** Support and resistance to shade in the Patterns view. */ zones: ZonesView["list"]; divergence: RsiView["list"][number] | null; trendline: RsiView["trendline"]; /** Bars covered by the Elliott count, or 0. */ waveBars: number; /** The bigger count, when it is the one shown. */ big: BigChart; levels: { price: number; label: string; color: string }[]; /** Bars in view at first, in place of the usual number. */ open?: number; /** Marks the Levels chart, which is short and zoomed in on the levels. Shows the prices of the candle under the cursor in a box, and names what one candle covers. */ priceBox?: "daily" | "weekly" | "monthly" };
 const exact = (v: number) => v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export default function Chart({ data, view, plan, pattern, zones, divergence, trendline, waveBars, big, levels, log, single = false, averages: own, open, priceBox }: Props) {
   const ref = useRef<HTMLDivElement>(null), [at, setAt] = useState<{ i: number; x: number; y: number } | null>(null);
-  const [phone, setPhone] = useState(false);
-  useEffect(() => { const m = matchMedia("(max-width:640px)"), set = () => setPhone(m.matches); set(); m.addEventListener("change", set); return () => m.removeEventListener("change", set); }, []);
-  const height = useMemo(() => view === "rsi" ? 600 : !priceBox ? 520 : clearHeight(data.bars.slice(-(open ?? 160)), [...nearLevels(zones), ...levels.map(l => l.price)], zones.map(z => z.average), log, phone ? [520, 600] : [520, 720]), [view, priceBox, data, open, zones, levels, log, phone]);
+  const height = view === "rsi" ? 600 : priceBox ? HEIGHT : 520;
   useEffect(() => {
     if (!ref.current) return;
     const chart = createChart(ref.current, {
@@ -84,6 +82,10 @@ export default function Chart({ data, view, plan, pattern, zones, divergence, tr
       candles.attachPrimitive(new ZoneBands(zones, data.bars[data.bars.length - 1].time, narrow, single));
       if (!pattern) keep([last, ...near, ...levels.map(l => l.price)]);
     }
+    if (priceBox) candles.applyOptions({ autoscaleInfoProvider: (base: () => any) => {
+      const view = chart.timeScale().getVisibleLogicalRange(), a = base(), range = view && closeScale(data.bars, [last, ...near, ...levels.map(l => l.price)].filter(p => p > 0), view);
+      if (a && range) a.priceRange = range; return a;
+    } });
     // Pattern lines are straight in rupees, so on a log scale they are drawn bar by bar, or they would miss the prices the rules use.
     const straight = (l: { time: string; value: number }[]) => !log || l.length < 2 ? l : l.flatMap((p, k) => {
       const next = l[k + 1], a = data.bars.findIndex(b => b.time === p.time), z = next ? data.bars.findIndex(b => b.time === next.time) : -1; if (a < 0 || z <= a) return [p];
