@@ -7,9 +7,9 @@ import { day, signed } from "@/lib/explain";
 import type { Analysis, BigChart, DemarkLevels, PatternView, RsiView, ZonesView } from "@/lib/analyze";
 
 export type View = "waves" | "demark" | "patterns" | "rsi";
-type Props = { data: Pick<Analysis["charts"]["daily"], "bars" | "rsi"> & Partial<Analysis["charts"]["daily"]>; /** One line at the average of each zone, not a band. */ single?: boolean; /** Drawn in place of the 20, 50 and 200 period averages. */ averages?: { color: string; points: { time: string; value: number }[] }[]; view: View; /** The DeMark signal whose levels are drawn. */ plan: DemarkLevels; pattern: PatternView | null; /** Support and resistance to shade in the Patterns view. */ zones: ZonesView["list"]; divergence: RsiView["list"][number] | null; trendline: RsiView["trendline"]; /** Bars covered by the Elliott count, or 0. */ waveBars: number; /** The bigger count, when it is the one shown. */ big: BigChart; levels: { price: number; label: string; color: string }[]; /** Bars in view at first, in place of the usual number. */ open?: number; /** Shows the prices of the candle under the cursor in a box, and names what one candle covers. */ priceBox?: "daily" | "weekly" | "monthly" };
+type Props = { data: Pick<Analysis["charts"]["daily"], "bars" | "rsi"> & Partial<Analysis["charts"]["daily"]>; /** Equal percentage moves are drawn at equal height. */ log: boolean; /** One line at the average of each zone, not a band. */ single?: boolean; /** Drawn in place of the 20, 50 and 200 period averages. */ averages?: { color: string; points: { time: string; value: number }[] }[]; view: View; /** The DeMark signal whose levels are drawn. */ plan: DemarkLevels; pattern: PatternView | null; /** Support and resistance to shade in the Patterns view. */ zones: ZonesView["list"]; divergence: RsiView["list"][number] | null; trendline: RsiView["trendline"]; /** Bars covered by the Elliott count, or 0. */ waveBars: number; /** The bigger count, when it is the one shown. */ big: BigChart; levels: { price: number; label: string; color: string }[]; /** Bars in view at first, in place of the usual number. */ open?: number; /** Shows the prices of the candle under the cursor in a box, and names what one candle covers. */ priceBox?: "daily" | "weekly" | "monthly" };
 const exact = (v: number) => v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-export default function Chart({ data, view, plan, pattern, zones, divergence, trendline, waveBars, big, levels, single = false, averages: own, open, priceBox }: Props) {
+export default function Chart({ data, view, plan, pattern, zones, divergence, trendline, waveBars, big, levels, log, single = false, averages: own, open, priceBox }: Props) {
   const ref = useRef<HTMLDivElement>(null), [at, setAt] = useState<{ i: number; x: number; y: number } | null>(null);
   useEffect(() => {
     if (!ref.current) return;
@@ -18,7 +18,7 @@ export default function Chart({ data, view, plan, pattern, zones, divergence, tr
       grid: { vertLines: { color: "#f0f0ec" }, horzLines: { color: "#f0f0ec" } }, rightPriceScale: { borderVisible: false }, timeScale: { borderVisible: false, minBarSpacing: 0.2 },
     });
     const candles = chart.addSeries(CandlestickSeries, { upColor: "#3a9d68", downColor: "#c9554d", borderVisible: false, wickUpColor: "#3a9d68", wickDownColor: "#c9554d" });
-    candles.setData(data.bars as any);
+    candles.setData(data.bars as any); candles.priceScale().applyOptions({ mode: log ? 1 : 0 });
     const line = (d: any[], color: string, width: 1 | 2 | 3 = 1, pane = 0) => {
       const s = chart.addSeries(LineSeries, { color, lineWidth: width, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }, pane);
       s.setData(d); return s;
@@ -28,16 +28,14 @@ export default function Chart({ data, view, plan, pattern, zones, divergence, tr
     if (view === "demark") averages.forEach(s => s.applyOptions({ autoscaleInfoProvider: () => null }));
     const wide = ref.current.clientWidth - 70, narrow = wide <= 500;
     // Keep a drawing's own levels in view.
-    const keep = (v: number[]) => candles.applyOptions({ autoscaleInfoProvider: (base: () => any) => {
+    const keep = (all: number[]) => { const v = all.filter(x => x > 0); candles.applyOptions({ autoscaleInfoProvider: (base: () => any) => {
       const a = base();
       if (a?.priceRange) a.priceRange = { minValue: Math.min(a.priceRange.minValue, ...v), maxValue: Math.max(a.priceRange.maxValue, ...v) };
       return a;
-    } });
+    } }); };
     // A long history has more days than the chart has pixels, and zooming out should still reach all of it.
     chart.timeScale().applyOptions({ minBarSpacing: Math.min(0.2, wide / data.bars.length) });
     if (view === "waves" && big) {
-      // Long counts cover large price multiples, so equal percentage moves are drawn at equal height.
-      candles.priceScale().applyOptions({ mode: 1 });
       const draw = (points: { time: string; value: number; label: string }[], color: string, width: 1 | 2 | 3, style = LineStyle.Solid, prices = true) => {
         const shown = points.filter(p => p.time >= data.bars[0].time); if (shown.length < 2) return;
         const w = line(shown.map(p => ({ time: p.time, value: p.value })), color, width); w.applyOptions({ lineStyle: style });
@@ -81,10 +79,15 @@ export default function Chart({ data, view, plan, pattern, zones, divergence, tr
       candles.attachPrimitive(new ZoneBands(zones, data.bars[data.bars.length - 1].time, narrow, single));
       if (!pattern) keep([last, ...near, ...levels.map(l => l.price)]);
     }
+    // Pattern lines are straight in rupees, so on a log scale they are drawn bar by bar, or they would miss the prices the rules use.
+    const straight = (l: { time: string; value: number }[]) => !log || l.length < 2 ? l : l.flatMap((p, k) => {
+      const next = l[k + 1], a = data.bars.findIndex(b => b.time === p.time), z = next ? data.bars.findIndex(b => b.time === next.time) : -1; if (a < 0 || z <= a) return [p];
+      return data.bars.slice(a, z).map((b, j) => ({ time: b.time, value: p.value + ((next.value - p.value) * j) / (z - a) }));
+    }).filter(p => p.value > 0);
     if (view === "patterns" && pattern) {
       const color = pattern.side === "up" ? "#137a43" : "#b3261e", from = data.bars[0].time;
-      pattern.outline.forEach(l => line(l.filter(p => p.time >= from), color, 3));
-      line(pattern.line.filter(p => p.time >= from), color, 2).applyOptions({ lineStyle: LineStyle.Dashed });
+      pattern.outline.forEach(l => line(straight(l.filter(p => p.time >= from)), color, 3));
+      line(straight(pattern.line.filter(p => p.time >= from)), color, 2).applyOptions({ lineStyle: LineStyle.Dashed });
       const marks: any[] = pattern.points.map(p => ({ time: p.time, position: p.high ? "aboveBar" : "belowBar", color, shape: "circle", size: 0.6, text: p.label }));
       if (pattern.breakout) marks.push({ time: pattern.breakout, position: pattern.side === "up" ? "aboveBar" : "belowBar", color: "#2456c7", shape: pattern.side === "up" ? "arrowUp" : "arrowDown", text: pattern.side === "up" ? "Breakout" : "Breakdown" });
       keep([pattern.level, pattern.stop, ...pattern.targets]);
@@ -129,7 +132,7 @@ export default function Chart({ data, view, plan, pattern, zones, divergence, tr
       setAt(i < 0 ? null : { i, x: e.point!.x, y: e.point!.y });
     });
     return () => { setAt(null); chart.remove(); };
-  }, [data, view, plan, pattern, zones, divergence, trendline, waveBars, big, levels, single, own, open, priceBox]);
+  }, [data, view, plan, pattern, zones, divergence, trendline, waveBars, big, levels, log, single, own, open, priceBox]);
   const box = <div ref={ref} style={{ height: view === "rsi" ? 600 : 520 }} />; if (!priceBox) return box;
   const seen = at && data.bars[at.i], before = seen && data.bars[at.i - 1], width = ref.current?.clientWidth ?? 0;
   return <div style={{ position: "relative" }}>{box}
