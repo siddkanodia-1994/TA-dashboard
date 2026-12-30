@@ -35,3 +35,13 @@ export function levelsChart(data: Pick<Analysis, "prices" | "older">, tf: Levels
     averages: EMAS.map(([days, color]) => { const e = emaLine(closes, days); return { days, color, points: line(i => e[ends[i]]) }; }).filter(a => a.points.length),
   };
 }
+/** Pixels of the whole Levels chart, its RSI panel and the date axis, and the empty share above and below the prices. */
+export const HEIGHT = 380, RSI_PART = 84, AXIS_PART = 28, EDGE = 0.06;
+/** Levels the scale of the Levels chart must show. Averages may run off the edge, because following them squeezed the levels. */
+export const nearLevels = (zones: { lo: number; hi: number; away: number }[]) => zones.filter(z => Math.abs(z.away) < 12).flatMap(z => [z.lo, z.hi]);
+/** Price scale of the Levels chart, zoomed in on the levels: they set it with the latest third of the candles in view, so earlier candles can run off the edge. Scrolled back past the latest candle, it follows every candle in view. */
+export function closeScale(bars: { high: number; low: number }[], must: number[], view: { from: number; to: number }) {
+  const n = bars.length, from = Math.max(0, Math.floor(view.from)), to = Math.min(n - 1, Math.floor(view.to)), latest = view.to >= n - 1; if (to < from) return null;
+  const part = latest ? bars.slice(n - Math.max(5, Math.ceil((n - from) / 3))) : bars.slice(from, to + 1), lo = Math.min(...part.map(b => b.low), ...(latest ? must : [])), hi = Math.max(...part.map(b => b.high), ...(latest ? must : []));
+  return { minValue: lo, maxValue: hi };
+}

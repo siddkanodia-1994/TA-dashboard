@@ -11,7 +11,7 @@ import { dailyReading, nestDaily } from "../lib/engine/nesting";
 import { bigPicture, majorTurn, wave5Targets } from "../lib/engine/bigpicture";
 import { explainBig } from "../lib/explain";
 import { fullDaily } from "../lib/full-chart";
-import { barsIn, biggerLines, levelsChart, offered } from "../lib/levels-chart";
+import { barsIn, biggerLines, closeScale, levelsChart, offered } from "../lib/levels-chart";
 import { bigPullback, countPullback, pullbackZone } from "../lib/engine/pullback";
 import { bigCorrection, correction, CORRECTION_SWINGS } from "../lib/engine/correction";
 import { setups, pickRows, read, collect, targetMove, sortLines, FRESH } from "../lib/wave3";
@@ -843,4 +843,11 @@ test("a saved view comes back as it was, and damaged ones fall back to the first
   assert.deepEqual(readView(writeView(mine)), mine);
   assert.equal(writeView({ ...mine, off: ["20", "weekly"], months: { monthly: 1200, daily: 36 } }), writeView(mine), "the order of clicks does not count as a change");
   assert.deepEqual(readView('{"tf":"hourly","months":{"daily":7},"look":"9","off":["x","50"]}'), { ...FIRST_VIEW, off: ["50"] });
+});
+test("the Levels chart zooms in on the levels, and follows every candle once scrolled back", () => {
+  const bars = Array.from({ length: 90 }, (_, i) => ({ low: 100 + i, high: 101 + i }));
+  assert.deepEqual(closeScale(bars, [], { from: 0, to: 100 }), { minValue: 160, maxValue: 190 }, "the latest third of the candles");
+  assert.deepEqual(closeScale(bars, [150, 195], { from: 0, to: 100 }), { minValue: 150, maxValue: 195 }, "and every near level");
+  assert.deepEqual(closeScale(bars, [150, 195], { from: -5, to: 29.5 }), { minValue: 100, maxValue: 130 }, "scrolled back, the levels do not count");
+  assert.equal(closeScale(bars, [], { from: -20, to: -2 }), null);
 });

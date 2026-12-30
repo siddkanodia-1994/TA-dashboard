@@ -4,13 +4,15 @@ import { createChart, createSeriesMarkers, CandlestickSeries, LineSeries, LineSt
 import { DemarkMarks } from "./demark-marks";
 import { ZoneBands } from "./zone-bands";
 import { day, signed } from "@/lib/explain";
+import { AXIS_PART, closeScale, EDGE, HEIGHT, nearLevels, RSI_PART } from "@/lib/levels-chart";
 import type { Analysis, BigChart, DemarkLevels, PatternView, RsiView, ZonesView } from "@/lib/analyze";
 
 export type View = "waves" | "demark" | "patterns" | "rsi";
-type Props = { data: Pick<Analysis["charts"]["daily"], "bars" | "rsi"> & Partial<Analysis["charts"]["daily"]>; /** Equal percentage moves are drawn at equal height. */ log: boolean; /** One line at the average of each zone, not a band. */ single?: boolean; /** Drawn in place of the 20, 50 and 200 period averages. */ averages?: { color: string; points: { time: string; value: number }[] }[]; view: View; /** The DeMark signal whose levels are drawn. */ plan: DemarkLevels; pattern: PatternView | null; /** Support and resistance to shade in the Patterns view. */ zones: ZonesView["list"]; divergence: RsiView["list"][number] | null; trendline: RsiView["trendline"]; /** Bars covered by the Elliott count, or 0. */ waveBars: number; /** The bigger count, when it is the one shown. */ big: BigChart; levels: { price: number; label: string; color: string }[]; /** Bars in view at first, in place of the usual number. */ open?: number; /** Shows the prices of the candle under the cursor in a box, and names what one candle covers. */ priceBox?: "daily" | "weekly" | "monthly" };
+type Props = { data: Pick<Analysis["charts"]["daily"], "bars" | "rsi"> & Partial<Analysis["charts"]["daily"]>; /** Equal percentage moves are drawn at equal height. */ log: boolean; /** One line at the average of each zone, not a band. */ single?: boolean; /** Drawn in place of the 20, 50 and 200 period averages. */ averages?: { color: string; points: { time: string; value: number }[] }[]; view: View; /** The DeMark signal whose levels are drawn. */ plan: DemarkLevels; pattern: PatternView | null; /** Support and resistance to shade in the Patterns view. */ zones: ZonesView["list"]; divergence: RsiView["list"][number] | null; trendline: RsiView["trendline"]; /** Bars covered by the Elliott count, or 0. */ waveBars: number; /** The bigger count, when it is the one shown. */ big: BigChart; levels: { price: number; label: string; color: string }[]; /** Bars in view at first, in place of the usual number. */ open?: number; /** Marks the Levels chart, which is short and zoomed in on the levels. Shows the prices of the candle under the cursor in a box, and names what one candle covers. */ priceBox?: "daily" | "weekly" | "monthly" };
 const exact = (v: number) => v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export default function Chart({ data, view, plan, pattern, zones, divergence, trendline, waveBars, big, levels, log, single = false, averages: own, open, priceBox }: Props) {
   const ref = useRef<HTMLDivElement>(null), [at, setAt] = useState<{ i: number; x: number; y: number } | null>(null);
+  const height = view === "rsi" ? 600 : priceBox ? HEIGHT : 520;
   useEffect(() => {
     if (!ref.current) return;
     const chart = createChart(ref.current, {
@@ -25,7 +27,8 @@ export default function Chart({ data, view, plan, pattern, zones, divergence, tr
     };
     const averages = own ? own.map(a => line(a.points, a.color)) : [line(data.sma20 ?? [], "#9aa0a6"), line(data.sma50 ?? [], "#2456c7"), line(data.sma200 ?? [], "#8a4fbf")];
     // A distant average would squeeze the bars and their counts, so it does not set the scale here.
-    if (view === "demark") averages.forEach(s => s.applyOptions({ autoscaleInfoProvider: () => null }));
+    if (view === "demark" || priceBox) averages.forEach(s => s.applyOptions({ autoscaleInfoProvider: () => null }));
+    if (priceBox) candles.priceScale().applyOptions({ scaleMargins: { top: EDGE, bottom: EDGE } });
     const wide = ref.current.clientWidth - 70, narrow = wide <= 500;
     // Keep a drawing's own levels in view.
     const keep = (all: number[]) => { const v = all.filter(x => x > 0); candles.applyOptions({ autoscaleInfoProvider: (base: () => any) => {
@@ -74,11 +77,15 @@ export default function Chart({ data, view, plan, pattern, zones, divergence, tr
       createSeriesMarkers(candles, marks.sort((a, b) => a.time.localeCompare(b.time)));
       keep([drawn.trigger, drawn.stop, ...drawn.targets]);
     }
-    const last = data.bars[data.bars.length - 1].close, near = zones.filter(z => Math.abs(z.away) < 12).flatMap(z => [z.lo, z.hi]);
+    const last = data.bars[data.bars.length - 1].close, near = nearLevels(zones);
     if (view === "patterns" && zones.length) {
       candles.attachPrimitive(new ZoneBands(zones, data.bars[data.bars.length - 1].time, narrow, single));
       if (!pattern) keep([last, ...near, ...levels.map(l => l.price)]);
     }
+    if (priceBox) candles.applyOptions({ autoscaleInfoProvider: (base: () => any) => {
+      const view = chart.timeScale().getVisibleLogicalRange(), a = base(), range = view && closeScale(data.bars, [last, ...near, ...levels.map(l => l.price)].filter(p => p > 0), view);
+      if (a && range) a.priceRange = range; return a;
+    } });
     // Pattern lines are straight in rupees, so on a log scale they are drawn bar by bar, or they would miss the prices the rules use.
     const straight = (l: { time: string; value: number }[]) => !log || l.length < 2 ? l : l.flatMap((p, k) => {
       const next = l[k + 1], a = data.bars.findIndex(b => b.time === p.time), z = next ? data.bars.findIndex(b => b.time === next.time) : -1; if (a < 0 || z <= a) return [p];
@@ -108,6 +115,7 @@ export default function Chart({ data, view, plan, pattern, zones, divergence, tr
       }
     }
     chart.panes()[0].setStretchFactor(study ? 3 : 4); chart.panes()[1]?.setStretchFactor(study ? 2 : 1);
+    if (priceBox) { chart.panes()[0].setStretchFactor(height - AXIS_PART - RSI_PART); chart.panes()[1]?.setStretchFactor(RSI_PART); }
     const n = data.bars.length;
     // Level names sit on the right edge, so a long count needs empty space there or they cover its latest waves.
     const room = view === "waves" && big ? Math.max(25, Math.round(waveBars * Math.min(0.5, 170 / (ref.current!.clientWidth - 70)))) : 25;
@@ -132,8 +140,8 @@ export default function Chart({ data, view, plan, pattern, zones, divergence, tr
       setAt(i < 0 ? null : { i, x: e.point!.x, y: e.point!.y });
     });
     return () => { setAt(null); chart.remove(); };
-  }, [data, view, plan, pattern, zones, divergence, trendline, waveBars, big, levels, log, single, own, open, priceBox]);
-  const box = <div ref={ref} style={{ height: view === "rsi" ? 600 : 520 }} />; if (!priceBox) return box;
+  }, [data, view, plan, pattern, zones, divergence, trendline, waveBars, big, levels, log, single, own, open, priceBox, height]);
+  const box = <div ref={ref} style={{ height }} />; if (!priceBox) return box;
   const seen = at && data.bars[at.i], before = seen && data.bars[at.i - 1], width = ref.current?.clientWidth ?? 0;
   return <div style={{ position: "relative" }}>{box}
     {seen && <dl className="readout" style={{ top: Math.max(0, at.y - 60), ...(at.x > width / 2 ? { right: width - at.x + 12 } : { left: at.x + 12 }) }}>
