@@ -851,9 +851,9 @@ test("a saved view comes back as it was, and damaged ones fall back to the first
   assert.equal(writeView({ ...mine, off: ["20", "weekly"], months: { monthly: 1200, daily: 36 } }), writeView(mine), "the order of clicks does not count as a change");
   assert.deepEqual(readView('{"tf":"hourly","months":{"daily":7},"look":"9","off":["x","50"]}'), { ...FIRST_VIEW, off: ["50"] });
 });
-test("the lowest support stays hidden until it is asked for, also in a view saved before", () => {
+test("the furthest support and resistance stay hidden until they are asked for, also in a view saved before", () => {
   const list = ["resistance", "resistance", "resistance", "resistance", "at price", "support", "support", "support", "support"].map((role, i) => ({ role, i }));
-  assert.deepEqual(drawnZones(list, false).map(z => z.i), [0, 1, 2, 3, 4, 5, 6, 7]); assert.deepEqual(drawnZones(list, true), list); assert.deepEqual(drawnZones(list.slice(0, 8), false), list.slice(0, 8));
+  assert.deepEqual(drawnZones(list, false).map(z => z.i), [1, 2, 3, 4, 5, 6, 7]); assert.deepEqual(drawnZones(list, true), list); assert.deepEqual(drawnZones(list.slice(1, 8), false), list.slice(1, 8)); assert.deepEqual(drawnZones([], false), []);
   assert.equal(readView('{"single":true}').fourth, false);
 });
 test("the height of the Levels chart stays within its limits, and one saved before it filled the window opens at 100%", () => {

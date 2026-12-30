@@ -128,12 +128,14 @@ export default function Page() {
   const toggle = (id: string) => setOff(off.includes(id) ? off.filter(x => x !== id) : [...off, id]);
   /** The levels of the table for the timeframe on the chart, which the notes describe. */
   const own = data?.plans[levelsTf] ?? null;
+  const allZones = !data ? [] : tab !== "levels" ? zones?.list ?? [] : levelsTf === "monthly" ? data.monthlyZones : data.views[levelsTf].zones.list, more = allZones.length > drawnZones(allZones, false).length;
+  const fourthBox = <><h3>Support and resistance</h3><label title={more ? "Shows the furthest support and resistance as well" : "This chart has no more than three supports and three resistances"}><input type="checkbox" checked={fourth && more} disabled={!bands || !more} onChange={e => setFourth(e.target.checked)} />4th lines</label></>;
   const linesMenu = data && <Menu title="Lines" label="Lines on the chart">
+    {fourthBox}
     {levelsTf === "daily" && (data.plans.weekly || data.plans.monthly) && <><h3>Support and confirmation from</h3>{([["weekly", "Weekly levels"], ["monthly", "Monthly levels"]] as const).filter(([id]) => data.plans[id]).map(([id, name]) => <label key={id}><input type="checkbox" checked={!off.includes(id)} onChange={() => toggle(id)} /><i className="dashed" />{name}</label>)}</>}
     <h3>EMA of daily closes</h3>
     {EMAS.map(([days, color]) => { const has = main?.averages.some(a => a.days === days) ?? false; return <label key={days} title={has ? undefined : "Too little price history"}><input type="checkbox" checked={has && !off.includes(String(days))} disabled={!has} onChange={() => toggle(String(days))} /><i style={{ background: color }} />{days} days</label>; })}
   </Menu>;
-  const allZones = !data ? [] : tab !== "levels" ? zones?.list ?? [] : levelsTf === "monthly" ? data.monthlyZones : data.views[levelsTf].zones.list, more = allZones.length > drawnZones(allZones, false).length;
   const mainZones = useMemo(() => (!data || !bands ? [] : drawnZones(levelsTf === "monthly" ? data.monthlyZones : data.views[levelsTf].zones.list, fourth)), [data, bands, levelsTf, fourth]);
   useEffect(() => { const m = matchMedia("(max-width:640px)"), set = () => setPhone(m.matches); set(); m.addEventListener("change", set); return () => m.removeEventListener("change", set); }, []);
   const ranges = data ? offered((data.older.prices[0] ?? data.prices[0])[0], data.lastBar) : [], months = Math.min(picked[levelsTf] ?? startRange(levelsTf, phone), ranges.at(-1) ?? 120);
@@ -148,7 +150,7 @@ export default function Page() {
   const saveView = () => { try { localStorage.setItem(VIEW, now); setKept(now); setUnsaved(false); } catch { setUnsaved(true); } };
   const keep = <button type="button" className="control save" disabled={now === kept} title="Opens the charts this way next time, in this browser." onClick={saveView}>{now === kept ? "View saved" : "Save view"}</button>;
   const unsavedNote = unsaved && <p className="warn">This browser does not allow the page to save the view.</p>;
-  const shade = <><label className="control end"><input type="checkbox" checked={bands} onChange={e => setBands(e.target.checked)} />Support and resistance</label><label className="control fourth" title={more ? "Shows the lowest support line as well" : "This chart has no more than three supports"}><input type="checkbox" checked={fourth && more} disabled={!bands || !more} onChange={e => setFourth(e.target.checked)} />4th support</label><span className="ranges" role="group" aria-label="Show each level as">{([[false, "Bands"], [true, "Average"]] as const).map(([v, label]) => <button key={label} aria-pressed={single === v} disabled={!bands} title={v ? "One line at the average price of the turns" : "From the lowest to the highest turn"} onClick={() => setSingle(v)}>{label}</button>)}</span></>;
+  const shade = <><label className="control end"><input type="checkbox" checked={bands} onChange={e => setBands(e.target.checked)} />Support and resistance</label><span className="ranges" role="group" aria-label="Show each level as">{([[false, "Bands"], [true, "Average"]] as const).map(([v, label]) => <button key={label} aria-pressed={single === v} disabled={!bands} title={v ? "One line at the average price of the turns" : "From the lowest to the highest turn"} onClick={() => setSingle(v)}>{label}</button>)}</span></>;
   // On at first, by the owner's choice. Only a saved view can open the charts with it off.
   const scale = <label className="control log" title="Equal percentage moves are drawn at equal height"><input type="checkbox" checked={log} onChange={e => setLog(e.target.checked)} />Log</label>;
   const turnsFailed = data?.turns.failed && <p className="warn">The saved turn sizes could not be read, so the standard {percent(FIXED.daily)}%, {percent(FIXED.weekly)}% and {percent(FIXED.monthly)}% are used.</p>;
@@ -222,6 +224,7 @@ export default function Page() {
             {(["daily", "weekly"] as const).map(v => <button key={v} aria-pressed={tf === v} onClick={() => setTf(v)}>{v === "daily" ? "Daily" : "Weekly"}</button>)}
             {view === "patterns" && <TurnSizes turns={data.turns} tf={tf} saved={() => load(symbol, true)} />}
             {view === "patterns" && <LookBackMenu look={look} tf={tf} pick={pickLook} />}
+            {view === "patterns" && <Menu title="Lines" label="Lines on the chart">{fourthBox}</Menu>}
             {view === "patterns" && shade}
             {scale}
             {view === "patterns" && keep}

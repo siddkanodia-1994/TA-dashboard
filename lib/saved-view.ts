@@ -10,7 +10,7 @@ export type SavedView = {
   /** What the Lines menu has switched off: "weekly", "monthly" or the days of an EMA. */
   off: string[];
   bands: boolean; single: boolean;
-  /** Also draws the supports beyond the nearest three. */
+  /** Also draws the supports and resistances beyond the nearest three of each. */
   fourth: boolean;
   /** The log price scale, on every price chart. */
   log: boolean;

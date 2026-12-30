@@ -68,7 +68,11 @@ export function scaleBelow(r: Scale, pane: number, extra: number, log: boolean):
   const u = perPixel(r, pane, log), to = (p: number) => (log ? Math.log(p) : p), back = (v: number) => (log ? Math.exp(v) : v), top = to(r.maxValue) - u * EDGE * extra;
   return { minValue: back(top - u * (pane + extra) * (1 - 2 * EDGE)), maxValue: back(top) };
 }
-/** Supports the charts draw at first. Any further down are hidden until "4th support" is ticked, because they crowded the chart. */
-export const SUPPORTS = 3;
-/** The lines to draw. `list` runs from the highest to the lowest, so the supports nearest the price come first. */
-export const drawnZones = <Z extends { role: string }>(list: Z[], fourth: boolean): Z[] => { let n = 0; return list.filter(z => z.role !== "support" || ++n <= SUPPORTS || fourth); };
+/** Supports, and resistances, the charts draw at first. Any further from the price are hidden until "4th lines" is ticked, because they crowded the chart. */
+export const EACH_SIDE = 3;
+/** The lines to draw. `list` runs from the highest to the lowest, so the resistances nearest the price come last and the supports nearest it first. */
+export function drawnZones<Z extends { role: string }>(list: Z[], fourth: boolean): Z[] {
+  if (fourth) return list;
+  const above = list.filter(z => z.role === "resistance").slice(-EACH_SIDE), below = list.filter(z => z.role === "support").slice(0, EACH_SIDE);
+  return list.filter(z => (z.role === "resistance" ? above : z.role === "support" ? below : list).includes(z));
+}
