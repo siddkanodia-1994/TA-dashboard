@@ -202,7 +202,7 @@ export function analyze(h: History, index: Close[] | null = null, now = Date.now
     state, turns, look, plans, prices: compact(B), /** Usable days before the last ten years, for the bands and the longest charts. `adjusted`: splits or demergers were applied to them. */ older: { prices: compact(h.older ?? []), adjusted: !!h.olderNotes?.length }, elliott, warnings, mainCount: main, altCount: alt, waveConflict,
     daily: strip(d), weekly: strip(w), panel: indicatorPanel(B, W, h.asOf, index, now), forming: views.daily.patterns.filter(p => p.stage === "forming").map(p => ({ name: p.name, level: p.level, note: `Confirmed only by a close ${p.side === "up" ? "above" : "below"} this level.` })), recent, history,
     charts: { /** The Elliott view draws `fullDaily()` instead. */ daily: chart(B, d, BIG_WINDOW.daily), weekly: chart(W, w, W.length), /** The full history, for the weekly Elliott count only. Null when there is nothing older than ten years. */ long: long && chart(long, { rsiSeries: rsi(long.map(b => b.c)), counts: [], demark: { marks: [] } }, long.length) },
-    views, /** Bands of the monthly Levels chart. */ monthlyZones: monthlyBands(allMonths, months + allMonths.length - M.length, look.monthly),
+    views, /** Bands of the monthly Levels chart. */ monthlyZones: monthlyBands(allMonths, months + allMonths.length - M.length, turns.monthly, look.monthly),
   };
 }
 export type Analysis = ReturnType<typeof analyze>;
