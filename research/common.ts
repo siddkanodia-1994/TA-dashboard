@@ -30,12 +30,12 @@ export function stocks(dir: string): Bar[][] {
   return out;
 }
 /** What the bigger Elliott counts read. `D` and `W` are the last ten years, adjusted, and `full` holds every usable week, of which `W` is the end. */
-export type Story = { D: Bar[]; W: Bar[]; full: Bar[] };
+export type Story = { D: Bar[]; W: Bar[]; full: Bar[]; /** Usable days before `D`. */ older: Bar[] };
 export function* stories(dir: string, least = 300): Generator<Story> {
   if (!dir) throw new Error("Give the data folder");
   for (const file of files(dir)) {
     let r: any; try { r = JSON.parse(fs.readFileSync(`${dir}/${file}`, "utf8")).chart.result[0]; } catch { continue; }
-    const { older, bars: D } = eras(toBars(r)); if (D.length > least) yield { D, W: weekly(D), full: weekly([...older, ...D]) };
+    const { older, bars: D } = eras(toBars(r)); if (D.length > least) yield { D, W: weekly(D), full: weekly([...older, ...D]), older };
   }
 }
 /** The bigger count the page would have shown at the close of bar `t` of the last ten years, and the bars it was read from. */

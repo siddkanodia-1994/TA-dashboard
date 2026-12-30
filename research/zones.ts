@@ -1,12 +1,13 @@
 // Backtests the support and resistance zones, the events at them and the swing order, and writes them to "zones" in lib/record.json.
 // "hold": nearest zone on every 20th bar. Once price reached it, did price move 2 ATR away before a close beyond its far side? "events" and "order": did price go
 // 2 ATR the expected way before 2 ATR the other way? Both within 60 bars (26 on weekly charts), against random days in the same stock with the same distances.
+// Zones use every turn since the first usable price, the default on the page. The days tested are those of the last ten years.
 // Usage: npx tsx research/zones.ts <folder of price files> [daily or weekly, to run the two at the same time]
 import { Bar, atrSeries } from "../lib/engine/indicators";
 import { pivots } from "../lib/engine/elliott";
 import { zonesFrom, zoneEvents, structure, flipped, DAILY_ZONES, WEEKLY_ZONES } from "../lib/engine/zones";
-import { stocks, study, save, share, recorded, FRAMES } from "./common";
-const all = stocks(process.argv[2]), only = process.argv[3], AWAY = 2;
+import { stories, study, save, share, recorded, FRAMES } from "./common";
+const only = process.argv[3], AWAY = 2;
 /** 1 if price touched `good` first, 0 if it touched `bad` first, null if neither. If one bar touches both, bad counts. */
 function race(B: Bar[], i: number, H: number, up: boolean, dist: number): number | null {
   const good = B[i].c * (up ? 1 + dist : 1 / (1 + dist)), bad = B[i].c * (up ? 1 / (1 + dist) : 1 + dist);
@@ -26,13 +27,16 @@ function hold(B: Bar[], i: number, H: number, up: boolean, near: number, far: nu
 const settled = (a: (number | null)[]) => a.filter((x): x is number => x != null);
 for (const tf of ["daily", "weekly"] as const) {
   if (only && only !== tf) continue;
-  const s = study(all, tf), { ahead: H, first } = FRAMES[tf], scale = tf === "daily" ? DAILY_ZONES : WEEKLY_ZONES;
+  const { ahead: H, first } = FRAMES[tf], scale = { ...(tf === "daily" ? DAILY_ZONES : WEEKLY_ZONES), window: Infinity }, days: Bar[][] = [], long: Bar[][] = [];
+  for (const { D, W, full, older } of stories(process.argv[2])) if ((tf === "daily" ? D : W).length > first + H + 2) { days.push(D); long.push(tf === "daily" ? [...older, ...D] : full); }
+  const s = study(days, tf); if (s.bars.length !== long.length) throw new Error("The two histories do not line up");
   type Case = { name: string; at: [number, number]; right: number | null; ref: (number | null)[]; d: string };
   const cases: Case[] = [], holds: { side: string; n: number; flip: boolean; d: string; got: ReturnType<typeof hold>; ref: ReturnType<typeof hold>[] }[] = [];
   s.bars.forEach((B, k) => {
-    const P = pivots(B, scale.swing), atr = atrSeries(B);
+    // Bar i of the last ten years is bar i + off of the full history.
+    const F = long[k], off = F.length - B.length, P = pivots(F, scale.swing).map(p => ({ ...p, i: p.i - off, seen: p.seen - off })), atr = atrSeries(F).slice(off);
     const add = (name: string, i: number, up: boolean) => { const dist = (AWAY * atr[i]) / B[i].c; cases.push({ name, at: [k, i], d: B[i].d, right: race(B, i, H, up, dist), ref: s.days(k).map(z => race(B, z, H, up, dist)) }); };
-    for (const e of zoneEvents(B, scale, first)) if (s.usable(k, e.i)) add(e.name, e.i, e.side === "up");
+    for (const e of zoneEvents(F, scale, first + off)) if (s.usable(k, e.i - off)) add(e.name, e.i - off, e.side === "up");
     for (let i = first + (k % 20); i + H + 1 < B.length; i += 20) {
       if (!s.usable(k, i)) continue;
       const seen = P.filter(p => p.seen <= i), c = B[i].c, dist = (AWAY * atr[i]) / c, st = structure(seen, c);

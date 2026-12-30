@@ -34,5 +34,6 @@ export default function LevelsLedger({ data }: { data: Analysis }) {
       <tbody>{ROWS.slice(0, 3).map(row)}<tr className="now"><th scope="row">Price now</th><td colSpan={8}>{rupees(data.price)}</td></tr>{ROWS.slice(3).map(row)}
         <tr><th scope="row">Reward to risk, target 1 / 2</th>{FRAMES.map(([id]) => { const p = data.plans[id]; return <td key={id} colSpan={2}>{p ? `${p.rr.toFixed(1)} / ${p.rr2.toFixed(1)}` : "–"}</td>; })}<td colSpan={2} className="avg">{rr[0].value != null && rr[1].value != null ? `${rr[0].value.toFixed(1)} / ${rr[1].value.toFixed(1)}` : "–"}{few(rr[0].n)}</td></tr></tbody>
     </table></div>
+    <p className="mute small">These levels follow their own rules, so a support here can differ from the bands on the chart.</p>
   </section>;
 }
