@@ -200,3 +200,5 @@ body{background:#f7f7f5}main.aa{max-width:none;margin:0;padding:0;border:0;min-h
 .aa .tabs .menu+.end{margin-left:0}
 @media(max-width:760px){.aa .tabs{position:relative}.aa .tabs .menu{position:static}.aa .tabs .menu .panel{left:0;right:auto}}
 .aa .ledger>p{margin:0;padding:8px 12px}
+.aa .tabs .save{margin:0 8px 6px 0;height:34px}.aa .tabs .save:disabled{opacity:1;color:var(--mute);cursor:default}.aa .tabs .save:not(:disabled){border-color:var(--acc);color:var(--acc)}
+@media(min-width:761px){.aa .panel.from-left{left:0;right:auto}}

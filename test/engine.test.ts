@@ -20,6 +20,7 @@ import { adjust, eras, misscaled, toBars } from "../lib/data";
 import { scan, follow, chartPatterns, slipBack, DAILY, WEEKLY, STRONG } from "../lib/engine/shapes";
 import { zones, zonesFrom, listed, zoneEvents, structure, DAILY_ZONES, WEEKLY_ZONES, MONTHLY_ZONES } from "../lib/engine/zones";
 import { zoneStudy, monthlyBands, inTheWay } from "../lib/zone-study";
+import { FIRST_VIEW, readView, writeView } from "../lib/saved-view";
 import { FULL_HISTORY, readLook, writeLook } from "../lib/look-back";
 import { divergences, rsiEvents } from "../lib/engine/rsi";
 import { allSignals, analyze, simulate } from "../lib/analyze";
@@ -834,4 +835,11 @@ test("a stock listed under 14 weeks ago can be analysed", () => {
     const last = bars[n - 1].d, a = analyze({ symbol: "NEW.NS", name: "New", asOf: `${last}T10:00:00.000Z`, bars, adjustments: [] }, null, Date.parse(`${last}T16:30:00+05:30`));
     assert.ok(a.plans.daily.support < a.price); assert.doesNotMatch(JSON.stringify(a), /NaN|undefined/);
   }
+});
+test("a saved view comes back as it was, and damaged ones fall back to the first view", () => {
+  assert.deepEqual(readView(null), FIRST_VIEW); assert.deepEqual(readView("{oops"), FIRST_VIEW); assert.deepEqual(readView("7"), FIRST_VIEW); assert.deepEqual(readView("{}"), FIRST_VIEW);
+  const mine = { tf: "weekly" as const, months: { daily: 36, monthly: 1200 }, look: readLook("2,5,0"), off: ["weekly", "20"], bands: false, single: false, log: false };
+  assert.deepEqual(readView(writeView(mine)), mine);
+  assert.equal(writeView({ ...mine, off: ["20", "weekly"], months: { monthly: 1200, daily: 36 } }), writeView(mine), "the order of clicks does not count as a change");
+  assert.deepEqual(readView('{"tf":"hourly","months":{"daily":7},"look":"9","off":["x","50"]}'), { ...FIRST_VIEW, off: ["50"] });
 });

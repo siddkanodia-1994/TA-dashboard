@@ -1,0 +1,35 @@
+import { type LookBack, FRAMES, FULL_HISTORY, readLook, writeLook } from "./look-back";
+import { EMAS, type LevelsFrame, RANGES } from "./levels-chart";
+
+/** How the Levels chart opens. "Save view" keeps it in the browser. */
+export type SavedView = {
+  tf: LevelsFrame;
+  /** Months shown on each timeframe. One that was never picked opens on its usual period. */
+  months: Partial<Record<LevelsFrame, number>>;
+  look: LookBack;
+  /** What the Lines menu has switched off: "weekly", "monthly" or the days of an EMA. */
+  off: string[];
+  bands: boolean; single: boolean;
+  /** The log price scale, on every price chart. */
+  log: boolean;
+};
+export const FIRST_VIEW: SavedView = { tf: "daily", months: {}, look: FULL_HISTORY, off: ["weekly", "monthly"], bands: true, single: true, log: true };
+const LINES = ["weekly", "monthly", ...EMAS.map(([days]) => String(days))];
+export const writeView = (v: SavedView) => JSON.stringify({
+  tf: v.tf, months: Object.fromEntries(FRAMES.flatMap(tf => (v.months[tf] ? [[tf, v.months[tf]]] : []))), look: writeLook(v.look),
+  off: LINES.filter(id => v.off.includes(id)), bands: v.bands, single: v.single, log: v.log,
+});
+/** Reads a saved view. Anything missing or unknown falls back to the first view. */
+export function readView(text: string | null | undefined): SavedView {
+  let x: Record<string, unknown> | null = null;
+  try { x = JSON.parse(text ?? "null"); } catch { /* not a saved view */ }
+  if (!x || typeof x !== "object") return FIRST_VIEW;
+  const kept = (x.months ?? {}) as Record<string, unknown>, off = x.off;
+  return {
+    tf: FRAMES.find(tf => tf === x.tf) ?? FIRST_VIEW.tf,
+    months: Object.fromEntries(FRAMES.flatMap(tf => (RANGES.some(([, n]) => n === kept[tf]) ? [[tf, kept[tf]]] : []))),
+    look: readLook(typeof x.look === "string" ? x.look : null),
+    off: Array.isArray(off) ? LINES.filter(id => off.includes(id)) : FIRST_VIEW.off,
+    bands: x.bands !== false, single: x.single !== false, log: x.log !== false,
+  };
+}
