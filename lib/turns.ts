@@ -8,7 +8,7 @@ const SCHEMA = "create table if not exists turn_sizes (id bigint generated alway
 /** A shorter key could be guessed, so it is refused. The key itself is only in the OWNER_KEY setting on Vercel, because this code is public. */
 export const LEAST_KEY = 12;
 const hash = (s: string) => createHash("sha256").update(s).digest();
-export function isOwner(given: unknown, want = process.env.OWNER_KEY): "yes" | "no" | "not set up" {
+export function isOwner(given: unknown, want: string | undefined): "yes" | "no" | "not set up" {
   if (!want || want.length < LEAST_KEY) return "not set up";
   return typeof given === "string" && timingSafeEqual(hash(given), hash(want)) ? "yes" : "no";
 }
@@ -21,7 +21,7 @@ export async function saveTurns(db: Db, t: Turns): Promise<void> {
   await db.query(SCHEMA); await db.query("insert into turn_sizes (daily, weekly) values ($1, $2)", [t.daily, t.weekly]);
 }
 /** Checks the key before anything else, so a stranger learns nothing and cannot reach the database. */
-export async function change(body: any, connect: () => Promise<(Db & { end(): Promise<void> }) | null>, key = process.env.OWNER_KEY): Promise<{ status: number; error?: string; turns?: Turns }> {
+export async function change(body: any, connect: () => Promise<(Db & { end(): Promise<void> }) | null>, key: string | undefined): Promise<{ status: number; error?: string; turns?: Turns }> {
   const who = isOwner(body?.key, key);
   if (who === "not set up") return { status: 503, error: `Saving is not set up yet. Add OWNER_KEY, with at least ${LEAST_KEY} characters, in the Vercel settings and redeploy.` };
   if (who === "no") return { status: 403, error: "That owner key is not right, so nothing was saved." };
