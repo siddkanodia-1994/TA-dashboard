@@ -18,7 +18,7 @@ import { setups, pickRows, read, collect, targetMove, sortLines, FRESH } from ".
 import { demark, demarkPlan, followPlan, lastThirteen } from "../lib/engine/demark";
 import { adjust, eras, misscaled, toBars } from "../lib/data";
 import { scan, follow, chartPatterns, slipBack, DAILY, WEEKLY, STRONG } from "../lib/engine/shapes";
-import { zones, zonesFrom, listed, zoneEvents, structure, DAILY_ZONES, WEEKLY_ZONES, MONTHLY_ZONES } from "../lib/engine/zones";
+import { zones, zonesFrom, listed, CHART, zoneEvents, structure, DAILY_ZONES, WEEKLY_ZONES, MONTHLY_ZONES } from "../lib/engine/zones";
 import { zoneStudy, monthlyBands, inTheWay } from "../lib/zone-study";
 import { FIRST_VIEW, readView, writeView } from "../lib/saved-view";
 import { FULL_HISTORY, readLook, writeLook } from "../lib/look-back";
@@ -690,6 +690,13 @@ test("another turn size changes the Patterns zones and says that the record is f
     assert.deepEqual(a.plans, b.plans); assert.ok(!past(a).includes("measured with") && past(b).includes("measured with 6% turns, not the 15% set now"));
     const c = at(0.06, 0.08), M = monthly(w); assert.deepEqual(c.monthlyZones, monthlyBands(M, M.length - 1, 0.08)); assert.deepEqual([c.plans, c.views.daily.zones.list, c.views.weekly.zones.list], [a.plans, a.views.daily.zones.list, a.views.weekly.zones.list]);
   }
+});
+test("the charts keep a zone close to fuller ones and list four each side, while the levels table keeps the wider spacing", () => {
+  // BSE daily, 30 Dec 2026: the four turns from 3,628 to 3,694 sat within 5% of the fuller zones around them.
+  const P = [3882, 3850, 3914, 3631, 3671, 3628, 3694, 3439, 3400, 3420, 3430, 3450, 3460, 3480, 3132, 3200, 3235, 2800, 2810].map((p, i): Pivot => ({ t: i % 2 ? "H" : "L", i, p, seen: i }));
+  const at = (apart?: number) => zonesFrom(P, 0.0333, DAILY_ZONES, apart), near = (Z: ReturnType<typeof at>) => Z.find(z => z.touches.length > 1 && z.lo > 3600 && z.hi < 3700);
+  assert.equal(near(at()), undefined); assert.equal(near(at(CHART.apart))!.touches.length, 4);
+  assert.equal(listed(at(CHART.apart), 3966).length, 3); assert.equal(listed(at(CHART.apart), 3966, CHART.shown).length, 4);
 });
 test("a single turn nearer than every zone is a level, and the major support is the next zone below", () => {
   const T = (t: "H" | "L", i: number, p: number): Pivot => ({ t, i, p, seen: i });

@@ -1427,23 +1427,23 @@
    "asOf": "2026-06-22",
    "hold": {
     "support": {
-     "n": 15818,
-     "reached": 69,
+     "n": 16909,
+     "reached": 73,
      "held": 36,
-     "random": 37
+     "random": 36
     },
     "resistance": {
-     "n": 15593,
-     "reached": 78,
+     "n": 16491,
+     "reached": 82,
      "held": 31,
-     "random": 33
+     "random": 32
     }
    },
    "events": {
     "Bounced off support": {
      "n": 12012,
      "right": 53,
-     "random": 53,
+     "random": 54,
      "excess": -1.1,
      "se": 0.56
     },
@@ -1485,21 +1485,21 @@
     "Failed breakout": {
      "n": 10055,
      "right": 48,
-     "random": 46,
+     "random": 47,
      "excess": 2.9,
      "se": 1.55
     },
     "Higher highs and lows": {
      "n": 7263,
      "right": 55,
-     "random": 55,
+     "random": 54,
      "excess": 0.8,
      "se": 0.46
     },
     "Higher highs and lows, broken": {
      "n": 650,
      "right": 53,
-     "random": 46,
+     "random": 47,
      "excess": -2.6,
      "se": 1.06
     },
@@ -1513,14 +1513,14 @@
     "Lower highs and lows, broken": {
      "n": 1121,
      "right": 58,
-     "random": 55,
+     "random": 53,
      "excess": 3.3,
      "se": 1.46
     },
     "Turned back at resistance": {
      "n": 12780,
      "right": 47,
-     "random": 47,
+     "random": 46,
      "excess": 0.7,
      "se": 0.68
     }
