@@ -1527,106 +1527,106 @@
    }
   },
   "daily": {
-   "stocks": 1618,
-   "asOf": "2026-09-24",
+   "stocks": 1619,
+   "asOf": "2026-09-29",
    "hold": {
     "support": {
-     "n": 89677,
-     "reached": 75,
-     "held": 38,
-     "random": 38
+     "n": 96074,
+     "reached": 76,
+     "held": 39,
+     "random": 39
     },
     "resistance": {
-     "n": 90285,
-     "reached": 80,
-     "held": 38,
-     "random": 39
+     "n": 95052,
+     "reached": 81,
+     "held": 39,
+     "random": 40
     }
    },
    "events": {
     "Bounced off support": {
-     "n": 38722,
+     "n": 42225,
      "right": 51,
      "random": 51,
-     "excess": 0,
-     "se": 0.23
+     "excess": -0.2,
+     "se": 0.29
     },
     "Breakdown retest held": {
-     "n": 48488,
+     "n": 54252,
      "right": 49,
      "random": 49,
      "excess": -0.4,
      "se": 0.15
     },
     "Breakout retest held": {
-     "n": 32678,
+     "n": 36730,
      "right": 52,
      "random": 51,
      "excess": 0.3,
      "se": 0.19
     },
     "Broke above resistance": {
-     "n": 124432,
+     "n": 138352,
      "right": 53,
      "random": 51,
-     "excess": -0.2,
-     "se": 0.15
+     "excess": 0.7,
+     "se": 0.3
     },
     "Broke below support": {
-     "n": 113637,
-     "right": 49,
+     "n": 126364,
+     "right": 50,
      "random": 49,
      "excess": -0.1,
-     "se": 0.13
+     "se": 0.15
     },
     "Failed breakdown": {
-     "n": 36464,
+     "n": 38783,
      "right": 53,
      "random": 51,
-     "excess": -0.5,
-     "se": 0.19
+     "excess": -0.3,
+     "se": 0.25
     },
     "Failed breakout": {
-     "n": 35979,
+     "n": 38090,
      "right": 50,
      "random": 49,
      "excess": -0.3,
-     "se": 0.18
+     "se": 0.2
     },
     "Higher highs and lows": {
-     "n": 36064,
+     "n": 36115,
      "right": 52,
      "random": 51,
-     "excess": 0.3,
+     "excess": 0.6,
      "se": 0.23
     },
     "Higher highs and lows, broken": {
-     "n": 4028,
+     "n": 3971,
      "right": 50,
      "random": 49,
-     "excess": -0.3,
-     "se": 0.34
+     "excess": -0.4,
+     "se": 0.32
     },
     "Lower highs and lows": {
-     "n": 38392,
-     "right": 49,
-     "random": 50,
-     "excess": -0.4,
-     "se": 0.17
-    },
-    "Lower highs and lows, broken": {
-     "n": 5522,
-     "right": 53,
-     "random": 52,
-     "excess": 0.9,
-     "se": 0.39
-    },
-    "Turned back at resistance": {
-     "n": 55089,
+     "n": 38430,
      "right": 49,
      "random": 49,
-     "excess": -0.3,
+     "excess": -0.7,
      "se": 0.15
+    },
+    "Lower highs and lows, broken": {
+     "n": 5585,
+     "right": 54,
+     "random": 51,
+     "excess": 1.4,
+     "se": 0.71
+    },
+    "Turned back at resistance": {
+     "n": 58849,
+     "right": 49,
+     "random": 49,
+     "excess": -0.4,
+     "se": 0.16
     }
    }
   }
