@@ -1,0 +1,19 @@
+// The browser loads this file too, so it imports nothing. A test keeps the numbers equal to the swings in lib/engine/zones.ts.
+/** Smallest reversal that counts as a turn in the Patterns view, as shares of price. */
+export type Turns = { daily: number; weekly: number };
+/** The sizes every past record was measured with, and the ones used until the owner saves others. */
+export const FIXED: Turns = { daily: 0.06, weekly: 0.1 };
+/** In percent. Smaller turns would be ordinary noise inside one zone, and larger ones leave almost no zones. */
+export const LIMITS = { daily: [2, 20], weekly: [4, 40] } as const;
+/** 0.075 as "7.5". */
+export const percent = (x: number) => String(+(x * 100).toFixed(1));
+/** Percentages typed by the owner as shares of price, or what is wrong with them. */
+export function checkTurns(x: any): Turns | string {
+  const out = { ...FIXED };
+  for (const tf of ["daily", "weekly"] as const) {
+    const v = x?.[tf], [lo, hi] = LIMITS[tf];
+    if (typeof v !== "number" || !Number.isFinite(v) || v < lo || v > hi) return `The ${tf} number must be between ${lo}% and ${hi}%.`;
+    out[tf] = Math.round(v * 10) / 1000;
+  }
+  return out;
+}

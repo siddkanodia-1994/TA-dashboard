@@ -193,3 +193,11 @@ body{background:#f7f7f5}main.aa{max-width:none;margin:0;padding:0;border:0;min-h
 @media(pointer:coarse){.aa .weights input{font-size:16px;width:66px;min-height:40px}}
 @media(min-width:708px){.aa .plot{height:460px}}
 .aa .score td{white-space:nowrap}.aa .score td:first-child,.aa .score th:first-child{min-width:150px;white-space:normal}.aa .score td a{color:inherit;font-weight:600}
+/* The Turn size panel of the Patterns section. The .tabs rules around it are for the Daily and Weekly buttons. */
+.aa .tabs .menu .control{margin:0 8px 6px 0;height:34px;color:var(--ink)}
+.aa .turns{display:grid;gap:8px;padding:8px;font-size:13px}.aa .turns p{margin:0}
+.aa .turns label{justify-content:space-between;padding:0;cursor:default}.aa .turns label:hover{background:none}
+.aa .turns input{width:72px;height:32px;padding:0 8px;border:1px solid var(--line);font:inherit;text-align:right}.aa .turns input[type=password]{width:140px;text-align:left}.aa .turns span{display:flex;align-items:center;gap:6px}
+.aa .turns div{display:flex;align-items:center;gap:12px}.aa .tabs .turns button{margin:0}.aa .tabs .turns .link{border:0;background:none;padding:4px 0;color:var(--acc);font:inherit;text-transform:none;letter-spacing:0;text-decoration:underline}
+.aa .tabs .menu+.end{margin-left:0}
+@media(max-width:760px){.aa .tabs{position:relative}.aa .tabs .menu{position:static}.aa .tabs .menu .panel{left:0;right:auto}}

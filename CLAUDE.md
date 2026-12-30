@@ -81,6 +81,7 @@
 
 ## Support, resistance and price action (Patterns view)
 - lib/engine/zones.ts: a zone is a band no wider than one ATR (daily 1.2-4%, weekly 2-6%) with two or more swing turns (6% daily over 500 days, 10% weekly over 260 weeks), and zones sit at least 1.5 widths apart. Its role depends only on where price is. `zoneEvents()` lists breaks, failed breaks, retests and turns, comparing each bar with the zones known the evening before. `structure()` is the order of the last two highs and lows.
+- Turn size (owner, 30 Dec): 6% and 10% stay the standard, and only the owner can save other numbers, for all stocks, from "Turn size" in the Patterns section (app/TurnSizes.tsx). They change that section only: the summary card always keeps the standard sizes. The owner turned down sizes that follow each stock's own range (PR 39, first version): fairer counts, no better levels. lib/turns.ts checks the key on the server against `OWNER_KEY` in Vercel (12 characters or more; never in this public repository) and adds a row to `turn_sizes`; lib/turns-kept.ts keeps the newest row for all server instances until the next save. Previews cannot save. The past record is for the standard sizes, and the text says so when others are set. lib/turn-sizes.ts holds the standard sizes and the limits.
 - lib/zone-study.ts writes the text; app/zone-bands.ts shades the zones, and a checkbox hides them. A pattern's text lists the zones on the way to target 2.
 - lib/record.json "zones" is written by research/zones.ts. Rerun it when a rule in zones.ts changes. Finding: zones held as often as levels placed at random the same distance away (daily support 38% against 38%, resistance 38% against 39%), more touches did not help, and no event beat random days by more than about 2 points. So zones carry no strength rating, and the record is always shown.
 - No candlestick patterns here: the owner left them out on 27 Dec.
@@ -118,7 +119,7 @@
 - Prices come from Yahoo. BSE listings with under 250 days fall back to the NSE listing of the same company. Measured in market hours on 28 Dec: NSE prices were seconds old, BSE ones about 15 minutes. The page asks for a new price every 15 minutes and must not use the browser cache.
 - Pre-mortem, 29 Dec: fixed a slow answer replacing the stock just picked (only the latest request may change the page), a crash on stocks listed under about 14 weeks ago (weekly ATR is NaN there), requests to the feed without a time limit, and silent search failures.
 - Tests run on every pull request (.github/workflows/test.yml), and again in the Vercel build (`buildCommand` in vercel.json), so a failing test stops a change from going live (owner, 29 Dec).
-- `npm test` (96 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
+- `npm test` (101 tests) and `npm run build` pass. The call log is off until `DATABASE_URL` is set, and only production writes to it.
 - The log covers stocks someone opens, not the whole market, so its score is not a fair sample until the screener (step 3) logs every stock. Bars logged before 16:00 IST are marked provisional.
 - The owner wants colleagues-only access. First confirm that `APP_PASSWORD` is set in Vercel and that this repository is private.
 

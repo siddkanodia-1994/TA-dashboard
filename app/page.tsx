@@ -7,6 +7,7 @@ import LevelsLedger from "./LevelsLedger";
 import Score from "./Score";
 import Wave3 from "./Wave3";
 import { TABS, Tab, toTab } from "./tabs";
+import TurnSizes from "./TurnSizes";
 import record from "@/lib/record.json";
 import type { Analysis } from "@/lib/analyze";
 import { day, type Section } from "@/lib/explain";
@@ -107,7 +108,7 @@ export default function Page() {
               <table><thead><tr><th>What happened</th><th>{tf === "daily" ? "Date" : "Week of"}</th><th>Followed through</th></tr></thead><tbody>
                 {zones.events.map(e => <tr key={e.name + e.date + e.text}><td><b className={e.side === "up" ? "up" : "dn"}>{e.name}</b><div>{e.text}</div></td><td style={{ whiteSpace: "nowrap" }}>{day(e.date)}</td><td>{e.record}</td></tr>)}
               </tbody></table>}
-            <div className="mute">&ldquo;Followed through&rdquo; is how often price then went two normal {tf === "daily" ? "days'" : "weeks'"} ranges the expected way before going that far the other way. Zones are worked out afresh each {tf === "daily" ? "day" : "week"}, so an event can name slightly different prices from the zones listed now.</div>
+            <div className="mute">&ldquo;Followed through&rdquo; is how often price then went two normal {tf === "daily" ? "days'" : "weeks'"} ranges the expected way before going that far the other way. Zones are worked out afresh each {tf === "daily" ? "day" : "week"}, so an event can name slightly different prices from the zones listed now.{zones.untested}</div>
   </section>;
   // The eight stocks opened last, as tabs. Each keeps the price from when it was opened, so an older one shows its date in place of the change.
   useEffect(() => { try { const x = JSON.parse(localStorage.getItem(RECENT) ?? "[]"); if (Array.isArray(x)) setSeen(x.filter(s => typeof s?.symbol === "string" && Number.isFinite(s.price) && Number.isFinite(s.change) && typeof s.day === "string").slice(0, 8)); setRail(localStorage.getItem(RAIL) === "1"); } catch { /* storage can be blocked */ } }, []);
@@ -154,8 +155,10 @@ export default function Page() {
         <section className="card">
           <div className="tabs">
             {(["daily", "weekly"] as const).map(v => <button key={v} aria-pressed={tf === v} onClick={() => setTf(v)}>{v === "daily" ? "Daily" : "Weekly"}</button>)}
+            {view === "patterns" && <TurnSizes turns={data.turns} tf={tf} saved={() => load(symbol, true)} />}
             {view === "patterns" && <label className="control end"><input type="checkbox" checked={bands} onChange={e => setBands(e.target.checked)} />Shade support and resistance</label>}
           </div>
+          {view === "patterns" && data.turns.failed && <p className="warn">The saved turn sizes could not be read, so the standard 6% and 10% are used.</p>}
           {view === "demark" && <div className="plan">
             <div><b>{plan ? plan.heading : `No ${tf} 9 or 13 is in play`}</b> <span className="mute">{plan ? plan.status : `${data.views[tf].noPlan} The general levels from the daily chart are drawn instead.`}</span></div>
             <div className="levels">{[...levels].sort((a, b) => b.price - a.price).map(l => <div key={l.label} style={{ borderLeft: `3px solid ${l.color}`, paddingLeft: 10 }}>{l.label[0].toUpperCase() + l.label.slice(1)}<b style={{ color: l.color }}>₹{f(l.price)}</b></div>)}</div>

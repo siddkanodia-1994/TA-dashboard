@@ -641,6 +641,14 @@ test("zones never overlap, stay narrow and hold every touch", () => {
   });
   assert.deepEqual(zonesFrom([], 0.02, DAILY_ZONES), []);
 });
+test("another turn size changes the Patterns zones and says that the record is for the standard one, but leaves the card alone", () => {
+  for (const w of walks) {
+    const at = (daily: number) => analyze({ symbol: "T.NS", name: "T", bars: structuredClone(w), asOf: `${w.at(-1)!.d}T12:00:00Z`, adjustments: [] }, null, Date.parse(`${w.at(-1)!.d}T12:00:00Z`), { daily, weekly: 0.1, failed: false });
+    const a = at(0.06), b = at(0.15), past = (x: typeof a) => x.views.daily.zones.sections.at(-1)!.text;
+    assert.notDeepEqual(a.views.daily.zones.list, b.views.daily.zones.list); assert.deepEqual(a.views.weekly.zones.list, b.views.weekly.zones.list);
+    assert.deepEqual(a.plans, b.plans); assert.ok(!past(a).includes("measured with") && past(b).includes("measured with 6% turns, not the 15% set now"));
+  }
+});
 test("a single turn nearer than every zone is a level, and the major support is the next zone below", () => {
   const T = (t: "H" | "L", i: number, p: number): Pivot => ({ t, i, p, seen: i });
   // A later single high within a zone's spacing of the single low must not push it out.
