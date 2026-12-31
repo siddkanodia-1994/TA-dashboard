@@ -3,7 +3,7 @@ import { atrSeries } from "./engine/indicators";
 import { pivots } from "./engine/elliott";
 import { FIXED, percent } from "./turn-sizes";
 import { lookBars, lookText } from "./look-back";
-import { zones, zoneEvents, structure, flipped, listed, CHART, DAILY_ZONES, WEEKLY_ZONES, MONTHLY_ZONES, EventName, Zone } from "./engine/zones";
+import { chartZones, zoneEvents, structure, flipped, DAILY_ZONES, WEEKLY_ZONES, MONTHLY_ZONES, EventName, Zone } from "./engine/zones";
 import { rupees as f, day, span, signed, Frame, Section, FOLLOWED } from "./explain";
 import record from "./record.json";
 // Turns the zone engine's findings into the "Support and resistance" and "Price action" text and the bands on the chart.
@@ -34,7 +34,7 @@ const viewZones = (picked: Zone[], B: Bar[], price: number, on: (i: number) => s
 export function monthlyBands(B: Bar[], done: number, swing = FIXED.monthly, years = 0): ZoneView[] {
   if (done < 2) return [];
   const price = B[B.length - 1].c;
-  return viewZones(listed(zones(B.slice(0, done), { ...MONTHLY_ZONES, swing, window: lookBars("monthly", years) }, CHART.apart), price, CHART.shown), B, price, i => `in ${new Date(B[i].d).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" })}`);
+  return viewZones(chartZones(B.slice(0, done), { ...MONTHLY_ZONES, swing, window: lookBars("monthly", years) }, price), B, price, i => `in ${new Date(B[i].d).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" })}`);
 }
 /** `years` is the look-back (0: full history). `swing` is the smallest turn that counts, if it is not the standard one. The summary card always keeps the standard one. */
 export function zoneStudy(B: Bar[], tf: Frame, done = B.length, swing = FIXED[tf], years = 0) {
@@ -42,9 +42,9 @@ export function zoneStudy(B: Bar[], tf: Frame, done = B.length, swing = FIXED[tf
     untested = (swing === FIXED[tf] ? "" : ` These past results were measured with ${percent(FIXED[tf])}% turns, not the ${percent(swing)}% set now.`) + (years ? ` ${swing === FIXED[tf] ? "These past results" : "They also"} used the full price history, not the ${years > 1 ? `${years} years` : "year"} set now.` : ""),
     F = B.slice(0, done), n = B.length, price = B[n - 1].c, s = span(tf), rec = REC[tf];
   // Zones and events use finished bars only. Where price stands among them uses the latest price.
-  const all = zones(F, scale, CHART.apart), many = all.filter(z => z.touches.length > 1), window = B.slice(-scale.window), top = window.reduce((x, b) => Math.max(x, b.h), 0), low = window.reduce((x, b) => Math.min(x, b.l), Infinity);
+  const window = B.slice(-scale.window), top = window.reduce((x, b) => Math.max(x, b.h), 0), low = window.reduce((x, b) => Math.min(x, b.l), Infinity);
   const on = (i: number) => `${tf === "daily" ? "on " : "in the week of "}${day(B[i].d)}`, atr = atrSeries(F)[done - 1];
-  const picked = listed(all, price, CHART.shown), list = viewZones(picked, B, price, on), sections: Section[] = [];
+  const picked = chartZones(F, scale, price), list = viewZones(picked, B, price, on), sections: Section[] = [];
   const up = picked.filter(z => z.lo > price).reverse(), down = picked.filter(z => z.hi < price), inside = picked.filter(z => z.lo <= price && z.hi >= price), r = up[0], d = down[0];
   const room = r ? r.lo - price : null, risk = d ? price - d.lo : null;
   const at = inside.length ? `Price is inside a zone at ${band(inside[0])}, so it is being tested now. A close above ${f(inside[0].hi)} or below ${f(inside[0].lo)} shows which side won. ` : "";

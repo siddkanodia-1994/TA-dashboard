@@ -18,7 +18,7 @@ import { setups, pickRows, read, collect, targetMove, sortLines, FRESH } from ".
 import { demark, demarkPlan, followPlan, lastThirteen } from "../lib/engine/demark";
 import { adjust, eras, misscaled, toBars } from "../lib/data";
 import { scan, follow, chartPatterns, slipBack, DAILY, WEEKLY, STRONG } from "../lib/engine/shapes";
-import { zones, zonesFrom, listed, CHART, zoneEvents, structure, DAILY_ZONES, WEEKLY_ZONES, MONTHLY_ZONES } from "../lib/engine/zones";
+import { zones, zonesFrom, withNearestLow, chartZones, listed, CHART, zoneEvents, structure, DAILY_ZONES, WEEKLY_ZONES, MONTHLY_ZONES } from "../lib/engine/zones";
 import { zoneStudy, monthlyBands, inTheWay } from "../lib/zone-study";
 import { FIRST_VIEW, readView, writeView } from "../lib/saved-view";
 import { FULL_HISTORY, readLook, writeLook } from "../lib/look-back";
@@ -879,4 +879,14 @@ test("the Levels chart zooms in on the levels, and follows every candle once scr
   assert.deepEqual(closeScale(bars, [150, 195], { from: 0, to: 100 }), { minValue: 150, maxValue: 195 }, "and every near level");
   assert.deepEqual(closeScale(bars, [150, 195], { from: -5, to: 29.5 }), { minValue: 100, maxValue: 130 }, "scrolled back, the levels do not count");
   assert.equal(closeScale(bars, [], { from: -20, to: -2 }), null);
+});
+test("the charts add the nearest swing low when fuller zones pushed it out", () => {
+  const low = (p: number, i = 1): Pivot => ({ t: "L", i, p, seen: i }), zone = (lo: number, hi: number) => ({ lo, hi, touches: [low(lo), low(hi)] });
+  const picked = [zone(987, 1009), zone(877, 900), zone(780, 822)], add = (swings: Pivot[], price = 971, z = picked) => withNearestLow(z, swings, price, WEEKLY_ZONES).map(x => x.lo);
+  assert.deepEqual(add([low(950), low(930), { ...low(960), t: "H" }]), [987, 950, 877, 780], "the nearest low goes between resistance and the first support, and highs do not count");
+  assert.deepEqual(add([low(910)]), [987, 877, 780], "a low beside the first support is the same level");
+  assert.deepEqual(add([low(950)], 940), [987, 877, 780], "a low above the price is not support"); assert.deepEqual(add([low(950)], 890), [987, 877, 780], "price inside a zone");
+  assert.deepEqual(add([low(500)], 971, [zone(987, 1009)]), [987, 500], "no support at all");
+  for (const w of walks) { const price = w[w.length - 1].c, plain = listed(zones(w, DAILY_ZONES, CHART.apart), price, CHART.shown).map(z => z.lo), extra = chartZones(w, DAILY_ZONES, price).filter(z => !plain.includes(z.lo));
+    assert.ok(extra.length <= 1); for (const z of extra) assert.ok(z.lo < price && w.slice(z.touches[0].i + 1).every(b => b.c >= z.lo), "only a low that no later bar has closed below"); }
 });

@@ -34,6 +34,24 @@ export function zonesFrom(swings: Pivot[], atrShare: number, scale: ZoneScale, a
   }
   return out.sort((a, b) => a.lo - b.lo);
 }
+/**
+ * Adds the nearest swing low below the price when it sits above the first support in `picked` (owner, 31 Dec 2026), because a fuller zone can push it out. Nippon AMC weekly is the reference case: its low of 950 was hidden between 887 and 996.
+ * `swings` should hold only lows that no later bar has closed below. Without that, daily charts filled with lows from years ago that price had crossed many times, three in four of them within 1% of the price.
+ * Nothing is added while price is inside a zone, or when the low is within the narrowest zone width of the first support, which is then the same level. For the charts only.
+ */
+export function withNearestLow(picked: Zone[], swings: Pivot[], price: number, scale: ZoneScale): Zone[] {
+  if (picked.some(z => z.lo <= price && z.hi >= price)) return picked;
+  const at = picked.findIndex(z => z.hi < price), top = at < 0 ? 0 : picked[at].hi * (1 + scale.width[0]);
+  const low = swings.reduce<Pivot | null>((a, x) => (x.t === "L" && x.p < price && x.p > top && (!a || x.p >= a.p) ? x : a), null);
+  if (!low) return picked;
+  const k = at < 0 ? picked.length : at; return [...picked.slice(0, k), { lo: low.p, hi: low.p, touches: [low] }, ...picked.slice(k)];
+}
+/** The zones of the Levels and Patterns charts, highest first. B holds finished bars only; `price` is the latest one. */
+export function chartZones(B: Bar[], scale: ZoneScale, price: number): Zone[] {
+  // Lowest close after each bar, to tell which lows still hold.
+  const after = new Array<number>(B.length).fill(Infinity); for (let i = B.length - 2; i >= 0; i--) after[i] = Math.min(after[i + 1], B[i + 1].c);
+  return withNearestLow(listed(zones(B, scale, CHART.apart), price, CHART.shown), known(pivots(B, scale.swing), B.length - 1, scale).filter(x => after[x.i] >= x.p), price, scale);
+}
 /** Swings that were known by bar i and lie inside the window. */
 const known = (P: Pivot[], i: number, scale: ZoneScale) => P.filter(p => p.seen <= i && p.i > i - scale.window);
 export function zones(B: Bar[], scale: ZoneScale, apart = APART): Zone[] {
