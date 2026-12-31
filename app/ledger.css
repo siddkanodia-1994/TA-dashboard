@@ -207,3 +207,13 @@ body{background:#f7f7f5}main.aa{max-width:none;margin:0;padding:0;border:0;min-h
 /* The notes under the Levels chart, folded into one line. */
 .aa .slim{margin-top:6px;padding-top:8px}.aa .slim .facts{margin-top:10px;padding-top:0;border-top:0}.aa .slim .mute{margin-top:12px}
 .aa details.more{color:inherit;cursor:auto;text-decoration:none}.aa details.more>summary{text-decoration:underline;text-decoration-color:var(--acc)}
+/* Sectors: a row of names, and the stocks of the open one in the black tabs below. */
+.aa .sectors{margin-bottom:var(--pl-space-4)}.aa .sectors .tabs{display:flex;flex-wrap:wrap;margin:0}.aa .sectors .pl-tabs{margin-bottom:0}.aa .sectors .warn{margin:0 0 8px}
+.aa .sectors .plus{border-style:dashed;color:var(--acc)}
+.aa .stock{display:flex;border-right:1px solid var(--pl-tab-divider)}.aa .stock .pl-tab{border-right:0}.aa .stock.is-active{background:var(--pl-color-primary)}
+.aa .stock .cut{border:0;background:none;color:#fff;padding:0 12px 0 0;font:700 17px/1 var(--pl-font-sans);cursor:pointer}.aa .stock .cut:hover{color:#ff9aa1}.aa .stock.is-active .cut:hover{color:#16181d}.aa .stock .cut:focus-visible{outline:2px solid #fff;outline-offset:-4px}
+.aa .pl-tab.edit{min-height:44px;color:#cfd2d8}.aa .pl-tab.edit:hover{color:#fff}
+.aa .sector-edit{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0;padding:10px 12px;border:1px solid var(--line);background:#fff;font-size:13px}.aa .sectors .tabs+.sector-edit{margin-bottom:8px}
+.aa .sector-edit input{height:34px;box-sizing:border-box;padding:0 10px;border:1px solid var(--line);border-radius:0;background:#fff;color:var(--ink);font:inherit}.aa .sector-edit label,.aa .rename{display:flex;align-items:center;gap:8px}.aa .sector-edit .danger{color:var(--dn)}.aa .sector-edit [role=status]{color:var(--mute)}.aa .sector-edit button:disabled{opacity:.5;cursor:default}
+@media(max-width:640px){.aa .sectors .tabs{flex-wrap:nowrap;overflow-x:auto}.aa .sectors .tabs button{flex:none;white-space:nowrap}.aa .sector-edit .search ul{min-width:0}}
+@media(pointer:coarse){.aa .sector-edit input{font-size:16px}.aa .stock .cut{min-width:40px}}
