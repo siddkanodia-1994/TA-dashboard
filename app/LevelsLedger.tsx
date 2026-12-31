@@ -6,7 +6,7 @@ const FRAMES = [["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"]
 const KEY = "average-weights", START = [40, 40, 20];
 type Plan = NonNullable<Analysis["plans"]["daily"]>;
 const ROWS: [string, (p: Plan) => number | null, "above" | "below"][] = [["Target 2", p => p.targets[1], "above"], ["Target 1", p => p.targets[0], "above"], ["Confirmation", p => p.trigger, "above"], ["Primary support", p => p.support, "below"], ["Major support", p => p.major, "below"]];
-/** Every level of the three timeframes, with its distance from the price. */
+/** Every level of the three timeframes, with its distance from the price. Folded until it is clicked, on every visit (owner, 31 Dec 2026). */
 export default function LevelsLedger({ data }: { data: Analysis }) {
   // Weights of the average, kept in the browser. They need not add up to 100: each counts as its share of the total.
   const [custom, setCustom] = useState(false), [weights, setWeights] = useState<number[]>(START);
@@ -21,8 +21,8 @@ export default function LevelsLedger({ data }: { data: Analysis }) {
   const pair = (id: string, v: number | null, n = count) => { const d = v == null ? null : (v / data.price - 1) * 100, c = id === "avg" ? " avg" : ""; return [<td key={id} className={c}>{v == null ? "–" : rupees(v)}{few(n)}</td>, <td key={id + "d"} className={`chg${c}`}>{d != null && <span className={`pl-chg pl-chg--${d >= 0 ? "pos" : "neg"}`}>{signed(d)}</span>}</td>]; };
   const row = ([name, read]: (typeof ROWS)[number]) => { const list = cells(read), m = mean(list); return <tr key={name}><th scope="row">{name}</th>{list.flatMap(([id, v]) => pair(id, v))}{pair("avg", m.value, m.n)}</tr>; };
   const rr = [mean(cells(p => p.rr)), mean(cells(p => p.rr2))];
-  return <section className="card ledger">
-    <h2>Levels <span>₹ · distance from the price of {rupees(data.price)}</span></h2>
+  return <details className="card ledger fold">
+    <summary><h2>Levels table <span>₹ · distance from the price of {rupees(data.price)}</span></h2></summary>
     <div className="weights">
       <span>Average weights</span>
       <div className="segments" role="group" aria-label="Average weights"><button type="button" aria-pressed={!custom} onClick={() => save(false, weights)}>Equal</button><button type="button" aria-pressed={custom} onClick={() => save(true, weights)}>Custom</button></div>
@@ -35,5 +35,5 @@ export default function LevelsLedger({ data }: { data: Analysis }) {
         <tr><th scope="row">Reward to risk, target 1 / 2</th>{FRAMES.map(([id]) => { const p = data.plans[id]; return <td key={id} colSpan={2}>{p ? `${p.rr.toFixed(1)} / ${p.rr2.toFixed(1)}` : "–"}</td>; })}<td colSpan={2} className="avg">{rr[0].value != null && rr[1].value != null ? `${rr[0].value.toFixed(1)} / ${rr[1].value.toFixed(1)}` : "–"}{few(rr[0].n)}</td></tr></tbody>
     </table></div>
     <p className="mute small">These levels follow their own rules, so a support here can differ from the bands on the chart.</p>
-  </section>;
+  </details>;
 }

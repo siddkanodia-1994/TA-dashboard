@@ -25,7 +25,7 @@ export default function TurnSizes({ turns, tf, saved }: { turns: Analysis["turns
   const box = (name: string, id: LevelsFrame, v: string, set: (s: string) => void) => <label>{name}<span><input type="number" inputMode="decimal" step="0.1" min={LIMITS[id][0]} max={LIMITS[id][1]} required value={v} onChange={e => set(e.target.value)} />%</span></label>;
   return <Menu title={`Turn size: ${percent(turns[tf])}%`} label="Reversal that counts as a turn">
     <form className="turns" onSubmit={save}>
-      <p>A high or low counts as a turn after price reverses by this much. It applies to all stocks. The levels table keeps its own sizes.</p>
+      <p>A high or low counts as a turn after price reverses by this much. It applies to all stocks. The confirmation and primary support lines keep their own sizes.</p>
       {box("Daily", "daily", daily, setDaily)}{box("Weekly", "weekly", weekly, setWeekly)}{box("Monthly", "monthly", monthly, setMonthly)}
       {kept ? <p>This browser remembers your owner key. <button type="button" className="link" onClick={forget}>Forget it</button></p>
         : <label>Owner key<input type="password" autoComplete="off" required value={key} onChange={e => setKey(e.target.value)} /></label>}

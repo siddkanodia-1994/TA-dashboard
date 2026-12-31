@@ -4,15 +4,19 @@ import { type Bar, emaLine, monthly, rsi, weekly } from "./engine/indicators";
 export type LevelsFrame = "daily" | "weekly" | "monthly";
 /** Averages of daily closes, on every timeframe. Each has its own colour, away from the bands. */
 export const EMAS: [number, string][] = [[20, "#d97706"], [50, "#a02fb8"], [100, "#0097a7"], [200, "#1f2328"]];
-/** Confirmation and primary support of the weekly and monthly levels, for the daily chart. `off` holds what is switched off. Equal prices share a line. */
-export function biggerLines(plans: Analysis["plans"], off: string[], short: boolean) {
-  const out: { price: number; label: string; color: string }[] = [];
-  for (const [id, name] of [["weekly", "weekly"], ["monthly", "monthly"]] as const) for (const [what, color] of [["confirmation", "#137a43"], ["support", "#b3261e"]] as const) {
-    const p = plans[id]; if (!p || off.includes(id)) continue;
-    const price = what === "support" ? p.support : p.trigger, word = short && what === "confirmation" ? "confirm" : what, same = out.find(x => x.price === price && x.color === color);
-    if (same) same.label = short ? `W, M ${word}` : `weekly and monthly ${word}`; else out.push({ price, color, label: `${short ? name[0].toUpperCase() : name} ${word}` });
+/** Confirmation and primary support for the Levels chart: solid for its own timeframe, the levels the line under it names, and dashed for the weekly and monthly ones on the daily chart. `off` holds what is switched off, "own" for the chart's own. Equal prices share a line. */
+export function planLines(plans: Analysis["plans"], tf: LevelsFrame, price: number, off: string[], short: boolean) {
+  const found: { price: number; what: "confirmation" | "support"; from: LevelsFrame[] }[] = [];
+  for (const id of tf === "daily" ? (["daily", "weekly", "monthly"] as const) : [tf]) for (const what of ["confirmation", "support"] as const) {
+    const p = plans[id]; if (!p || off.includes(id === tf ? "own" : id)) continue;
+    const at = what === "support" ? p.support : p.trigger, same = found.find(x => x.price === at && x.what === what);
+    if (same) same.from.push(id); else found.push({ price: at, what, from: [id] });
   }
-  return out;
+  return found.map(({ price: at, what, from }) => ({
+    price: at, solid: from.includes(tf), color: what === "support" ? "#b3261e" : "#137a43",
+    // A price past the level counts only once the day, week or month has closed.
+    label: (short ? `${from.map(id => id[0].toUpperCase()).join(", ")} ${what === "support" ? what : "confirm"}` : `${from.join(", ").replace(/, (?=[a-z]+$)/, " and ")} ${what}`) + ((what === "support" ? price < at : price > at) ? " (awaiting close)" : ""),
+  }));
 }
 /** Months of prices the chart opens on. The rest of the history is there to scroll back to. */
 export const RANGES: [string, number][] = [["6M", 6], ["1Y", 12], ["3Y", 36], ["5Y", 60], ["10Y", 120], ["Max", 1200]];

@@ -11,7 +11,7 @@ import { dailyReading, nestDaily } from "../lib/engine/nesting";
 import { bigPicture, majorTurn, wave5Targets } from "../lib/engine/bigpicture";
 import { explainBig } from "../lib/explain";
 import { fullDaily } from "../lib/full-chart";
-import { barsIn, biggerLines, closeScale, drawnZones, fillHeight, HEIGHT, levelsChart, offered, roomBelow, scaleBelow, tallLimits, tallPixels } from "../lib/levels-chart";
+import { barsIn, closeScale, drawnZones, fillHeight, HEIGHT, levelsChart, offered, planLines, roomBelow, scaleBelow, tallLimits, tallPixels } from "../lib/levels-chart";
 import { bigPullback, countPullback, pullbackZone } from "../lib/engine/pullback";
 import { bigCorrection, correction, CORRECTION_SWINGS } from "../lib/engine/correction";
 import { setups, pickRows, read, collect, targetMove, sortLines, FRESH } from "../lib/wave3";
@@ -654,10 +654,16 @@ test("the Levels chart keeps every bar of each timeframe, and reads its averages
   }
   assert.deepEqual(offered("2026-02-01", "2026-12-30"), [6, 12]); assert.deepEqual(offered("2026-10-01", "2026-12-30"), [6]); assert.deepEqual(offered("2016-12-30", "2026-12-30"), [6, 12, 36, 60, 120]); assert.equal(offered("2003-01-01", "2026-12-30").at(-1), 1200);
 });
-test("weekly and monthly lines share a line when equal, and follow the switches", () => {
-  const p = (support: number, trigger: number) => ({ support, trigger }), plans = { daily: p(1, 2), weekly: p(90, 120), monthly: p(80, 120) } as any;
-  assert.deepEqual(biggerLines(plans, [], false).map(x => [x.label, x.price]), [["weekly and monthly confirmation", 120], ["weekly support", 90], ["monthly support", 80]]);
-  assert.deepEqual(biggerLines(plans, ["monthly"], true).map(x => x.label), ["W confirm", "W support"]); assert.deepEqual(biggerLines({ ...plans, monthly: null }, ["weekly"], false), []);
+test("the Levels chart draws its own confirmation and support, and equal levels share a line", () => {
+  const p = (support: number, trigger: number) => ({ support, trigger }), plans = { daily: p(95, 110), weekly: p(90, 120), monthly: p(80, 120) } as any, first = ["weekly", "monthly"];
+  assert.deepEqual(planLines(plans, "daily", 100, first, false).map(x => [x.label, x.price, x.solid]), [["daily confirmation", 110, true], ["daily support", 95, true]]);
+  assert.deepEqual(planLines(plans, "weekly", 100, first, false).map(x => [x.label, x.price, x.solid]), [["weekly confirmation", 120, true], ["weekly support", 90, true]], "the weekly switch is for the daily chart only");
+  assert.deepEqual(planLines(plans, "daily", 100, ["own"], false).map(x => [x.label, x.price, x.solid]), [["weekly and monthly confirmation", 120, false], ["weekly support", 90, false], ["monthly support", 80, false]]);
+  assert.deepEqual(planLines(plans, "daily", 100, ["own", "monthly"], true).map(x => x.label), ["W confirm", "W support"]);
+  assert.deepEqual(planLines({ ...plans, monthly: null }, "monthly", 100, [], false), []); assert.deepEqual(planLines(plans, "monthly", 100, ["own"], false), []);
+  assert.deepEqual(planLines({ ...plans, weekly: p(95, 110) }, "daily", 100, ["monthly"], false).map(x => [x.label, x.solid]), [["daily and weekly confirmation", true], ["daily and weekly support", true]]);
+  assert.deepEqual(planLines(plans, "daily", 111, first, false).map(x => x.label), ["daily confirmation (awaiting close)", "daily support"]);
+  assert.deepEqual(planLines(plans, "daily", 94, first, false).map(x => x.label), ["daily confirmation", "daily support (awaiting close)"]);
 });
 test("monthly bands come from finished months only", () => {
   for (const w of walks) {
@@ -850,6 +856,7 @@ test("a saved view comes back as it was, and damaged ones fall back to the first
   assert.deepEqual(readView(writeView(mine)), mine);
   assert.equal(writeView({ ...mine, off: ["20", "weekly"], months: { monthly: 1200, daily: 36 } }), writeView(mine), "the order of clicks does not count as a change");
   assert.deepEqual(readView('{"tf":"hourly","months":{"daily":7},"look":"9","off":["x","50"]}'), { ...FIRST_VIEW, off: ["50"] });
+  assert.deepEqual(readView('{"off":["own","20"]}').off, ["own", "20"]);
 });
 test("the furthest support and resistance stay hidden until they are asked for, also in a view saved before", () => {
   const list = ["resistance", "resistance", "resistance", "resistance", "at price", "support", "support", "support", "support"].map((role, i) => ({ role, i }));
