@@ -7,7 +7,7 @@ export type SavedView = {
   /** Months shown on each timeframe. One that was never picked opens on its usual period. */
   months: Partial<Record<LevelsFrame, number>>;
   look: LookBack;
-  /** What the Lines menu has switched off: "weekly", "monthly" or the days of an EMA. */
+  /** What the Lines menu has switched off: "own" (the chart's own confirmation and support), "weekly", "monthly" or the days of an EMA. */
   off: string[];
   bands: boolean; single: boolean;
   /** Also draws the supports and resistances beyond the nearest three of each. */
@@ -18,7 +18,7 @@ export type SavedView = {
   tall: Record<LevelsFrame, number>;
 };
 export const FIRST_VIEW: SavedView = { tf: "daily", months: {}, look: FULL_HISTORY, off: ["weekly", "monthly"], bands: true, single: true, fourth: false, log: true, tall: { daily: TALL.first, weekly: TALL.first, monthly: TALL.first } };
-const LINES = ["weekly", "monthly", ...EMAS.map(([days]) => String(days))];
+const LINES = ["own", "weekly", "monthly", ...EMAS.map(([days]) => String(days))];
 export const writeView = (v: SavedView) => JSON.stringify({
   tf: v.tf, months: Object.fromEntries(FRAMES.flatMap(tf => (v.months[tf] ? [[tf, v.months[tf]]] : []))), look: writeLook(v.look),
   off: LINES.filter(id => v.off.includes(id)), bands: v.bands, single: v.single, fourth: v.fourth, log: v.log, fill: Object.fromEntries(FRAMES.map(tf => [tf, v.tall[tf]])),

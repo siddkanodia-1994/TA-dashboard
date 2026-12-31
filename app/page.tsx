@@ -2,7 +2,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Chart, { View } from "./Chart";
 import Indicators from "./Indicators";
-import LevelsLedger from "./LevelsLedger";
 import Score from "./Score";
 import Wave3 from "./Wave3";
 import { TABS, Tab, toTab } from "./tabs";
@@ -17,7 +16,7 @@ import { fullDaily } from "@/lib/full-chart";
 import { lookText, writeLook, type LookBack } from "@/lib/look-back";
 import Height from "./Height";
 import { FIRST_VIEW, readView, writeView, type SavedView } from "@/lib/saved-view";
-import { barsIn, BELOW, biggerLines, drawnZones, EMAS, fillHeight, HEIGHT, levelsChart, offered, RANGES, startRange, type LevelsFrame, tallPixels } from "@/lib/levels-chart";
+import { barsIn, BELOW, drawnZones, EMAS, fillHeight, HEIGHT, levelsChart, offered, planLines, RANGES, startRange, type LevelsFrame, tallPixels } from "@/lib/levels-chart";
 
 const f = (x: number | null | undefined) => (x == null || !Number.isFinite(x) ? "–" : x.toLocaleString("en-IN", { maximumFractionDigits: x < 100 ? 2 : 0 }));
 const COLOURS = "orange is resistance, teal is support, grey is a zone price is in now. A dot marks each turn, and ×3 means three turns.", BANDS = ` Shaded bands: ${COLOURS}`, SINGLES = ` Each line is the average price of the turns in one band: ${COLOURS}`;
@@ -124,15 +123,15 @@ export default function Page() {
   const x = data?.[tf];
   // The Levels chart keeps its own timeframe, because only it has a monthly one.
   const main = useMemo(() => (data && tab === "levels" ? levelsChart(data, levelsTf) : null), [data, tab, levelsTf]);
-  const emas = useMemo(() => main?.averages.filter(a => !off.includes(String(a.days))) ?? [], [main, off]), bigger = useMemo(() => (data && levelsTf === "daily" ? biggerLines(data.plans, off, phone) : []), [data, levelsTf, off, phone]);
+  const emas = useMemo(() => main?.averages.filter(a => !off.includes(String(a.days))) ?? [], [main, off]), lines = useMemo(() => (data ? planLines(data.plans, levelsTf, data.price, off, phone) : []), [data, levelsTf, off, phone]);
   const toggle = (id: string) => setOff(off.includes(id) ? off.filter(x => x !== id) : [...off, id]);
-  /** The levels of the table for the timeframe on the chart, which the notes describe. */
+  /** The levels of the timeframe on the chart, which the notes describe. */
   const own = data?.plans[levelsTf] ?? null;
   const allZones = !data ? [] : tab !== "levels" ? zones?.list ?? [] : levelsTf === "monthly" ? data.monthlyZones : data.views[levelsTf].zones.list, more = allZones.length > drawnZones(allZones, false).length;
   const fourthBox = <><h3>Support and resistance</h3><label title={more ? "Shows the furthest support and resistance as well" : "This chart has no more than three supports and three resistances"}><input type="checkbox" checked={fourth && more} disabled={!bands || !more} onChange={e => setFourth(e.target.checked)} />4th lines</label></>;
   const linesMenu = data && <Menu title="Lines" label="Lines on the chart">
     {fourthBox}
-    {levelsTf === "daily" && (data.plans.weekly || data.plans.monthly) && <><h3>Support and confirmation from</h3>{([["weekly", "Weekly levels"], ["monthly", "Monthly levels"]] as const).filter(([id]) => data.plans[id]).map(([id, name]) => <label key={id}><input type="checkbox" checked={!off.includes(id)} onChange={() => toggle(id)} /><i className="dashed" />{name}</label>)}</>}
+    {data.plans[levelsTf] && <><h3>Support and confirmation from</h3>{([["daily", "Daily levels"], ["weekly", "Weekly levels"], ["monthly", "Monthly levels"]] as const).filter(([id]) => data.plans[id] && (id === levelsTf || levelsTf === "daily")).map(([id, name]) => { const line = id === levelsTf ? "own" : id; return <label key={id}><input type="checkbox" checked={!off.includes(line)} onChange={() => toggle(line)} />{id === levelsTf ? <i style={{ background: "#b3261e" }} /> : <i className="dashed" />}{name}</label>; })}</>}
     <h3>EMA of daily closes</h3>
     {EMAS.map(([days, color]) => { const has = main?.averages.some(a => a.days === days) ?? false; return <label key={days} title={has ? undefined : "Too little price history"}><input type="checkbox" checked={has && !off.includes(String(days))} disabled={!has} onChange={() => toggle(String(days))} /><i style={{ background: color }} />{days} days</label>; })}
   </Menu>;
@@ -207,16 +206,15 @@ export default function Page() {
         <section className="card">
           <div className="tabs">{([["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"]] as const).map(([v, label]) => <button key={v} aria-pressed={levelsTf === v} onClick={() => setLevelsTf(v)}>{label}</button>)}<span className="ranges" role="group" aria-label="Period">{RANGES.map(([label, n]) => <button key={n} aria-pressed={months === n} disabled={!ranges.includes(n)} title={ranges.includes(n) ? undefined : "Too little price history"} onClick={() => setPicked({ ...picked, [levelsTf]: n })}>{label}</button>)}</span>{shade}{scale}<Height tall={tall[levelsTf]} tf={levelsTf} set={v => setTall(t => ({ ...t, [levelsTf]: v }))} /><TurnSizes turns={data.turns} tf={levelsTf} saved={() => load(symbol, true)} /><LookBackMenu look={look} tf={levelsTf} pick={pickLook} />{linesMenu}{keep}</div>
           {turnsFailed}{unsavedNote}
-          {main && <div ref={frame}><Chart data={main} averages={emas} view="patterns" tf={levelsTf} plan={null} pattern={null} zones={mainZones} divergence={null} trendline={NO_LINE} waveBars={0} big={null} levels={bigger} log={log} single={single} open={barsIn(main.bars, data.lastBar, months)} tall={tallPixels(tall[levelsTf], fill)} below={Math.round(BELOW * tallPixels(tall[levelsTf], fill))} priceBox={levelsTf} /></div>}
+          {main && <div ref={frame}><Chart data={main} averages={emas} view="patterns" tf={levelsTf} plan={null} pattern={null} zones={mainZones} divergence={null} trendline={NO_LINE} waveBars={0} big={null} levels={lines} log={log} single={single} open={barsIn(main.bars, data.lastBar, months)} tall={tallPixels(tall[levelsTf], fill)} below={Math.round(BELOW * tallPixels(tall[levelsTf], fill))} priceBox={levelsTf} /></div>}
           <div className="key">{emas.map(a => <span key={a.days}><i style={{ background: a.color }} />EMA {a.days}</span>)}</div>
           <details className="more slim"><summary>{own ? [...own.notes.slice(1).map(n => n.title), `Reward to risk ${own.rr.toFixed(1)} / ${own.rr2.toFixed(1)}`].join(" · ") : "How to read this chart"}</summary>
           {own && <div className="facts">{own.notes.map(n => <div key={n.title}><h2>{n.title}</h2><p>{n.text}</p></div>)}<div title="Entry at the confirmation level, stop just under support, or one normal movement under confirmation (half on monthly) if support is closer than that"><h2>Reward to risk, target 1 / 2</h2><p><b>{own.rr.toFixed(1)} / {own.rr2.toFixed(1)}</b></p></div></div>}
-          <div className="mute">Drag the chart for earlier prices. Averages are of daily closes. Lower panel: RSI (14).{mainZones.length ? `${single ? SINGLES : BANDS} They come from turns ${lookText(data.look[levelsTf])}.` : ""}{data.older.adjusted && mainZones.some(z => z.touches[0].time < data.prices[0][0]) ? " Some turns are over ten years old, and those prices were adjusted for splits or demergers." : ""}{bigger.length ? " Dashed lines are the weekly and monthly levels of the table below." : ""}</div>
+          <div className="mute">Drag the chart for earlier prices. Averages are of daily closes. Lower panel: RSI (14).{mainZones.length ? `${single ? SINGLES : BANDS} They come from turns ${lookText(data.look[levelsTf])}.` : ""}{data.older.adjusted && mainZones.some(z => z.touches[0].time < data.prices[0][0]) ? " Some turns are over ten years old, and those prices were adjusted for splits or demergers." : ""}{lines.length ? " Solid green and red lines are this chart's confirmation and primary support, which follow stricter rules than the bands, so their prices can differ. Dashed ones come from the weekly and monthly charts." : ""}</div>
           </details>
           {data.warnings.map(t => <p key={t} className="warn">{t}</p>)}
           <details className="more"><summary>Daily Elliott reading</summary>{data.elliott.map(t => <p key={t}>{t}</p>)}</details>
-        </section>
-        <LevelsLedger data={data} /></>}
+        </section></>}
             {tab === "indicators" && <Indicators panel={data.panel} />}
             {(tab === "waves" || tab === "demark" || tab === "patterns" || tab === "rsi") && <>
         <section className="card">
