@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Chart, { View } from "./Chart";
 import Indicators from "./Indicators";
+import LevelsLedger from "./LevelsLedger";
 import Score from "./Score";
 import Wave3 from "./Wave3";
 import { TABS, Tab, toTab } from "./tabs";
@@ -214,7 +215,8 @@ export default function Page() {
           </details>
           {data.warnings.map(t => <p key={t} className="warn">{t}</p>)}
           <details className="more"><summary>Daily Elliott reading</summary>{data.elliott.map(t => <p key={t}>{t}</p>)}</details>
-        </section></>}
+        </section>
+        <LevelsLedger data={data} /></>}
             {tab === "indicators" && <Indicators panel={data.panel} />}
             {(tab === "waves" || tab === "demark" || tab === "patterns" || tab === "rsi") && <>
         <section className="card">
