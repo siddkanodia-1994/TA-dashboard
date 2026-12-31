@@ -4,6 +4,8 @@ import Chart, { View } from "./Chart";
 import Indicators from "./Indicators";
 import LevelsLedger from "./LevelsLedger";
 import Score from "./Score";
+import Sectors, { short } from "./Sectors";
+import useSearch from "./useSearch";
 import Wave3 from "./Wave3";
 import { TABS, Tab, toTab } from "./tabs";
 import LookBackMenu from "./LookBackMenu";
@@ -11,6 +13,7 @@ import Menu from "./Menu";
 import TurnSizes from "./TurnSizes";
 import record from "@/lib/record.json";
 import type { Analysis } from "@/lib/analyze";
+import type { Quote } from "@/lib/data";
 import { day, type Section } from "@/lib/explain";
 import { FIXED, percent } from "@/lib/turn-sizes";
 import { fullDaily } from "@/lib/full-chart";
@@ -36,24 +39,15 @@ function storedView(): [view: SavedView, saved: boolean] {
     return [readView(JSON.stringify({ look: localStorage.getItem("band-look-back"), off: JSON.parse(localStorage.getItem("card-lines-off") ?? "null"), single: localStorage.getItem("band-single-line") !== "0" })), false];
   } catch { return [FIRST_VIEW, false]; /* storage can be blocked */ }
 }
-type Seen = { symbol: string; price: number; change: number; day: string };
-const RECENT = "recent-stocks", RAIL = "menu-rail", short = (s: string) => s.replace(/\.(NS|BO)$/, "").replace(/^\^/, "");
+const RAIL = "menu-rail";
 /** One line drawing for each section of the menu. */
 const ICONS: Record<Tab, string> = { levels: "M4 6h16M4 12h10M4 18h16", waves: "M3 18l4-8 3 4 5-10 3 6 3-3", demark: "M9 4L7 20M17 4l-2 16M4 9h17M3 15h17", patterns: "M3 19L12 5l9 14z", rsi: "M3 12h4l3-7 4 14 3-7h4", indicators: "M5 20V10M12 20V4M19 20v-7", signals: "M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4", wave3: "M4 5h16M4 10h16M4 15h16M4 20h10", score: "M4 12l5 5L20 6" };
 export default function Page() {
-  const [q, setQ] = useState(""); const [hits, setHits] = useState<{ symbol: string; name: string; exchange: string }[]>([]);
-  const [note, setNote] = useState(""); const [symbol, setSymbol] = useState(""); const [data, setData] = useState<Analysis | null>(null);
+  const [q, setQ] = useState(""), { hits, note } = useSearch(q); const [symbol, setSymbol] = useState(""); const [data, setData] = useState<Analysis | null>(null);
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const [tf, setTf] = useState<"daily" | "weekly">("daily"); const [levelsTf, setLevelsTf] = useState<LevelsFrame>("daily"), [picked, setPicked] = useState<SavedView["months"]>({}), [phone, setPhone] = useState(false), [off, setOff] = useState(FIRST_VIEW.off); const [degree, setDegree] = useState<"big" | "recent">("big");
-  const [tab, setTab] = useState<Tab>("levels"), view: View = tab === "demark" || tab === "patterns" || tab === "rsi" ? tab : "waves"; const [rail, setRail] = useState(false); const [seen, setSeen] = useState<Seen[]>([]);
+  const [tab, setTab] = useState<Tab>("levels"), view: View = tab === "demark" || tab === "patterns" || tab === "rsi" ? tab : "waves"; const [rail, setRail] = useState(false);
   const [chosen, setChosen] = useState(""); const [chosenRsi, setChosenRsi] = useState(""); const [bands, setBands] = useState(true), [single, setSingle] = useState(true), [fourth, setFourth] = useState(false), [log, setLog] = useState(true), [tall, setTall] = useState(FIRST_VIEW.tall);
-
-  useEffect(() => {
-    setNote(""); if (q.trim().length < 2) { setHits([]); return; }
-    const c = new AbortController();
-    const t = setTimeout(() => fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: c.signal }).then(r => r.json()).then(j => { const found = Array.isArray(j) ? j : []; setHits(found); setNote(found.length ? "" : j.error ? "Search is not working right now. Please try again." : "No NSE or BSE match."); }).catch(() => { if (!c.signal.aborted) setNote("Search is not working right now. Please try again."); }), 250);
-    return () => { clearTimeout(t); c.abort(); };
-  }, [q]);
 
   const [look, setLook] = useState<LookBack>(FIRST_VIEW.look), wanted = useRef(writeLook(FIRST_VIEW.look));
   const asked = useRef(0);
@@ -69,7 +63,7 @@ export default function Page() {
     } catch (e) { const why = e instanceof Error ? e.message : "Could not load"; setErr(quiet ? `The latest refresh failed, so older prices are shown. ${why}` : why); }
     setBusy(false);
   }, []);
-  const pick = (s: string) => { setSymbol(s); setChosen(""); setChosenRsi(""); setQ(""); setHits([]); if (!stock) setTab("levels"); load(s); };
+  const pick = (s: string) => { setSymbol(s); setChosen(""); setChosenRsi(""); setQ(""); if (!stock) setTab("levels"); load(s); };
   const open = (t: Tab) => { setTab(t); window.scrollTo(0, 0); };
   const pickLook = (l: LookBack) => { setLook(l); wanted.current = writeLook(l); if (symbol) load(symbol, true); };
   // The saved view is read before the first stock loads, because its look-back is sent with the request.
@@ -140,11 +134,11 @@ export default function Page() {
   useEffect(() => { const m = matchMedia("(max-width:640px)"), set = () => setPhone(m.matches); set(); m.addEventListener("change", set); return () => m.removeEventListener("change", set); }, []);
   const ranges = data ? offered((data.older.prices[0] ?? data.prices[0])[0], data.lastBar) : [], months = Math.min(picked[levelsTf] ?? startRange(levelsTf, phone), ranges.at(-1) ?? 120);
   // Measured again when something above the chart can have moved it.
-  const frame = useRef<HTMLDivElement>(null), [fill, setFill] = useState(HEIGHT);
+  const frame = useRef<HTMLDivElement>(null), [fill, setFill] = useState(HEIGHT), [place, setPlace] = useState(0), moved = useCallback(() => setPlace(n => n + 1), []);
   useLayoutEffect(() => {
     const fit = () => { if (frame.current) setFill(fillHeight(innerHeight, frame.current.getBoundingClientRect().top + scrollY)); };
     fit(); addEventListener("resize", fit); return () => removeEventListener("resize", fit);
-  }, [main, rail, unsaved, seen.length]);
+  }, [main, rail, unsaved, place]);
   // Shared by the Levels chart and the Patterns section.
   const now = writeView({ tf: levelsTf, months: picked, look, off, bands, single, fourth, log, tall });
   const saveView = () => { try { localStorage.setItem(VIEW, now); setKept(now); setUnsaved(false); } catch { setUnsaved(true); } };
@@ -164,13 +158,9 @@ export default function Page() {
               </tbody></table>}
             <div className="mute">&ldquo;Followed through&rdquo; is how often price then went two normal {tf === "daily" ? "days'" : "weeks'"} ranges the expected way before going that far the other way. Zones are worked out afresh each {tf === "daily" ? "day" : "week"}, so an event can name slightly different prices from the zones listed now.{zones.untested}</div>
   </section>;
-  // The eight stocks opened last, as tabs. Each keeps the price from when it was opened, so an older one shows its date in place of the change.
-  useEffect(() => { try { const x = JSON.parse(localStorage.getItem(RECENT) ?? "[]"); if (Array.isArray(x)) setSeen(x.filter(s => typeof s?.symbol === "string" && Number.isFinite(s.price) && Number.isFinite(s.change) && typeof s.day === "string").slice(0, 8)); setRail(localStorage.getItem(RAIL) === "1"); } catch { /* storage can be blocked */ } }, []);
-  useEffect(() => {
-    if (!data) return; const now = { symbol: data.symbol, price: data.price, change: data.change, day: data.lastBar };
-    setSeen(old => { const next = old.some(x => x.symbol === now.symbol) ? old.map(x => (x.symbol === now.symbol ? now : x)) : [now, ...old].slice(0, 8); try { localStorage.setItem(RECENT, JSON.stringify(next)); } catch { /* the tabs still work for this visit */ } return next; });
-  }, [data]);
-  const time = data && new Date(data.asOf).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" }), title = TABS.find(([id]) => id === tab)![1], stock = tab !== "wave3" && tab !== "score", today = seen.reduce((a, x) => (x.day > a ? x.day : a), "");
+  const current = useMemo<Quote | null>(() => (data ? { symbol: data.symbol, price: data.price, change: data.change, day: data.lastBar } : null), [data]);
+  useEffect(() => { try { setRail(localStorage.getItem(RAIL) === "1"); } catch { /* storage can be blocked */ } }, []);
+  const time = data && new Date(data.asOf).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" }), title = TABS.find(([id]) => id === tab)![1], stock = tab !== "wave3" && tab !== "score";
 
   return (
     <main className={`aa${rail ? " is-nav-rail" : ""}`}>
@@ -196,10 +186,10 @@ export default function Page() {
         </div>
         <h1 className="aa-title">{title}{data && stock && <span className="mute"> · {data.name}</span>}</h1>
         <div className="aa-body">
-          {stock && seen.length > 0 && <div className="pl-tabs" role="group" aria-label="Recent stocks">{seen.map(x => <button key={x.symbol} type="button" className={`pl-tab${x.symbol === (data?.symbol ?? symbol) ? " is-active" : ""}`} onClick={() => pick(x.symbol)}>{short(x.symbol)}<span className="pl-tab-px">{f(x.price)}{x.day < today ? <span className="pl-tab-chg pl-tab-chg--neu">{day(x.day)}</span> : <span className={`pl-tab-chg pl-tab-chg--${x.change >= 0 ? "pos" : "neg"}`}>{pct(x.change)}</span>}</span></button>)}</div>}
+          {stock && <Sectors symbol={symbol} now={current} pick={pick} moved={moved} />}
           {tab === "wave3" && <Wave3 />}
           {tab === "score" && <Score />}
-          {stock && !symbol && <div className="card">Search for a stock above.</div>}
+          {stock && !symbol && <div className="card">Search for a stock above, or pick one from your sectors.</div>}
           {stock && busy && <div className="card">Loading {symbol}…</div>}
           {stock && err && <div className="card dn">{err}</div>}
           {stock && data && x && <>

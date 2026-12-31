@@ -37,6 +37,15 @@ async function fetchHistory(symbol: string): Promise<History> {
   if (symbol.startsWith("^") && !(index && res.meta.currency === "INR")) throw new Error("Only Indian indices are covered");
   return { index, symbol, name: res.meta.longName || res.meta.shortName || symbol, asOf: new Date(res.meta.regularMarketTime * 1000).toISOString(), ...eras(toBars(res, index)) };
 }
+export type Quote = { symbol: string; price: number; change: number; day: string };
+/** Only the latest price and its change on the day, from a month of days because some stocks rarely trade. Kept for a minute. */
+export async function quote(symbol: string): Promise<Quote | null> {
+  const r = await ask(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1mo&interval=1d`, { next: { revalidate: 60 } } as RequestInit);
+  const res = r.ok ? (await r.json()).chart.result?.[0] : null; if (!res) return null;
+  const bars = toBars(res, res.meta.instrumentType === "INDEX"); adjust(bars);
+  const b = bars[bars.length - 1], before = bars[bars.length - 2];
+  return b && before ? { symbol, price: b.c, change: (b.c / before.c - 1) * 100, day: b.d } : null;
+}
 /** First bar of the last ten years. */
 export function tenYears(all: Bar[]): number {
   const last = all[all.length - 1]?.d ?? "", from = `${+last.slice(0, 4) - 10}${last.slice(4)}`;
